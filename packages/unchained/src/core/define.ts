@@ -201,8 +201,9 @@ export interface ResourceDef {
   /**
    * Which records this person may see: what their columns must hold, such as { region: "north" } or
    * { total: { lt: 1000 } }. Return a list if any of several is enough, and null for no records.
+   * For a scope that moves with time use `now`, so that two people are compared at one moment.
    */
-  scope?: (human: Human) => Scope;
+  scope?: (human: Human, now: Date) => Scope;
   /** Columns that hold another resource's key, e.g. { vendor_id: "vendors" }. */
   links?: Record<string, string>;
   /**

@@ -64,7 +64,7 @@ export class Rows {
   }
 
   /** What this person's rows are limited to. */
-  limits = (h: Human, r: Resource): Limit[][] => limitsOf(r, h);
+  limits = (h: Human, r: Resource, now?: Date): Limit[][] => limitsOf(r, h, now);
 
   /**
    * True if values would clearly put a record outside the person's scope. An early answer only:

@@ -97,7 +97,7 @@ export class Approvals {
       h,
       all.filter((p) => p.resource === ENDPOINT),
     );
-    const files = this.imports.list(h, all.filter(isImport));
+    const files = await this.imports.list(h, all.filter(isImport));
     const byId = new Map([...views, ...custom, ...files].map((v) => [v.id, v]));
     return all.flatMap((p) => byId.get(p.id) ?? []);
   }
@@ -119,7 +119,9 @@ export class Approvals {
       all.filter((p) => !isImport(p)),
     );
     const custom = all.filter((p) => p.resource === ENDPOINT && this.endpoints.canSee(h, p));
-    const files = all.filter((p) => isImport(p) && this.imports.canSee(h, p));
+    const imports = all.filter(isImport);
+    const seen = await Promise.all(imports.map((p) => this.imports.canSee(h, p)));
+    const files = imports.filter((_, i) => seen[i]);
     return new Set([...loaded.map((x) => x.p), ...custom, ...files].map((p) => p.id));
   }
 

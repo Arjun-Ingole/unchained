@@ -33,14 +33,16 @@ test("reads tables, columns, keys and links without an app definition", async ()
         column("state", "state", "enum", {
           ...{ hasDefault: true, nullable: false, options: ["new", "done"] },
         }),
-        column("seen", "timestamp with time zone", "datetime"),
+        column("seen", "timestamp with time zone", "datetime", { scale: 6 }),
         column("x", "text", "text"),
         column("y", "integer", "number"),
         column("parent", "bigint", "number"),
       ],
     });
     expect(odd?.primaryKey).toEqual(["a", "b"]);
-    expect(odd?.columns.at(-1)).toEqual(column("total", "numeric", "number", { generated: true }));
+    expect(odd?.columns.at(-1)).toEqual(
+      column("total", "numeric", "number", { generated: true, scale: 2 }),
+    );
   } finally {
     await db.close();
   }

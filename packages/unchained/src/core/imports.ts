@@ -12,6 +12,7 @@ import { type Importer, type PlannedRow, planImport, type RowProblem } from "./i
 import { checkFile, type ImportRights, mfaRule, needsApproval, rightsOf } from "./import-rules.ts";
 import { CHANGED, type ImportItem, RowsRefused, saveAll } from "./import-save.ts";
 import { type ImportedRow, showRows } from "./import-view.ts";
+import { authorOf } from "./import-viewers.ts";
 import { parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import type { Links } from "./links.ts";
@@ -135,7 +136,11 @@ export class Importing {
     about: Row & ImportTotals,
   ): Promise<ImportResult> {
     const body = JSON.stringify(items);
-    const input = { ...about, contents: this.store.imports.digestOf(body) };
+    const input = {
+      ...about,
+      author: authorOf(this.rows, h, r),
+      contents: this.store.imports.digestOf(body),
+    };
     const title = sayTotals(about);
     return submitRequest(
       this.store,

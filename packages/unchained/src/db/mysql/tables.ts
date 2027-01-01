@@ -13,6 +13,7 @@ interface ColumnRow {
   initial: string | null;
   extra: string;
   length: number | string | null;
+  scale: number | string | null;
   expression: string | null;
 }
 interface KeyRow {
@@ -47,7 +48,8 @@ export async function mysqlTables(tx: Tx, only?: string[]): Promise<TableInfo[]>
   );
   const columns = await query<ColumnRow>(
     `${at}, x.COLUMN_NAME AS name, x.DATA_TYPE AS type, x.COLUMN_TYPE AS full,
-     x.CHARACTER_MAXIMUM_LENGTH AS length, x.IS_NULLABLE AS nullable, x.COLUMN_DEFAULT AS initial, x.EXTRA AS extra,
+     x.CHARACTER_MAXIMUM_LENGTH AS length,
+     COALESCE(x.DATETIME_PRECISION, x.NUMERIC_SCALE) AS scale, x.IS_NULLABLE AS nullable, x.COLUMN_DEFAULT AS initial, x.EXTRA AS extra,
      x.GENERATION_EXPRESSION AS expression`,
     "COLUMNS x",
     "x.ORDINAL_POSITION",
@@ -138,6 +140,7 @@ function describe(c: ColumnRow, mariadb: boolean, json: boolean): ColumnInfo {
     hasDefault: !generated && (initial !== null || /auto_increment/.test(c.extra)),
     generated,
     ...(/^(var)?(char|binary)$/.test(type) ? { length: Number(c.length) } : {}),
+    ...(/^(decimal|datetime|timestamp)/.test(type) ? { scale: Number(c.scale) } : {}),
     ...(type === "enum" ? { options: choices(c.full) } : {}),
   };
 }

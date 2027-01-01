@@ -21,6 +21,11 @@ export interface ColumnInfo {
   items?: Items;
   /** How many characters fit, for text with a limit. */
   length?: number;
+  /**
+   * How many decimals the column keeps of a number or of a second. The database rounds away the
+   * rest. Left out where it keeps all, or refuses what it can't.
+   */
+  scale?: number;
   /** What to select instead of a column with this name. */
   expression?: string;
 }

@@ -12,6 +12,7 @@ import { labelOf } from "./import-plan.ts";
 import { approversOf, mfaRule, rightsOf } from "./import-rules.ts";
 import { type ImportItem, RowsRefused } from "./import-save.ts";
 import { showRows } from "./import-view.ts";
+import { readItems, seesAll } from "./import-viewers.ts";
 import type { Importing } from "./imports.ts";
 import { parseInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
@@ -19,7 +20,6 @@ import type { Links } from "./links.ts";
 import { rejectRequest } from "./requests.ts";
 import type { Rows } from "./rows.ts";
 import { taken } from "./run.ts";
-import { isWithin } from "./scope.ts";
 
 export const isImport = (p: Proposal) => p.action === IMPORT && p.resource !== ENDPOINT;
 
@@ -37,21 +37,22 @@ export class ImportRequests {
     private store: Store,
   ) {}
 
-  /**
-   * The resource, if this person may see everything the file is about: that takes a row scope at
-   * least as wide as the requester's, because every record in it is inside theirs.
-   */
-  private find(h: Human, p: Proposal): Resource | null {
+  /** The resource, if this person may see everything the file is about. */
+  private async find(h: Human, p: Proposal): Promise<Resource | null> {
     const r = this.app.resources.get(p.resource);
     if (!r?.import || !this.access.canRead(h, r)) return null;
-    return isWithin(this.rowsOf.limits(p.requester, r), this.rowsOf.limits(h, r)) ? r : null;
+    return (await seesAll(this.rowsOf, this.store, h, r, p)) ? r : null;
   }
 
-  canSee = (h: Human, p: Proposal): boolean => this.find(h, p) !== null;
+  /** People who don't decide on it. */
+  private isShown = (h: Human, p: Proposal) => h.id === p.requester.id || this.access.isAuditor(h);
 
-  canDecide(h: Human, p: Proposal): boolean {
-    const r = this.find(h, p);
-    return !!r && this.allowed(h, r, p);
+  canSee = async (h: Human, p: Proposal): Promise<boolean> => (await this.find(h, p)) !== null;
+
+  async canDecide(h: Human, p: Proposal): Promise<boolean> {
+    const r = this.app.resources.get(p.resource);
+    // The cheap question first, because the other one can take reading the file.
+    return !!r && this.allowed(h, r, p) && this.canSee(h, p);
   }
 
   private allowed = (h: Human, r: Resource, p: Proposal) =>
@@ -63,9 +64,9 @@ export class ImportRequests {
     return roles.length ? roles : (r.import?.access ?? []);
   }
 
-  private shown(h: Human, p: Proposal): Resource {
-    const r = this.find(h, p);
-    const may = r && (this.allowed(h, r, p) || h.id === p.requester.id || this.access.isAuditor(h));
+  private async shown(h: Human, p: Proposal): Promise<Resource> {
+    const r = await this.find(h, p);
+    const may = r && (this.allowed(h, r, p) || this.isShown(h, p));
     if (!r || !may) throw notFound();
     return r;
   }
@@ -80,12 +81,18 @@ export class ImportRequests {
   }
 
   /** In the same shape as requests about records. */
-  list(h: Human, proposals: Proposal[]) {
-    return proposals.flatMap((p) => {
-      const r = this.find(h, p);
+  async list(h: Human, proposals: Proposal[]) {
+    const found = await Promise.all(
+      proposals.map((p) => {
+        const r = this.app.resources.get(p.resource);
+        const mine = this.isShown(h, p) || (r && this.allowed(h, r, p));
+        return mine ? this.find(h, p) : null;
+      }),
+    );
+    return proposals.flatMap((p, i) => {
+      const r = found[i];
       if (!r) return [];
       const canDecide = this.allowed(h, r, p);
-      if (!canDecide && p.requester.id !== h.id && !this.access.isAuditor(h)) return [];
       const { roles: _, ...requester } = p.requester;
       const { file, create = 0, update = 0 } = p.input ?? {};
       return {
@@ -126,16 +133,16 @@ export class ImportRequests {
         "Nobody has to decide about this file any more, so it is gone.",
       );
     }
-    const text = p.input && (await this.store.imports.read(p.id));
-    if (!text || this.store.imports.digestOf(text) !== p.input?.contents) {
+    const items = await readItems(this.store, p);
+    if (!items) {
       throw new AppError("conflict", "This request can no longer be read. Ask for it again.");
     }
-    return JSON.parse(text) as ImportItem[];
+    return items;
   }
 
   /** What the file would do to each record as it is now, and how many changed in the meantime. */
   async rows(h: Human, p: Proposal, offset: number) {
-    const r = this.shown(h, p);
+    const r = await this.shown(h, p);
     const items = await this.contents(p);
     const current = await this.records(h, r, items);
     const from = Math.max(0, Math.trunc(offset));
@@ -168,7 +175,7 @@ export class ImportRequests {
 
   /** The hidden values, by column and then by row. Each look is logged. */
   async reveal(h: Human, p: Proposal): Promise<Row> {
-    const r = this.shown(h, p);
+    const r = await this.shown(h, p);
     const names = this.revealable(h, r, p);
     if (!names.length) throw new AppError("forbidden", "You can't see the hidden values.");
     const items = await this.contents(p);
@@ -186,7 +193,7 @@ export class ImportRequests {
   }
 
   async decide(h: Human, p: Proposal, approve: boolean, note?: string): Promise<void> {
-    const r = this.find(h, p);
+    const r = await this.find(h, p);
     if (!r) throw notFound();
     const base = {
       ...{ actor: auditActor(h), resource: r.name, action: IMPORT, proposal: p.id },
@@ -226,7 +233,7 @@ export class ImportRequests {
       }
       return { ...x, input };
     });
-    const { contents: _, ...input } = p.input ?? {};
+    const { contents: _, author: __, ...input } = p.input ?? {};
     const approval = { id: p.id, by: h };
     const about = { reason: p.reason, input, approval };
     const result = await this.importing.execute(requester as Human, r, checked, about);

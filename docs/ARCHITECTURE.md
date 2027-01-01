@@ -41,6 +41,8 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 - **One definition, one meaning.** `core/scope.ts` turns a scope into checked conditions, and `core/conditions.ts` turns those into SQL, with the same function as filters. Lists, records, links, search, counts and exports all add that SQL.
 - **What is saved is read back** through the same SQL, in the same transaction. If the record isn't there, the change is undone. Nothing else decides.
 - **`judge()` answers without a database,** only to refuse early and for records that don't exist yet. It may say that it isn't sure, and then the answer is no. It must never contradict the database.
+- **A file that waits shows many records at once,** so `core/import-viewers.ts` decides who may look: each record has to be one they can find now, and new ones go by the scope its author had when they asked. That scope is kept with the request.
+- **Two scopes are compared at one moment.** One that moves with time would otherwise never be inside itself.
 - **Mistakes never widen a scope.** A missing value matches nothing, and anything else that isn't understood is an error.
 - `test/conformance/scope.test.ts` compares all of this with a description in plain code, for the same rows and made-up scopes on every database. A new operator has to be added there.
 

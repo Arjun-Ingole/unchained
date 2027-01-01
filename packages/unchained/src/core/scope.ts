@@ -40,9 +40,9 @@ const OPERATORS: ScopeOperator[] = ["is", "not", "in", "gt", "gte", "lt", "lte",
  * list is every record. No lists means no records. Whatever can't be understood stops the request
  * or matches nothing. It never makes the scope wider.
  */
-export function limitsOf(r: Resource, h: Human): Limit[][] {
+export function limitsOf(r: Resource, h: Human, now = new Date()): Limit[][] {
   if (!r.scope) return [[]];
-  const given = r.scope(h);
+  const given = r.scope(h, now);
   return [given].flat().flatMap((rule) => {
     const limits = rule && typeof rule === "object" ? ruleLimits(r, rule) : null;
     return limits ? [limits] : [];
@@ -168,6 +168,11 @@ const differs = (x: Order): Verdict => (x === null ? null : x !== 0);
 const EXACT = /^(text|citext|n?varchar|character varying|tinytext|mediumtext|longtext)\b/i;
 
 function compare(c: Column, a: string, b: string): Order {
+  try {
+    if (isRounded(c, a)) return null;
+  } catch {
+    return null;
+  }
   if (a === b) return 0;
   try {
     if (c.kind === "number") return /real|floa|doub/i.test(c.type) ? null : numbers(a, b);
@@ -187,6 +192,13 @@ const uuids = (a: string, b: string): Order => {
   if (!UUID.test(a) || !UUID.test(b)) return null;
   return a.toLowerCase() === b.toLowerCase() ? 0 : "different";
 };
+
+/** Whether the column can't keep all decimals. The rest could move a value across a limit. */
+function isRounded(c: Column, text: string): boolean {
+  if (c.scale === undefined) return false;
+  const decimals = c.kind === "datetime" ? moment(text).fraction.length : decimal(text).scale;
+  return decimals > c.scale;
+}
 
 function numbers(a: string, b: string): number {
   const [x, y] = [decimal(a), decimal(b)];
@@ -214,11 +226,23 @@ export const isWithin = (inner: Limit[][], outer: Limit[][]): boolean =>
     outer.some((wider) => wider.every((w) => rule.some((n) => isStricter(n, w)))),
   );
 
-/** One value, or a list of them, that the other allows too. Or the very same condition. */
+/** Whether meeting one condition means meeting the other for certain. */
 function isStricter(n: Limit, w: Limit): boolean {
-  if (n.column !== w.column) return false;
-  const values = (l: Limit) => (l.op === "is" || l.op === "in" ? l.values : null);
-  const [some, all] = [values(n), values(w)];
-  if (some && all) return some.every((v) => all.includes(v));
-  return n.op === w.op && n.values[0] === w.values[0];
+  const { column } = n;
+  if (column !== w.column) return false;
+  // Every value it allows has to be one that the other allows too.
+  if (n.op === "is" || n.op === "in") {
+    const allowed = w.op === "is" || w.op === "in" ? w.values : [];
+    return n.values.every((v) => allowed.includes(v) || holds(w, { [column.name]: v }) === true);
+  }
+  const [a = "", b = ""] = [n.values[0], w.values[0]];
+  if (n.op === w.op && a === b) return true;
+  const upper = n.op.startsWith("l");
+  const isBound = (l: Limit) => /^[gl]te?$/.test(l.op);
+  if (!isBound(n) || !isBound(w) || upper !== w.op.startsWith("l")) return false;
+  const order = compare(column, a, b);
+  if (order === null || order === "different") return false;
+  // At the same value, "from 10" lets 10 through and "more than 10" doesn't.
+  if (order === 0) return w.op.endsWith("e") || !n.op.endsWith("e");
+  return upper ? order < 0 : order > 0;
 }

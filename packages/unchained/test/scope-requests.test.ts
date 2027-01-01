@@ -113,9 +113,11 @@ test("a file is only shown to an approver who sees at least as much as its autho
   expect(await seen({})).toBe(true);
   expect(await seen({ amount: { lt: 100 } })).toBe(true);
   expect(await seen([{ status: "paid" }, { currency: { in: ["USD", "GBP", "EUR"] } }])).toBe(true);
-  // Wider or not, it isn't the same condition, so nobody can be sure.
-  expect(await seen({ amount: { lt: 1000 } })).toBe(false);
-  expect(await seen({ currency: "USD" })).toBe(false);
+  expect(await seen({ amount: { lt: 1000 } })).toBe(true);
+  expect(await seen({ amount: { lte: 98 } })).toBe(false);
+  // The file itself says that it is in dollars, although its author could have used euros.
+  expect(await seen({ currency: "USD" })).toBe(true);
+  expect(await seen({ currency: "EUR" })).toBe(false);
   expect(await seen({ amount: { lt: 100 }, status: "open" })).toBe(false);
   expect(await seen(null)).toBe(false);
   delete scopes.lena;
@@ -136,7 +138,22 @@ test("one scope is only inside another if every way into it is", () => {
   expect(within(eur, [usd, eur])).toBe(true);
   expect(within([usd, eur], eur)).toBe(false);
   expect(within({ currency: { not: "EUR" } }, usd)).toBe(false);
-  expect(within(usd, { currency: { not: "EUR" } })).toBe(false);
+  expect(within(usd, { currency: { not: "EUR" } })).toBe(true);
+  expect(within([usd, eur], { currency: { not: "EUR" } })).toBe(false);
+  const amount = (from: object, to: object) => within({ amount: from }, { amount: to });
+  expect(amount({ lt: "100.00" }, { lt: 100 })).toBe(true);
+  // By size, not as text.
+  expect(amount({ gte: 1000 }, { gte: 200 })).toBe(true);
+  expect(amount({ gte: 200 }, { gte: 1000 })).toBe(false);
+  expect(amount({ lt: 200 }, { lt: 1000 })).toBe(true);
+  expect(amount({ lt: 1000 }, { lt: 200 })).toBe(false);
+  expect(amount({ gte: 5 }, { gt: 5 })).toBe(false);
+  expect(amount({ gt: 5 }, { gte: 5 })).toBe(true);
+  expect(amount({ lte: 5 }, { lt: 5 })).toBe(false);
+  expect(amount({ lt: 5 }, { lte: 5 })).toBe(true);
+  expect(amount({ lt: 5 }, { gte: 1 })).toBe(false);
+  expect(amount({ in: [2, 3] }, { gt: 1, lt: 4 })).toBe(true);
+  expect(amount({ in: [2, 4] }, { gt: 1, lt: 4 })).toBe(false);
   expect(within(null, {})).toBe(false);
   expect(within({}, null)).toBe(false);
   delete scopes.sam;
@@ -165,4 +182,139 @@ test("a mistake in a scope takes away that list, not the app", async () => {
   expect(manifest(t.kernel, t.priya).map((r) => r.name)).toContain("invoices");
   await expect(t.kernel.records.list(t.priya, "invoices")).rejects.toThrow(`unknown column "nope"`);
   delete scopes.priya;
+});
+
+describe("a file that waits, once its author may see less", () => {
+  const columns = ["number", "amount"];
+  const start = async () => {
+    const s = await setup((def) => {
+      const made = change(def);
+      const edit = { fields: ["amount"], access: ["finance", "finance_lead"] };
+      made.resources.invoices = { ...(made.resources.invoices as ResourceDef), edit };
+      return made;
+    });
+    const all = (await s.kernel.records.list(s.lena, "invoices", { limit: 100 })).rows;
+    const pick = (currency: string) => {
+      const row = all.find((x) => x.values.currency === currency);
+      return { id: row?.id as string, number: String(row?.values.number), version: row?.version };
+    };
+    return { s, usd: pick("USD"), eur: pick("EUR") };
+  };
+  const ask = async (s: Awaited<ReturnType<typeof start>>["s"], rows: ImportFile["rows"]) => {
+    const file: ImportFile = { mode: "update", key: "number", columns, rows };
+    const sent = await s.kernel.imports.run(s.priya, "invoices", { file, reason });
+    if (sent.status !== "pending") throw new Error("It should wait");
+    return sent.proposal;
+  };
+
+  test("isn't shown to people who can't find the records in it", async () => {
+    const { s, usd, eur } = await start();
+    const id = await ask(s, [
+      { row: 2, values: [eur.number, "77.77"], version: eur.version ?? null },
+    ]);
+    const mixed = await ask(s, [
+      { row: 2, values: [eur.number, "78"], version: eur.version ?? null },
+      { row: 3, values: [usd.number, "78"], version: usd.version ?? null },
+    ]);
+    const fine = await ask(s, [
+      { row: 2, values: [usd.number, "79"], version: usd.version ?? null },
+    ]);
+    const seen = async () => (await s.kernel.approvals.list(s.lena)).map((x) => x.id).toSorted();
+    scopes.lena = { currency: "USD" };
+    expect(await seen()).toEqual([fine]);
+    // Her own view of it is no wider than that of the person she approves for.
+    scopes.priya = { currency: "USD" };
+    expect(await seen()).toEqual([fine]);
+    for (const hidden of [id, mixed]) {
+      await expect(s.kernel.approvals.importRows(s.lena, hidden, 0)).rejects.toThrow("Not found");
+      await expect(s.kernel.approvals.decide(s.lena, hidden, true)).rejects.toThrow("Not found");
+      expect(await s.kernel.approvals.visible(s.lena, [hidden])).toEqual(new Set());
+    }
+    expect((await s.kernel.approvals.importRows(s.lena, fine, 0)).total).toBe(1);
+
+    // One that was deleted can't be found by anyone, so it goes by what its author saw.
+    await s.company.write((tx) =>
+      tx.query("DELETE FROM payments WHERE invoice_id = $1::text::bigint", [eur.id]),
+    );
+    await s.company.write((tx) =>
+      tx.query("DELETE FROM invoices WHERE id = $1::text::bigint", [eur.id]),
+    );
+    expect(await seen()).toEqual([fine]);
+    scopes.lena = {};
+    expect(await seen()).toEqual([fine, id, mixed].toSorted());
+    delete scopes.lena;
+    delete scopes.priya;
+  });
+
+  test("shows new records by what its author could reach when they asked", async () => {
+    const { s } = await start();
+    const file = (values: string[]): ImportFile => ({
+      ...{ mode: "create", key: null, rows: [{ row: 2, values, version: null }] },
+      columns: ["number", "vendor_id", "amount", "currency", "due_date"],
+    });
+    const send = async (currency: string) => {
+      const body = { file: file([`LT-${++n}`, "1", "5", currency, "2030-01-01"]), reason };
+      const sent = await s.kernel.imports.run(s.priya, "invoices", body);
+      return sent.status === "pending" ? sent.proposal : "";
+    };
+    const seen = async (id: string) =>
+      (await s.kernel.approvals.list(s.lena)).some((x) => x.id === id);
+    const [eur, usd] = [await send("EUR"), await send("USD")];
+    scopes.priya = { currency: "USD" };
+    scopes.lena = { currency: "USD" };
+    expect([await seen(eur), await seen(usd)]).toEqual([false, true]);
+    // Only the database knows the status. Their author could reach any, and she can't.
+    scopes.lena = { status: "open" };
+    expect([await seen(eur), await seen(usd)]).toEqual([false, false]);
+    scopes.priya = { status: "open" };
+    expect(await seen(usd)).toBe(false);
+    // This one was asked for by someone who could only reach what she can.
+    expect(await seen(await send("USD"))).toBe(true);
+    delete scopes.lena;
+    delete scopes.priya;
+  });
+});
+
+test("people with the same moving scope always see each other's files", async () => {
+  const before = (now: Date) => new Date(now.getTime() - 86_400_000).toISOString();
+  let tick = 0;
+  const moving: ResourceDef["scope"][] = [
+    // With the moment that is the same for both.
+    (_, now) => ({ created_at: { gte: before(now), lt: new Date(+now + 60_000).toISOString() } }),
+    // With a clock of its own, which goes on in between.
+    () => ({ created_at: { gte: before(new Date(Date.now() + tick++)) } }),
+  ];
+  for (const scope of moving) {
+    const s = await setup((def) => ({
+      ...def,
+      resources: {
+        ...def.resources,
+        vendors: {
+          ...(def.resources.vendors as ResourceDef),
+          ...{ scope, import: { access: ["finance"], approval: { by: ["finance_lead"] } } },
+        },
+      },
+    }));
+    const file: ImportFile = {
+      ...{ mode: "create", key: null, columns: ["name"] },
+      rows: [{ row: 2, values: ["Newcomer"], version: null }],
+    };
+    const sent = await s.kernel.imports.run(s.priya, "vendors", { file, reason });
+    if (sent.status !== "pending") throw new Error("It should wait");
+    for (let i = 0; i < 5; i++) {
+      expect(await s.kernel.approvals.list(s.lena)).toHaveLength(1);
+    }
+  }
+});
+
+test("a value that the column will round is nobody's to be sure of", async () => {
+  // A limit right at the value that the request has, and one on the other side of rounding.
+  for (const scope of [{ amount: { lt: 100 } }, { amount: { lte: 99.999 } }]) {
+    scopes.lena = scope;
+    const near = await ask(t.priya, { amount: "99.999" });
+    expect(await sees(t.lena, near)).toBe(false);
+    const kept = await ask(t.priya, { amount: "99.99" });
+    expect(await sees(t.lena, kept)).toBe(true);
+  }
+  delete scopes.lena;
 });

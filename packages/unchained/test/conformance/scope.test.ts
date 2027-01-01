@@ -1,6 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { judge, limitsOf } from "../../src/core/scope.ts";
-import type { Scope, ScopeCondition, ScopeRule, ScopeValue } from "../../src/index.ts";
+import {
+  readSchema,
+  type Scope,
+  type ScopeCondition,
+  type ScopeRule,
+  type ScopeValue,
+} from "../../src/index.ts";
 import { app, parcels, REASON, type TestApp } from "./app.ts";
 import { add, everyDatabase } from "./databases.ts";
 
@@ -333,6 +339,50 @@ everyDatabase((target) => {
     const either = t.create(t.north, "parcels", { label: "Neither" });
     await expect(either).rejects.toMatchObject({ code: "forbidden" });
     await t.create(t.north, "parcels", { label: "Either", fragile: true });
+  });
+
+  test("nobody is sure about decimals that the column rounds away", async () => {
+    const r = t.kernel.app.resources.get("parcels");
+    if (!r) throw new Error("no parcels");
+    const inside = (s: Scope, values: object) => {
+      scope = s;
+      return judge(limitsOf(r, t.north), values as Record<string, unknown>);
+    };
+    const keeps = target.tables !== "sqlite";
+    for (const price of ["99.999", "99.995", "99.994"]) {
+      // SQLite refuses these, so there it doesn't matter.
+      if (keeps) expect(inside({ price: { lt: 100 } }, { price })).toBeNull();
+      const made = t.create(t.north, "parcels", { label: `Near ${price}`, price });
+      const [done] = await Promise.allSettled([made]);
+      const kept = (await t.labels({ filters: { label: `Near ${price}`, price: { gte: "100" } } }))
+        .length;
+      expect({ price, kept }).toEqual({ price, kept: 0 });
+      expect(done?.status).toBe(keeps && price === "99.994" ? "fulfilled" : "rejected");
+    }
+    expect(inside({ price: { lt: 100 } }, { price: "99.990" })).toBe(true);
+    // Also where the limit itself is what was typed.
+    if (keeps) expect(inside({ price: { lte: "99.999" } }, { price: "99.999" })).toBeNull();
+    const moment = "2026-01-09T23:59:59.9999999Z";
+    const day = { seen_at: { lt: "2026-01-10" } };
+    if (keeps) expect(inside(day, { seen_at: moment })).toBeNull();
+    expect(inside(day, { seen_at: "2026-01-09T23:59:59.999999Z" })).toBe(true);
+  });
+
+  test("how many decimals a column keeps is read from the database", async () => {
+    if (target.tables === "sqlite") return; // It never rounds.
+    const seconds = target.tables === "postgres" ? "timestamp" : "datetime";
+    await target.db.write((tx) =>
+      tx.query(`CREATE TABLE kept (a numeric(6,1), b numeric(6,0), c ${seconds}(0), d ${seconds}(3),
+        e integer, f varchar(9))`),
+    );
+    const kept = (await readSchema(target.db)).find((x) => x.name === "kept");
+    expect(kept?.columns.map((c) => c.scale)).toEqual([1, 0, 0, 3, undefined, undefined]);
+    if (target.tables !== "postgres") return;
+    await target.db.write((tx) =>
+      tx.query("CREATE TABLE free (a numeric, b numeric(6,-2), c timestamptz)"),
+    );
+    const free = (await readSchema(target.db)).find((x) => x.name === "free");
+    expect(free?.columns.map((c) => c.scale)).toEqual([undefined, -2, 6]);
   });
 
   test("a long list of values works", async () => {

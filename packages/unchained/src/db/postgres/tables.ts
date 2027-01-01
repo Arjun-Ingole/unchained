@@ -48,6 +48,11 @@ const TABLES = `
          'hasDefault', (a.atthasdef AND a.attgenerated = '') OR a.attidentity <> '',
          'length', CASE WHEN a.atttypid IN ('varchar'::regtype, 'bpchar'::regtype)
            AND a.atttypmod > 4 THEN a.atttypmod - 4 END,
+         'scale', CASE
+           WHEN a.atttypid = 'numeric'::regtype AND a.atttypmod > 4
+             THEN (((a.atttypmod - 4) & 2047) # 1024) - 1024
+           WHEN a.atttypid IN ('timestamp'::regtype, 'timestamptz'::regtype)
+             THEN CASE WHEN a.atttypmod < 0 THEN 6 ELSE a.atttypmod END END,
          'generated', a.attgenerated <> '' OR a.attidentity = 'a',
          'options', (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)
             FROM pg_enum e WHERE e.enumtypid = a.atttypid OR e.enumtypid =
@@ -64,9 +69,10 @@ const ALL = `t.relkind IN ('r', 'p', 'f', 'v', 'm') AND NOT t.relispartition
 type Found = Omit<TableInfo, "columns" | "view"> & {
   view: boolean;
   columns:
-    | (Omit<ColumnInfo, "kind" | "options" | "length"> & {
+    | (Omit<ColumnInfo, "kind" | "options" | "length" | "scale"> & {
         options: string[] | null;
         length: number | null;
+        scale: number | null;
       })[]
     | null;
   checks: string[];
@@ -80,11 +86,12 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
   );
   return rows.map(({ info }) => {
     const { checks, view, ...t } = JSON.parse(info) as Found;
-    const columns = (t.columns ?? []).map(({ options, length, ...c }) => ({
+    const columns = (t.columns ?? []).map(({ options, length, scale, ...c }) => ({
       ...c,
       kind: kindOf(c.type, !!options),
       ...(options ? { options } : {}),
       ...(length ? { length } : {}),
+      ...(scale !== null ? { scale } : {}),
       ...(c.type.endsWith("[]") ? { items: itemsOf(c.type, !!options) } : {}),
     }));
     return {
