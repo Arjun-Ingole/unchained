@@ -25,7 +25,8 @@ function Item({ call: c, named }: { call: UnsettledCall; named: boolean }) {
       <li className="flex items-start gap-2 rounded-lg bg-canvas px-3 py-2">
         <Icon of={LoaderCircle} className="mt-0.5 size-4 text-ink-3" />
         <p>
-          <span className="font-medium">{c.actionLabel}</span> is running, started by {c.actor.name}
+          <span className="font-medium">{c.actionLabel}</span> is running
+          {c.actor && `, started by ${c.actor.name}`}
         </p>
       </li>
     );
@@ -40,16 +41,25 @@ function Item({ call: c, named }: { call: UnsettledCall; named: boolean }) {
             {named && inRecord(c) && (
               <>
                 {" "}
-                <Link to={recordPath(c.resource, c.record)} className="hover:underline">
-                  {c.title}
-                </Link>
+                {c.bare ? (
+                  `${c.title} (${c.resourceLabel})`
+                ) : (
+                  <Link to={recordPath(c.resource, c.record)} className="hover:underline">
+                    {c.title}
+                  </Link>
+                )}
               </>
             )}
             {c.answered ? ": not saved here" : ": outcome unknown"}
           </p>
-          <p className="text-ink-2">{c.note}</p>
           <p className="text-ink-2">
-            Started by {c.actor.name} {c.sentAt && <When at={c.sentAt} />}
+            {c.bare
+              ? "Its record or action is gone, or you don't have access to it. Check in the other service how it ended."
+              : c.note}
+          </p>
+          <p className="text-ink-2">
+            {c.actor ? `Started by ${c.actor.name}` : "Started"}{" "}
+            {c.sentAt && <When at={c.sentAt} />}
           </p>
         </div>
         {Object.keys(c.input).length > 0 && <Data value={c.input} />}

@@ -35,6 +35,6 @@ export async function shop(
   const kinds = async (id: number | string) => (await story(id)).map((e) => e.kind);
   const waiting = async (id: number | string, who = sam) =>
     (await kernel.unsettled.list(who)).find((c) => c.record === String(id));
-  return { kernel, system, sam, mia, aud, as, get, act, story, kinds, waiting };
+  return { kernel, system, company, sam, mia, aud, as, get, act, story, kinds, waiting };
 }
 export type Shop = Awaited<ReturnType<typeof shop>>;

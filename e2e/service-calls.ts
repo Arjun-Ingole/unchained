@@ -29,7 +29,7 @@ const { kernel, server, origin } = await serve(shopApp(company, pay), {
   ...{ system, port: PORT, auth: { mode: "dev" } },
   secret: "only-for-this-test-only-for-this-test",
 });
-const PEOPLE = { Sam: "support", Mia: "manager", Ben: "manager" };
+const PEOPLE = { Sam: "support", Mia: "manager", Ben: "manager", Ada: "auditor" };
 for (const [name, role] of Object.entries(PEOPLE)) {
   await kernel.store.people.upsert({ email: `${name}@shop.test`, name, roles: [role] });
 }
@@ -147,6 +147,22 @@ try {
     await press(ben, "Try again safely");
     await sees(ben, "Approved by Ben, and done.");
     await sees(ben, "Open the refund");
+  });
+
+  await step("leave a deleted order's refund to an auditor", sam, async () => {
+    const ada = await signIn("Ada");
+    pay.mood = "drops";
+    await refund(sam, 4);
+    await sees(sam, "outcome unknown");
+    await company.write((tx) => tx.query("DELETE FROM orders WHERE id = 4"));
+    await ada.goto(`${origin}/requests`);
+    await sees(ada, "Refund 4 (Orders): outcome unknown");
+    await press(ada, "It was done");
+    await fill(ada, "settle", "Seen in their dashboard");
+    await ada.evaluate(() => (document.activeElement as HTMLElement).blur());
+    if (process.env.SHOTS) await ada.screenshot({ path: `${process.env.SHOTS}/auditor.png` });
+    await press(ada, "It was done");
+    await ada.waitForFunction(() => !document.querySelector("[aria-label='Unknown outcomes']"));
   });
 } finally {
   await browser.close();

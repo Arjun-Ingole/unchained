@@ -112,6 +112,72 @@ describe("settling by hand", () => {
   });
 });
 
+describe("a call that nobody can look into any more", () => {
+  const left = async (take: () => Promise<unknown>) => {
+    await open((def) => ({ ...def, admins: ["admin"] }));
+    pay.mood = "drops";
+    await expect(t.act(t.sam, 1)).rejects.toMatchObject(UNKNOWN);
+    await take();
+  };
+  const remove = () =>
+    left(() => t.company.write((tx) => tx.query("DELETE FROM orders WHERE id = 1")));
+
+  test("is shown to auditors and admins, with only what finds it, and can be settled", async () => {
+    await remove();
+    const admin = await t.as("admin");
+    for (const who of [t.sam, t.mia]) expect(await t.waiting(1, who)).toBeUndefined();
+    for (const who of [t.aud, admin]) {
+      const call = await t.waiting(1, who);
+      expect(call).toMatchObject({
+        ...{ bare: true, record: "1", action: "refund", actionLabel: "Refund" },
+        ...{ resourceLabel: "Orders", canSettle: true, canRetry: false },
+      });
+      expect(call?.sentAt).toBeTruthy();
+      // Not who did it, why, with what, or what the service said.
+      const hidden = { actor: null, reason: null, note: null, request: null, input: {} };
+      expect(call).toMatchObject(hidden);
+      expect(JSON.stringify(call)).not.toMatch(/sorry|support|parcel/);
+    }
+    const id = await idOf(1, admin);
+    const settle = (who: Human, reason = REASON) =>
+      t.kernel.unsettled.settle(who, id, { done: true, reason });
+    await expect(settle(t.mia)).rejects.toMatchObject({ code: "not_found" });
+    await expect(settle(admin, "")).rejects.toMatchObject({ code: "invalid" });
+    await expect(t.kernel.unsettled.retry(admin, id)).rejects.toMatchObject({ code: "conflict" });
+    await settle(admin);
+    expect(await t.waiting(1, t.aud)).toBeUndefined();
+    expect((await t.story(1)).at(-1)).toMatchObject({
+      ...{ kind: "succeeded", actor: { id: admin.id }, detail: "admin checked: it was done" },
+    });
+  });
+
+  test("also when its action or resource was removed, or its key no longer fits", async () => {
+    await left(async () => {});
+    for (const change of [
+      (def: AppDef) => {
+        delete def.resources.orders?.actions?.refund;
+      },
+      (def: AppDef) => {
+        def.resources = { renamed: def.resources.orders as (typeof def.resources)[string] };
+        def.endpoints = {};
+      },
+      (def: AppDef) => {
+        if (def.resources.orders) def.resources.orders.primaryKey = ["id", "number"];
+      },
+    ]) {
+      const later = await shop(t.company, pay, {
+        system: t.system,
+        change: (def) => {
+          change(def);
+          return def;
+        },
+      });
+      expect(await later.waiting(1, later.mia)).toBeUndefined();
+      expect(await later.waiting(1, later.aud)).toMatchObject({ bare: true, canSettle: true });
+    }
+  });
+});
+
 describe("a server that stops halfway", () => {
   /** Leaves a call as it is in the middle of a step, and lets time pass. */
   const stopAt = async (set: string) => {

@@ -13,6 +13,7 @@ import type { ChangeEndpoint } from "./extend.ts";
 import { maskInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import type { Rows } from "./rows.ts";
+import { humanize } from "./schema.ts";
 import type { Plan, ServiceCalls } from "./service-calls.ts";
 
 /** A call together with what it is about, for one person. */
@@ -26,6 +27,14 @@ interface Loaded {
   plan: Plan<unknown>;
   /** Whether they may try again and say how it ended. */
   canSettle: boolean;
+}
+
+/** What an auditor or admin gets of a call they can't look into: enough to find it, and to end it. */
+interface Bare {
+  c: Call;
+  label: string;
+  where: string;
+  mfa: boolean;
 }
 
 /** Calls to other services without an outcome yet: who sees them, and who ends them. */
@@ -42,22 +51,40 @@ export class Unsettled {
   ) {}
 
   async list(h: Human) {
-    return (await this.load(h, await this.store.calls.list())).map((x) => {
-      const { c, rule, title, where, input, canSettle } = x;
-      const until = this.retryUntil(x);
+    const calls = await this.store.calls.list();
+    const loaded = await this.load(h, calls);
+    return [
+      ...loaded.map((x) => this.view(x)),
+      ...this.others(h, calls, loaded).map((x) => this.view(x)),
+    ];
+  }
+
+  private view(x: Loaded | Bare) {
+    const { c } = x;
+    const open = c.status === "unknown";
+    const same = {
+      ...{ id: c.id, resource: c.resource, record: c.record, action: c.action },
+      ...{ status: c.status, sentAt: c.sentAt },
+      /** The service did it. Trying again only saves the result. */
+      answered: c.answered,
+    };
+    if (!("plan" in x)) {
       return {
-        ...{ id: c.id, resource: c.resource, record: c.record, title, action: c.action },
-        ...{ actionLabel: rule.label, resourceLabel: where, input, reason: c.reason },
-        ...{ actor: c.actor, status: c.status, note: c.note, sentAt: c.sentAt },
-        request: c.approval?.id ?? null,
-        canSettle: canSettle && c.status === "unknown",
-        /** The service did it. Trying again only saves the result. */
-        answered: c.answered,
-        canRetry: canSettle && c.status === "unknown" && !!until && until > Date.now(),
-        retryUntil: until && Number.isFinite(until) ? new Date(until).toISOString() : null,
-        mfa: rule.mfa,
+        ...{ ...same, title: c.record, actionLabel: x.label, resourceLabel: x.where, mfa: x.mfa },
+        ...{ input: {}, reason: null, actor: null, note: null, request: null },
+        ...{ bare: true, canSettle: open, canRetry: false, retryUntil: null },
       };
-    });
+    }
+    const { rule, title, where, input, canSettle } = x;
+    const until = this.retryUntil(x);
+    return {
+      ...{ ...same, title, actionLabel: rule.label, resourceLabel: where, mfa: rule.mfa },
+      ...{ input, reason: c.reason, actor: c.actor, note: c.note },
+      ...{ request: c.approval?.id ?? null, bare: false },
+      canSettle: canSettle && open,
+      canRetry: canSettle && open && !!until && until > Date.now(),
+      retryUntil: until && Number.isFinite(until) ? new Date(until).toISOString() : null,
+    };
   }
 
   /** Null if it can't be tried again at all, and Infinity if the service answered already. */
@@ -70,8 +97,8 @@ export class Unsettled {
   /** Sends the same again with the same key, or only saves the answer if there is one. */
   async retry(h: Human, id: string): Promise<Reply | undefined> {
     const x = await this.find(h, id);
-    const until = this.retryUntil(x);
-    if (!until || until < Date.now()) {
+    const until = "plan" in x ? this.retryUntil(x) : null;
+    if (!("plan" in x) || !until || until < Date.now()) {
       throw new AppError(
         "conflict",
         "Trying this again could do it twice. Check the other service, then say how it ended.",
@@ -91,12 +118,35 @@ export class Unsettled {
     await this.calls.settle(h, c, body.done, reason);
   }
 
-  private async find(h: Human, id: string): Promise<Loaded> {
-    const [x] = await this.load(h, await this.store.calls.list({ id }));
+  private async find(h: Human, id: string): Promise<Loaded | Bare> {
+    const calls = await this.store.calls.list({ id });
+    const loaded = await this.load(h, calls);
+    const x = loaded[0] ?? this.others(h, calls, loaded)[0];
     if (!x) throw notFound();
-    if (!x.canSettle) throw new AppError("forbidden", "You can't settle this.");
-    this.access.requireMfa(h, x.rule);
+    if ("plan" in x && !x.canSettle) throw new AppError("forbidden", "You can't settle this.");
+    this.access.requireMfa(h, "plan" in x ? x.rule : x);
     return x;
+  }
+
+  /**
+   * The calls that someone can't look into, for auditors and admins. A record can be deleted or
+   * moved and an action removed while a call is open, and then nobody else might see it at all.
+   */
+  private others(h: Human, calls: Call[], loaded: Loaded[]): Bare[] {
+    if (!this.access.isAuditor(h) && !this.access.isAdmin(h)) return [];
+    const known = new Set(loaded.map((x) => x.c.id));
+    return calls.filter((c) => !known.has(c.id)).map((c) => this.bare(c));
+  }
+
+  private bare(c: Call): Bare {
+    if (c.resource === ENDPOINT) {
+      const e = this.endpoints.find(c.record);
+      return { c, label: e?.label ?? humanize(c.record), where: "", mfa: !!e?.change?.mfa };
+    }
+    const r = this.app.resources.get(c.resource);
+    const a = r && Object.hasOwn(r.allActions, c.action) ? r.allActions[c.action] : undefined;
+    const label = a?.label ?? humanize(c.action);
+    return { c, label, where: r?.label ?? humanize(c.resource), mfa: !!a?.mfa };
   }
 
   /** Leaves out what the person may not see: like its request, and only for records they can. */
@@ -114,9 +164,14 @@ export class Unsettled {
     const r = this.app.resources.get(name);
     if (!r || !this.access.canRead(h, r)) return [];
     const ids = [...new Set(calls.map((c) => c.record))];
-    const found = await this.rows.guard(() =>
-      r.conn.read((tx) => this.rows.findMany(tx, h, r, ids)),
-    );
+    const find = (some: string[]) =>
+      this.rows.guard(() => r.conn.read((tx) => this.rows.findMany(tx, h, r, some)));
+    // After a change of the key's columns or type, an old key can't even be looked for.
+    const found = await find(ids).catch(async (e) => {
+      if (!(e instanceof AppError) || e.code === "unavailable") throw e;
+      const each = await Promise.allSettled(ids.map((id) => find([id])));
+      return each.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
+    });
     const rows = new Map(found.map((row) => [keyOf(r, row), row]));
     return calls.flatMap((c) => {
       const a = Object.hasOwn(r.allActions, c.action) ? r.allActions[c.action] : undefined;
