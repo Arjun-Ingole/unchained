@@ -7,7 +7,7 @@ export const products = resource({
   table: "products",
   title: "name",
   columns: ["name", "sku", "status", "category", "price", "stock", "created_at"],
-  display: { sku: { label: "SKU" }, price: { format: { currency: "USD" } } },
+  display: { price: { format: { currency: "USD" } } },
   // Through the order items, which join products and orders.
   related: [{ path: ["order_items", "order_id"] }],
   search: ["name", "sku"],
