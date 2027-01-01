@@ -1,7 +1,7 @@
-import type { ImportMode } from "../../../core/import-file.ts";
+import { type ImportMode, WHOLE_KEY } from "../../../core/import-file.ts";
 import type { Column, Field, Resource } from "../../lib/types.ts";
 import type { CsvFile } from "./csv.ts";
-import { type Formats, type Guess, guessDates, guessDecimal } from "./values.ts";
+import { type FieldType, type Formats, type Guess, guessDates, guessDecimal } from "./values.ts";
 
 export type ImportInfo = NonNullable<Resource["import"]>;
 
@@ -9,7 +9,7 @@ export type ImportInfo = NonNullable<Resource["import"]>;
 export interface Target {
   name: string;
   label: string;
-  field: Pick<Field, "type" | "options">;
+  field: FieldType;
 }
 
 const plain = (s: string) =>
@@ -21,15 +21,18 @@ const plain = (s: string) =>
     .trim();
 const joined = (s: string) => plain(s).replaceAll(" ", "");
 
-const asField = (c: Column): Target["field"] => ({ type: c.kind === "number" ? "number" : "text" });
+const asField = (c: Column): Target["field"] => ({
+  type: c.kind === "number" && !c.link ? "number" : "text",
+});
 
 /** Where columns can go. Keys come last if records are only found by them, never changed. */
 export function targetsOf(r: Resource, info: ImportInfo, mode: ImportMode): Target[] {
   const fields = info.fields.filter(
     (f) => (f.creates && mode !== "update") || (f.changes && mode !== "create"),
   );
+  const whole = info.keys.includes(WHOLE_KEY) ? info.wholeKey : [];
   const keys = r.columns.filter(
-    (c) => info.keys.includes(c.name) && !fields.some((f) => f.name === c.name),
+    (c) => [...info.keys, ...whole].includes(c.name) && !fields.some((f) => f.name === c.name),
   );
   return [
     ...fields.map((f) => ({
@@ -72,12 +75,26 @@ export function guessMapping(headers: string[], targets: Target[]): (string | nu
 
 const TELLING = /^(e_?mail|number|code|sku|slug|reference|ref|handle|username|order_number)$/;
 
+/** Whether these columns of a file are enough to match by this. */
+const covers = (info: ImportInfo, used: string[], key: string) =>
+  key === WHOLE_KEY ? info.wholeKey.every((k) => used.includes(k)) : used.includes(key);
+
+/** What records can be matched by, given the columns a file fills in. */
+export const keyOptions = (r: Resource, info: ImportInfo, used: string[]) =>
+  info.keys
+    .filter((k) => covers(info, used, k))
+    .map((k) => {
+      const names = k === WHOLE_KEY ? info.wholeKey : [k];
+      const labels = names.map((n) => r.columns.find((c) => c.name === n)?.label ?? n);
+      return { value: k, label: labels.join(" and ") };
+    });
+
 /** The column that most likely tells records apart. */
 export function guessKey(r: Resource, info: ImportInfo, used: string[]): string | null {
-  const keys = info.keys.filter((k) => used.includes(k));
+  const keys = info.keys.filter((k) => covers(info, used, k));
   const primary = r.columns.find((c) => c.primary)?.name;
   return (
-    keys.find((k) => k === primary) ??
+    keys.find((k) => k === WHOLE_KEY || k === primary) ??
     keys.find((k) => TELLING.test(k)) ??
     keys.find((k) => k === r.title) ??
     null

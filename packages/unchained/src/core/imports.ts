@@ -7,6 +7,7 @@ import { IMPORT, type Resource } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import type { ImportFile } from "./import-file.ts";
+import { GONE } from "./import-match.ts";
 import { type Importer, type PlannedRow, planImport, type RowProblem } from "./import-plan.ts";
 import { checkFile, type ImportRights, mfaRule, needsApproval, rightsOf } from "./import-rules.ts";
 import { CHANGED, type ImportItem, RowsRefused, saveAll } from "./import-save.ts";
@@ -201,7 +202,7 @@ export class Importing {
       [...r.linked.keys()]
         .filter((col) => x.input[col] != null && !maps[i]?.[col])
         .map((column) => ({
-          ...{ row: x.row, column, message: "Not found, or you don't have access to it." },
+          ...{ row: x.row, column, message: GONE },
         })),
     );
     if (problems.length) throw new RowsRefused(problems);

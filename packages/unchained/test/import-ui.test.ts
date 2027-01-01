@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { toCsv } from "../src/core/export.ts";
-import { MAX_IMPORT } from "../src/core/import-file.ts";
+import { MAX_IMPORT, WHOLE_KEY } from "../src/core/import-file.ts";
 import { decode, parseCsv } from "../src/ui/features/import/csv.ts";
 import {
   guessFormats,
   guessKey,
   guessMapping,
+  keyOptions,
   type Target,
 } from "../src/ui/features/import/mapping.ts";
 import {
@@ -149,6 +150,40 @@ describe("values", () => {
     ]);
   });
 
+  test("choices by what they are called", () => {
+    const field = {
+      type: "enum" as const,
+      options: ["0", "1"],
+      optionLabels: { 0: "Open", 1: "0" },
+    };
+    expect(convert(field, "open", f).value).toBe("0");
+    // What is stored comes before what something else is called.
+    expect(convert(field, "0", f).value).toBe("0");
+    expect(convert(field, "closed", f).problem).toBe("“closed” isn't one of Open, 0.");
+  });
+
+  test("lists, as people and our own exports write them", () => {
+    const list = (raw: string, more: object = {}, formats: object = {}) => {
+      const cell = convert({ type: "list", ...more }, raw, { ...f, ...formats });
+      return cell.value === null ? cell.problem : JSON.parse(cell.value);
+    };
+    expect(list("a, b,")).toEqual(["a", "b"]);
+    expect(list("a, b; c")).toEqual(["a, b", "c"]);
+    expect(list('["a, b","",3]')).toEqual(["a, b", "", "3"]);
+    expect(list("1,5; 2", { numbers: true }, { decimal: "," })).toEqual(["1.5", "2"]);
+    expect(list("1, x", { numbers: true })).toContain("isn't a number");
+    expect(list("Happy, sad", { options: ["happy", "sad"] })).toEqual(["happy", "sad"]);
+    expect(list("[oops")).toContain("isn't a list");
+  });
+
+  test("amounts in the smallest unit are never mistaken for whole ones", () => {
+    const field = { type: "number" as const, format: { currency: "EUR", cents: true } };
+    expect(convert(field, "1250", f).value).toBe("1250");
+    for (const raw of ["12.50", "€12"]) {
+      expect(convert(field, raw, f).problem).toContain("smallest unit");
+    }
+  });
+
   test("formulas are never taken for text, and our own exports come back as they were", () => {
     expect(read("text", "=SUM(A1:A3)")).toBe("problem");
     expect(read("number", "#DIV/0!")).toBe("problem");
@@ -223,5 +258,8 @@ describe("guesses", () => {
     expect(guessKey(r, info, ["name", "email"])).toBe("email");
     expect(guessKey(r, info, ["name"])).toBe("name");
     expect(guessKey(r, info, ["country"])).toBeNull();
+    const seats = { keys: [WHOLE_KEY, "role"], wholeKey: ["team", "person"] } as never;
+    expect(guessKey(r, seats, ["team", "person", "role"])).toBe(WHOLE_KEY);
+    expect(keyOptions(r, seats, ["team", "role"]).map((k) => k.value)).toEqual(["role"]);
   });
 });

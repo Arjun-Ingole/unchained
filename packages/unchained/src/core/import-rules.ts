@@ -3,7 +3,7 @@ import type { Access } from "./access.ts";
 import type { Resource, Rule } from "./compile.ts";
 import type { Human, ResourceDef, Role } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
-import { type ImportFile, type ImportMode, MAX_IMPORT } from "./import-file.ts";
+import { type ImportFile, type ImportMode, MAX_IMPORT, WHOLE_KEY } from "./import-file.ts";
 import { needsPeer } from "./input.ts";
 
 type Approver = { by: Role[] } | undefined;
@@ -91,19 +91,27 @@ export function checkFile(r: Resource, rights: ImportRights, f: ImportFile): voi
   if (f.mode !== "update") ruleFor(rights, true);
   if (f.mode !== "create") ruleFor(rights, false);
   if (f.mode !== "create" && !f.key) throw invalid("Choose the column that tells records apart.");
-  if (f.key && !f.columns.includes(f.key))
-    throw invalid("The column to match by isn't in the file.");
   if (f.key && !keysOf(r).includes(f.key))
     throw invalid("Records can't be matched by that column.");
+  const keys = f.key ? matching(r, f.key) : [];
+  if (keys.some((name) => !f.columns.includes(name)))
+    throw invalid("What to match by isn't in the file.");
   const usable = fieldsOf(r, f.mode, rights);
-  for (const c of f.columns) if (c !== f.key && !usable.has(c)) throw notFound();
+  for (const c of f.columns) if (!keys.includes(c) && !usable.has(c)) throw notFound();
 }
 
-/** Columns that can tell which record a row is about. */
-export const keysOf = (r: Resource): string[] =>
-  r.cols
-    .filter((c) => !c.sensitive && !r.linked.has(c.name) && /^(text|number)$/.test(c.kind))
-    .map((c) => c.name);
+/** The columns that `key` of a file stands for. */
+export const matching = (r: Resource, key: string): string[] =>
+  key === WHOLE_KEY ? r.keys.map((k) => k.name) : [key];
+
+/** Columns that can tell which record a row is about. What is computed can't be looked up fast. */
+export const keysOf = (r: Resource): string[] => [
+  ...(r.keys.length > 1 ? [WHOLE_KEY] : []),
+  ...r.cols
+    .filter((c) => r.all.has(c.name) && !c.sensitive && !r.linked.has(c.name))
+    .filter((c) => c.kind === "text" || c.kind === "number")
+    .map((c) => c.name),
+];
 
 /** The columns a file may fill in. */
 export const fieldsOf = (r: Resource, mode: ImportMode, rights: ImportRights): Set<string> =>

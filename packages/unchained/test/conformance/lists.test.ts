@@ -12,6 +12,7 @@ const posts = resource({
   search: ["tags"],
   create: { fields, access },
   edit: { fields, access },
+  import: { access },
 });
 
 // Only Postgres has a type for lists.
@@ -52,6 +53,21 @@ everyDatabase(
       const body = { input: { sizes: [], moods: ["happy"] }, version, reason: "Tidying up" };
       await t.kernel.actions.run(t.manager, "posts", id, "edit", body);
       expect((await get(id)).values).toMatchObject({ sizes: [], moods: ["happy"] });
+    });
+
+    test("can come from a file", async () => {
+      const columns = ["name", "tags", "sizes", "moods"];
+      const send = (values: (string | null)[]) => {
+        const file = { mode: "both" as const, key: "name", columns, rows: [{ row: 2, values }] };
+        return t.kernel.imports.check(t.manager, "posts", file);
+      };
+      await t.create(t.manager, "posts", { name: "F", tags: ["x,y"], sizes: ["1", "2"] });
+      const [same] = (await send(["F", '["x,y"]', '["1","2"]', null])).rows;
+      expect(same?.kind).toBe("same");
+      const [changed] = (await send(["F", '["x"]', '["1","2"]', '["sad"]'])).rows;
+      expect(Object.keys(changed?.changes ?? {})).toEqual(["tags", "moods"]);
+      const [wrong] = (await send(["G", "x", '["1"]', '["angry"]'])).rows;
+      expect(wrong?.problems.map((p) => p.column)).toEqual(["tags", "moods"]);
     });
 
     test("can be filtered by an exact item and searched by part of one", async () => {

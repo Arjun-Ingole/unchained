@@ -5,7 +5,14 @@ import type { Resource } from "../../lib/types.ts";
 import { plain } from "../records/form.ts";
 import { refresh } from "../records/use-form.ts";
 import { type CsvFile, decode, FileProblem, MAX_FILE, parseCsv } from "./csv.ts";
-import { guessFormats, guessKey, guessMapping, type ImportInfo, targetsOf } from "./mapping.ts";
+import {
+  guessFormats,
+  guessKey,
+  guessMapping,
+  type ImportInfo,
+  keyOptions,
+  targetsOf,
+} from "./mapping.ts";
 import {
   columnsOf,
   isReady,
@@ -97,7 +104,7 @@ export function useImport(r: Resource, info: ImportInfo) {
         answers.approval ||= answer.approval;
         setProgress(answers.rows.length / read.length);
       }
-      const rows = worded(markCopies(merge(read, answers.rows), setup));
+      const rows = worded(markCopies(merge(read, answers.rows), setup, info.wholeKey));
       setChecked({ ...answers, rows });
     } catch (e) {
       if (mine === run.current) setError(e as Error);
@@ -141,7 +148,8 @@ export function useImport(r: Resource, info: ImportInfo) {
     setTarget: (at: number, name: string | null) => {
       if (!file || !setup) return;
       const mapping = setup.mapping.map((x, i) => (i === at ? name : x === name ? null : x));
-      const key = setup.key && mapping.includes(setup.key) ? setup.key : null;
+      const fits = keyOptions(r, info, columnsOf(mapping)).some((x) => x.value === setup.key);
+      const key = fits ? setup.key : null;
       setSetup(
         withGuesses(file, { ...setup, mapping, key: key ?? guessKey(r, info, columnsOf(mapping)) }),
       );

@@ -2,7 +2,7 @@ import { ArrowRight, TriangleAlert } from "lucide-react";
 import { Button, FormError, Icon, Segmented, Select } from "../../components/index.ts";
 import { count, list } from "../../lib/format.ts";
 import type { Resource } from "../../lib/types.ts";
-import { type ImportInfo, type Target, targetsOf } from "./mapping.ts";
+import { type ImportInfo, keyOptions, type Target, targetsOf } from "./mapping.ts";
 import { columnsOf } from "./rows.ts";
 import type { ImportState } from "./use-import.ts";
 
@@ -45,7 +45,6 @@ export function MatchStep({
   const columns = columnsOf(setup.mapping);
   const has = (...types: string[]) =>
     targets.some((t) => columns.includes(t.name) && types.includes(t.field.type));
-  const keys = targets.filter((t) => info.keys.includes(t.name) && columns.includes(t.name));
   const problem = missing(state, info);
   const needed = info.fields.filter((f) => f.required && !columns.includes(f.name));
   const ignored = setup.mapping.filter((x) => x === null).length;
@@ -76,7 +75,7 @@ export function MatchStep({
           clearable
           placeholder={setup.mode === "create" ? "Don't look for copies" : "Choose a column"}
           onChange={state.setKey}
-          options={keys.map((t) => ({ value: t.name, label: t.label }))}
+          options={keyOptions(r, info, columns)}
           hint={
             setup.mode === "create"
               ? "Rows that exist already are then left out."

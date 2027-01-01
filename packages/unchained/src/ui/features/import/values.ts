@@ -1,4 +1,4 @@
-import { words } from "../../lib/format.ts";
+import { optionLabel } from "../../lib/format.ts";
 import type { Field } from "../../lib/types.ts";
 import { fromLocal } from "../records/form.ts";
 
@@ -8,7 +8,8 @@ export interface Formats {
   dates: "dmy" | "mdy";
 }
 export type Cell = { value: string | null; problem?: undefined } | { value: null; problem: string };
-type FieldType = Pick<Field, "type" | "options">;
+export type FieldType = Pick<Field, "type"> &
+  Partial<Pick<Field, "options" | "optionLabels" | "numbers" | "format">>;
 
 const problem = (text: string): Cell => ({ value: null, problem: text });
 const quoted = (text: string) => `“${text.length > 40 ? `${text.slice(0, 40)}…` : text}”`;
@@ -37,21 +38,18 @@ export function convert(field: FieldType, raw: string, formats: Formats): Cell {
   if (text === null) return cell;
   switch (field.type) {
     case "number":
+      if (typeof field.format === "object" && field.format.cents && !/^[+-]?\d+$/.test(text)) {
+        return problem(`${quoted(text)} should be in the smallest unit, such as 1250 for 12.50.`);
+      }
       return number(text, formats.decimal);
     case "boolean":
       if (/^(true|t|yes|y|1|x|✓)$/i.test(text)) return { value: "true" };
       if (/^(false|f|no|n|0)$/i.test(text)) return { value: "false" };
       return problem(`${quoted(text)} should be Yes or No.`);
-    case "enum": {
-      const plain = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, " ");
-      const option =
-        field.options?.find((o) => o === text) ??
-        field.options?.find((o) => plain(o) === plain(text));
-      if (option !== undefined) return { value: option };
-      return problem(
-        `${quoted(text)} isn't one of ${(field.options ?? []).map(words).join(", ")}.`,
-      );
-    }
+    case "enum":
+      return choice(field, text);
+    case "list":
+      return items(field, text, formats);
     case "date":
     case "datetime": {
       const moment = readMoment(text, formats.dates);
@@ -71,6 +69,48 @@ export function convert(field: FieldType, raw: string, formats: Formats): Cell {
     default:
       return { value: text };
   }
+}
+
+const simple = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, " ");
+
+/** A choice by what is stored or what it is called, however it is written. */
+function choice(field: FieldType, text: string): Cell {
+  const options = field.options ?? [];
+  const label = (o: string) => optionLabel(field, o);
+  const found =
+    options.find((o) => o === text) ??
+    options.find((o) => label(o) === text) ??
+    options.find((o) => [o, label(o)].map(simple).includes(simple(text)));
+  if (found !== undefined) return { value: found };
+  return problem(`${quoted(text)} isn't one of ${options.map(label).join(", ")}.`);
+}
+
+/** A list as our own exports write it, which is JSON, or as people do: a, b, c or a; b; c. */
+function items(field: FieldType, text: string, formats: Formats): Cell {
+  const exact = text.startsWith("[");
+  const comma = !text.includes(";") && !(field.numbers && formats.decimal === ",");
+  let found: string[];
+  try {
+    found = exact
+      ? (JSON.parse(text) as unknown[]).map(String)
+      : text
+          .split(comma ? "," : ";")
+          .map((x) => x.trim())
+          .filter(Boolean);
+  } catch {
+    return problem(`${quoted(text)} isn't a list we can read. Try a, b, c.`);
+  }
+  const values: string[] = [];
+  for (const item of found) {
+    const cell = field.options
+      ? choice(field, item)
+      : field.numbers
+        ? number(item, exact ? "." : formats.decimal)
+        : { value: item };
+    if (cell.value === null) return cell;
+    values.push(cell.value);
+  }
+  return { value: JSON.stringify(values) };
 }
 
 const plainNumber = (text: string) => text.replace(/^([+-]?)[$€£¥₹]\s?|\s?[$€£¥₹]$/g, "$1");

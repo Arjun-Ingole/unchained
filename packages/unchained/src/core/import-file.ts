@@ -7,7 +7,10 @@ export const MODES = ["create", "update", "both"] as const;
 /** Only add records, only change existing ones, or whichever fits each row. */
 export type ImportMode = (typeof MODES)[number];
 
-/** Rows come as text. An empty cell is null and means "nothing said about this". */
+/** Stands for all columns of a key that has several. A column's name can't be empty or start so. */
+export const WHOLE_KEY = "$key";
+
+/** Rows come as text, a list as JSON. An empty cell is null and means "nothing said about this". */
 export interface ImportRow {
   /** The number people see in a spreadsheet. */
   row: number;
@@ -17,7 +20,7 @@ export interface ImportRow {
 }
 export interface ImportFile {
   mode: ImportMode;
-  /** The column that says which record a row is about. */
+  /** The column that says which record a row is about, or WHOLE_KEY. */
   key: string | null;
   columns: string[];
   rows: ImportRow[];

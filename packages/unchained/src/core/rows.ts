@@ -24,6 +24,9 @@ export interface RecordView {
 /** Longer keys can't be indexed in the audit log, so records with them can't be opened. */
 const MAX_KEY = 500;
 
+/** Each key of several columns is a condition of its own, and SQLite only takes 1000 of those. */
+const MAX_TOGETHER = 500;
+
 /** Checks a record key before it is used or logged. A bad one looks like a missing record. */
 export function recordKey(raw: unknown): string {
   if (typeof raw !== "string" || !raw || raw.length > MAX_KEY) throw notFound();
@@ -159,8 +162,12 @@ export class Rows {
     return row;
   }
 
-  /** The records with these keys that the actor may see, in one query. */
+  /** The records with these keys that the actor may see. */
   async findMany(tx: Tx, actor: Actor, r: Resource, ids: string[]): Promise<Row[]> {
+    if (r.keys.length > 1 && ids.length > MAX_TOGETHER) {
+      const first = await this.findMany(tx, actor, r, ids.slice(0, MAX_TOGETHER));
+      return [...first, ...(await this.findMany(tx, actor, r, ids.slice(MAX_TOGETHER)))];
+    }
     const params = new Params(r.dialect);
     const scope = this.scope(actor, r, params);
     if (scope === null || !ids.length) return [];

@@ -187,6 +187,8 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
       }),
       /** Columns that can tell which record a row is about. */
       keys: keysOf(r),
+      /** What WHOLE_KEY stands for, if that is one of them. */
+      wholeKey: r.keys.map((k) => k.name),
     };
   };
 

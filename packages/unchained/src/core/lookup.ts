@@ -4,6 +4,7 @@ import { decimal, moment } from "../db/values.ts";
 import type { Resource } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { AppError } from "./errors.ts";
+import { joinKey } from "./keys.ts";
 import { at, building, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
 
@@ -32,6 +33,10 @@ export function spelling(c: Column, text: string): string {
 /** Whether a record already holds the value that a file has as text. */
 export function holds(c: Column, current: unknown, text: string): boolean {
   if (current == null) return false;
+  if (c.kind === "list") {
+    const items = (v: unknown) => JSON.stringify([v].flat().map(String));
+    return quietly(() => items(JSON.parse(text))) === items(current);
+  }
   if (c.kind === "json") {
     return quietly(() => JSON.stringify(JSON.parse(text))) === JSON.stringify(current);
   }
@@ -84,6 +89,34 @@ export async function lookup(
     for (const t of chunk) found.set(t, (await select([t], EACH).catch(refusedValue)) ?? []);
   }
   return found;
+}
+
+/**
+ * Finds records by all columns of their key, as far as this person may see them. Each key is a
+ * list of texts, and the answer has the same order.
+ */
+export async function lookupKeys(
+  rows: Rows,
+  h: Human,
+  r: Resource,
+  keys: string[][],
+): Promise<(Row | null)[]> {
+  const spelled = (parts: string[]) =>
+    joinKey(r.keys.map((k, i) => spelling(k, parts[i] as string)));
+  const found = new Map<string, Row>();
+  const look = async (some: string[][]) => {
+    const all = await rows.guard(() =>
+      r.conn.read((tx) => rows.findMany(tx, h, r, some.map(joinKey))),
+    );
+    for (const row of all) found.set(spelled(r.keys.map((k) => String(row[k.name]))), row);
+    return true;
+  };
+  for (let i = 0; i < keys.length; i += CHUNK) {
+    const chunk = keys.slice(i, i + CHUNK);
+    if (await look(chunk).catch(refusedValue)) continue;
+    for (const key of chunk) await look([key]).catch(refusedValue);
+  }
+  return keys.map((key) => found.get(spelled(key)) ?? null);
 }
 
 /** No record can have a value that doesn't fit the column. */

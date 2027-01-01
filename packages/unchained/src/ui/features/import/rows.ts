@@ -1,5 +1,5 @@
 import { csvLine } from "../../../core/export.ts";
-import type { ImportFile, ImportMode } from "../../../core/import-file.ts";
+import { type ImportFile, type ImportMode, WHOLE_KEY } from "../../../core/import-file.ts";
 import type { RowProblem } from "../../../core/import-plan.ts";
 import type { Importing } from "../../../core/imports.ts";
 import type { CsvFile } from "./csv.ts";
@@ -92,16 +92,23 @@ export function merge(read: ReadRow[], checked: CheckedRow[]): Reviewed[] {
 }
 
 /** The server sees one part at a time, so copies in different parts are found here. */
-export function markCopies(rows: Reviewed[], setup: Setup): Reviewed[] {
-  const at = columnsOf(setup.mapping).indexOf(setup.key ?? "");
-  if (at < 0) return rows;
-  const groups = Map.groupBy(rows, (x) => (x.record === null ? x.values[at] : `id ${x.record}`));
+export function markCopies(rows: Reviewed[], setup: Setup, wholeKey: string[] = []): Reviewed[] {
+  const names = setup.key === WHOLE_KEY ? wholeKey : setup.key === null ? [] : [setup.key];
+  const at = names.map((name) => columnsOf(setup.mapping).indexOf(name));
+  const [column] = names;
+  if (!column || at.includes(-1)) return rows;
+  const keyOf = (x: Reviewed) => {
+    if (x.record !== null) return `id ${x.record}`;
+    const parts = at.map((i) => x.values[i]);
+    return parts.every((p) => p) ? JSON.stringify(parts) : null;
+  };
+  const groups = Map.groupBy(rows, keyOf);
   return rows.map((x) => {
-    const key = x.record === null ? x.values[at] : `id ${x.record}`;
+    const key = keyOf(x);
     const other = (groups.get(key) ?? []).find((o) => o !== x);
-    if (!key || !other || x.problems.some((p) => p.column === setup.key)) return x;
+    if (!key || !other || x.problems.some((p) => p.column === column)) return x;
     const message = `The same as in row ${other.row}.`;
-    const problems = [...x.problems, { row: x.row, column: setup.key as string, message }];
+    const problems = [...x.problems, { row: x.row, column, message }];
     return { ...x, problems, kind: "problem" };
   });
 }

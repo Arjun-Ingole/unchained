@@ -3,7 +3,7 @@ import type { Access } from "./access.ts";
 import type { Resource } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { joinKey, keyOf } from "./keys.ts";
-import { textOf } from "./links.ts";
+import { type Links, textOf } from "./links.ts";
 import { lookup } from "./lookup.ts";
 import { open, whereSql } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
@@ -34,6 +34,7 @@ export class Search {
   constructor(
     private access: Access,
     private rows: Rows,
+    private links: Links,
   ) {}
 
   async all(h: Human, given: string): Promise<SearchAnswer> {
@@ -64,7 +65,16 @@ export class Search {
     for (const found of [...whole.flat(), ...parts]) {
       if (!byId.has(found.id)) byId.set(found.id, found);
     }
-    return [...byId.values()];
+    return this.named(h, r, [...byId.values()]);
+  }
+
+  /** A record that joins others may have a link for a title. Then it is called what that is. */
+  private async named(h: Human, r: Resource, found: Found[]): Promise<Found[]> {
+    const target = r.linked.get(r.title);
+    if (!target) return found;
+    const ids = [...new Set(found.map((x) => x.title))];
+    const titles = await this.links.titles(h, target, ids, "reader");
+    return found.map((x) => ({ ...x, title: titles.get(x.title) ?? x.title }));
   }
 
   private async equal(h: Human, r: Resource, c: Column, term: string): Promise<Found[]> {

@@ -89,7 +89,7 @@ export class Kernel {
     const ends = [changes, this.endpoints, endpointChanges, this.calls] as const;
     this.unsettled = new Unsettled(app, this.access, rows, ...ends, store);
     this.dashboards = new Dashboards(app, this.access, this.records);
-    this.search = new Search(this.access, rows);
+    this.search = new Search(this.access, rows, links);
     this.views = new ViewsService(this.access, rows, store);
     this.pages = new Pages(app);
     this.notifier = new Notifier(app, this.access, this.approvals, this.endpoints, store);
