@@ -71,7 +71,11 @@ export const invoices = resource({
   title: "number",
   columns: ["number", "workspace_id", "status", "amount", "issued_on", "due_on"],
   links: { workspace_id: "workspaces" },
-  display: { amount: { format: { currency: "USD" } } },
+  display: {
+    amount: { format: { currency: "USD" } },
+    // "Open" would be taken for good news.
+    status: { status: { waiting: ["open"], done: ["paid"], bad: ["overdue"] } },
+  },
   search: ["number"],
   sort: { column: "issued_on", direction: "desc" },
   read: ["support"],

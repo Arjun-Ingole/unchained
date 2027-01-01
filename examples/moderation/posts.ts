@@ -91,6 +91,8 @@ export const reports = resource({
     "decided_by",
     "decided_at",
   ],
+  // An open report isn't good news, which is what "open" would be taken for.
+  display: { status: { status: { waiting: ["open"] } } },
   links: { post_id: "posts", reporter_id: "users" },
   sort: { column: "created_at", direction: "desc" },
   read: ["moderator"],
