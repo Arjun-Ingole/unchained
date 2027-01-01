@@ -4,6 +4,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "bin": {
+    "unchained": "./src/cli/cli.ts"
+  },
   "sideEffects": [
     "**/*.css"
   ],
