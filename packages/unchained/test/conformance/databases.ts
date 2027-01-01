@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { SQL } from "bun";
 import { pglite } from "../../src/db/pglite.ts";
 import { type Db, mysql, postgres, sqlite, type TableInfo } from "../../src/index.ts";
+import { emptyDatabase } from "../empty-database.ts";
 
 /**
  * Every database Unchained works with. The same tests run on all of them: see everyDatabase().
@@ -34,7 +35,7 @@ export function everyDatabase(define: (target: Target) => void, only?: string[])
   describe.skipIf(!wanted("Embedded Postgres"))("Embedded Postgres", () => {
     const target = { name: "Embedded Postgres", tables: "postgres" } as Target;
     beforeAll(async () => {
-      target.db = pglite();
+      target.db = pglite(await emptyDatabase());
       target.other = target.db;
       await create(target);
     }, 60_000);

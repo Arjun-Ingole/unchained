@@ -8,6 +8,7 @@ import {
   Kernel,
   resource,
 } from "../../src/index.ts";
+import { emptyDatabase } from "../empty-database.ts";
 import { SECRET } from "../setup.ts";
 import { ODD } from "./databases.ts";
 
@@ -95,7 +96,7 @@ export const person = (role: string): Human => ({
 
 /** An app on the tables in databases.ts, with its own records in an embedded database. */
 export async function app(company: Db, change: (def: AppDef) => AppDef = (d) => d) {
-  const system = pglite();
+  const system = pglite(await emptyDatabase());
   const def: AppDef = {
     name: "Parcels",
     databases: { main: company },

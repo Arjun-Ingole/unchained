@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { pglite } from "../src/db/pglite.ts";
 import { type ColumnInfo, readSchema } from "../src/index.ts";
+import { emptyDatabase } from "./empty-database.ts";
 
 test("reads tables, columns, keys and links without an app definition", async () => {
-  const db = pglite();
+  const db = pglite(await emptyDatabase());
   try {
     await db.write(async (tx) => {
       await tx.query("CREATE SCHEMA desk");
