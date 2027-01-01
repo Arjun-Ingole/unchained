@@ -12,16 +12,18 @@ bun dev        # http://localhost:3000, with an embedded database and made-up da
 bun run check  # types, lint and tests
 ```
 
-Development mode lets you pick who to be:
+This starts [a customer support tool](examples/support). Development mode lets you pick who to be:
 
 | Person | Can |
 | --- | --- |
-| Sam, support | Read, edit vendors, put invoices on hold |
-| Priya, finance | Also pay, create and archive |
-| Lena, finance lead | Also approve and read the audit log |
-| Ana, admin | Manage people and their roles |
+| Mina, support | Look up and correct customers, extend trials, change plans, give credit |
+| Jonas, lead | Also approve larger credits and read the audit log |
+| Ada, admin | The same as Mina, and manage people and their roles |
 
-A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve it and find it in the audit log. Delete `packages/unchained/test/fixtures/ops/.data` to start over.
+Its README has a two-minute tour. There are more examples to copy from:
+
+- [examples/shop](examples/shop): orders, refunds, prices and stock
+- [examples/moderation](examples/moderation): a review queue on a page of its own, over a SQLite file
 
 ## Start with your own database
 
@@ -81,7 +83,7 @@ Column types, options and keys come from the database. A misspelled column stops
 
 **Saved views.** Anyone can name the filters, sorting and columns they are looking at, keep that to themselves or share it. A view never gives access to anything.
 
-[packages/unchained/test/fixtures/ops](packages/unchained/test/fixtures/ops) is a complete app, including a [dashboard, a custom page and its server functions](packages/unchained/test/fixtures/ops/reconcile.ts).
+The [examples](examples) are complete apps, with dashboards, tests and [a custom page](examples/moderation/pages/review.tsx).
 
 ## Run it
 
@@ -126,6 +128,7 @@ Code you write in `run` is trusted and can execute any SQL its database user can
 ```sh
 bun e2e/records.ts && bun e2e/tables.ts                 # drives the app in Chrome
 bun e2e/service-calls.ts                                # the same, with a service that loses answers
+bun e2e/examples.ts                                     # opens the examples in Chrome; --save renews docs/images
 TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
 ```
 

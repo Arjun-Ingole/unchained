@@ -18,7 +18,7 @@ bun dev    # http://localhost:3000
 ## Two minutes
 
 1. Sign in as **Mina**. The dashboard shows who needs a hand.
-2. Open **Customers** and search for `amara`. Open one, press `e` and correct the address.
+2. Open **Customers** and search for `noor.laurent@`. Open the record, press `e` and correct the address.
 3. Follow the link to the workspace. **Turn on a feature** for just this one.
 4. **Give credit** of 50: it is there at once. Then 250: this one waits.
 5. Switch to **Jonas** in the menu at the bottom, open **Requests** and approve it. It is on the workspace now, and both of you are in the audit log.

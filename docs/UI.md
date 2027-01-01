@@ -144,7 +144,7 @@ Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` t
 
 **Files.** `download(path, method, body)` in `lib/api.ts` saves what the server answers, with the same errors as `api()`. `saveFile(blob, name)` saves something made in the browser.
 
-**Custom pages** come from the app's definition and import from `unchained/ui`. They get a header with their title; `<PageActions>` puts buttons in it. See `packages/unchained/test/fixtures/ops/pages`.
+**Custom pages** come from the app's definition and import from `unchained/ui`. They get a header with their title; `<PageActions>` puts buttons in it. `useCommands` is there too. See `examples/moderation/pages`.
 
 **Format.** `lib/format.ts` has `relative`, `day`, `time`, `digits` (exact values), `compact` (figures and charts), `count(2, "entry", "entries")`, `list` and `words`.
 
@@ -156,4 +156,9 @@ Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` t
 
 ## Trying it in a browser
 
-`bun e2e/records.ts` starts the example app with empty data and goes through creating, editing, filtering, bulk changes, approval, export, import, views and search in headless Chrome. Run it after changing those screens. Set `CHROME` if Chrome isn't in the usual place. `bun e2e/tables.ts` does the same for column types and formats, and for times seen from several time zones.
+Run these after changing the screens they are about. Set `CHROME` if Chrome isn't in the usual place.
+
+- `bun e2e/records.ts` starts the app the tests use with empty data and goes through creating, editing, filtering, bulk changes, approval, export, import, views and search.
+- `bun e2e/tables.ts` does the same for column types and formats, and for times seen from several time zones.
+- `bun e2e/service-calls.ts` calls a service that loses answers.
+- `bun e2e/examples.ts` opens the main screens of every example in both themes and on a phone. `--save` renews the pictures in `docs/images`.
