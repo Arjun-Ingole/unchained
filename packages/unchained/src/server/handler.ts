@@ -5,7 +5,15 @@ import { handleMcp } from "../mcp/server.ts";
 import { type Auth, checkAuth } from "./auth/config.ts";
 import { currentUser, mfaMissing, SESSION_POLICY, type SessionPolicy } from "./auth/current.ts";
 import { Oidc } from "./auth/oidc.ts";
-import { type Context, json, match, parseBody, readText } from "./http.ts";
+import {
+  type Context,
+  json,
+  MAX_LARGE_BODY,
+  match,
+  parseBody,
+  type Route,
+  readText,
+} from "./http.ts";
 import { clientAddress, createLimits, type LimitOptions, RateLimited } from "./limits.ts";
 import { rootRoutes, routes } from "./routes/index.ts";
 import type { Assets } from "./ui-build.ts";
@@ -20,6 +28,9 @@ const HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
+
+/** How much longer than other bodies a large one may take to arrive. */
+const LARGE_TIMES = 6;
 
 export interface HandlerOptions {
   auth: Auth;
@@ -75,6 +86,15 @@ export function createHandler(kernel: Kernel, opts: HandlerOptions): Handler {
     body: async (schema) => parseBody(text ?? (await readText(req, bodySeconds)), schema),
   });
 
+  /** Only people who are signed in may make us read a large body. They are checked again after it. */
+  async function bodyOf(r: Route, req: Request): Promise<string> {
+    if (r.access !== "user" || !r.large) return readText(req, bodySeconds);
+    const me = await currentUser(kernel, opts.auth, policy, req, secure);
+    if (!me) throw new AppError("unauthenticated", "Sign in to continue.");
+    limits.api.take(me.user.id);
+    return readText(req, bodySeconds * LARGE_TIMES, MAX_LARGE_BODY);
+  }
+
   async function api(req: Request, url: URL, path: string[], from: string): Promise<Response> {
     if (req.method !== "GET") {
       // Blocks cross-site requests, in addition to the SameSite cookie.
@@ -89,7 +109,7 @@ export function createHandler(kernel: Kernel, opts: HandlerOptions): Handler {
       const params = r.method === req.method ? match(r.path, path) : null;
       if (!params) continue;
       // First the whole body, then who is asking. See readText().
-      const c = context(req, url, params, await readText(req, bodySeconds));
+      const c = context(req, url, params, await bodyOf(r, req));
       let result: unknown;
       if (r.access === "public") {
         limits.signIn.take(`${from} ${r.path}`);

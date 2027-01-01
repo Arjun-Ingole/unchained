@@ -30,6 +30,8 @@ interface RouteOptions {
   beforeMfa?: true;
   /** Counts against a stricter limit than other requests. Use "expensive" for slow work. */
   limit?: "expensive" | "mfa";
+  /** Takes a body of up to MAX_LARGE_BODY, from people who are signed in. */
+  large?: true;
 }
 export type Route = { method: string; path: string } & (
   | ({ access: "user"; handle: (c: UserContext) => Promise<unknown> } & RouteOptions)
@@ -86,12 +88,13 @@ export const json = (data: unknown, status = 200, headers: Record<string, string
   Response.json(data, { status, headers: { "Cache-Control": "no-store", ...headers } });
 
 export const MAX_BODY = 1024 * 1024;
+export const MAX_LARGE_BODY = 8 * MAX_BODY;
 
 /**
  * Reads a whole body, within a size and a time limit. Do this before checking who is asking: a
  * body sent slowly would otherwise let someone act on access they lost in the meantime.
  */
-export async function readText(req: Request, seconds: number): Promise<string> {
+export async function readText(req: Request, seconds: number, max = MAX_BODY): Promise<string> {
   if (!req.body) return "";
   const reader = req.body.getReader();
   const late = Promise.withResolvers<never>();
@@ -107,7 +110,7 @@ export async function readText(req: Request, seconds: number): Promise<string> {
       const { done, value } = await Promise.race([reader.read(), late.promise]);
       if (done) return text + decoder.decode();
       size += value.byteLength;
-      if (size > MAX_BODY) throw new AppError("invalid", "The request is too large.");
+      if (size > max) throw new AppError("invalid", "The request is too large.");
       text += decoder.decode(value, { stream: true });
     }
   } catch (e) {

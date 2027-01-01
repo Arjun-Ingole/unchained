@@ -3,6 +3,7 @@ import { agentRoutes } from "./agents.ts";
 import { auditRoutes } from "./audit.ts";
 import { callRoutes } from "./calls.ts";
 import { extensionRoutes } from "./extensions.ts";
+import { importRoutes } from "./imports.ts";
 import { mfaRoutes } from "./mfa.ts";
 import { notificationRoutes } from "./notifications.ts";
 import { oauthRootRoutes, oauthRoutes } from "./oauth.ts";
@@ -19,6 +20,7 @@ export const routes: Route[] = [
   ...peopleRoutes,
   ...accessRoutes,
   ...recordRoutes,
+  ...importRoutes,
   ...requestRoutes,
   ...callRoutes,
   ...auditRoutes,

@@ -14,6 +14,14 @@ export const requestRoutes = [
   route("GET", "/requests/:id", async ({ kernel, user, params }) =>
     kernel.approvals.get(user, params.id as string),
   ),
+  /** What a file would do, 100 rows at a time. */
+  route("GET", "/requests/:id/rows", async ({ kernel, user, params, url }) =>
+    kernel.approvals.importRows(
+      user,
+      params.id as string,
+      Number(url.searchParams.get("offset")) || 0,
+    ),
+  ),
   // Not a GET, because each look is logged.
   route("POST", "/requests/:id/reveal", async ({ kernel, user, params }) =>
     kernel.approvals.reveal(user, params.id as string),

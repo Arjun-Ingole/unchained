@@ -4,7 +4,7 @@ import { Kernel } from "../core/kernel.ts";
 import type { Db } from "../db/types.ts";
 import { type Auth, checkAuth, checkSecret, google } from "./auth/config.ts";
 import { createHandler, type HandlerOptions } from "./handler.ts";
-import { MAX_BODY } from "./http.ts";
+import { MAX_LARGE_BODY } from "./http.ts";
 import { buildUi } from "./ui-build.ts";
 
 export { type Auth, createHandler, google };
@@ -37,7 +37,7 @@ export async function serve(def: AppDef, options: ServeOptions) {
     port,
     hostname,
     fetch: (req, self) => handler(req, self.requestIP(req)?.address),
-    maxRequestBodySize: MAX_BODY,
+    maxRequestBodySize: MAX_LARGE_BODY,
     // Bulk actions and exports on a distant database can take longer than Bun's 10 seconds.
     idleTimeout: 120,
   });
