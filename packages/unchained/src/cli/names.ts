@@ -62,5 +62,3 @@ export function nameTable(table: { schema: string; name: string }, used: Set<str
 
 /** A folder name as the title of the app: "acme-tools" becomes "Acme tools". */
 export const appName = (folder: string): string => sentence(words(folder)) || "Internal tools";
-/** A folder name as a package name. */
-export const packageName = (folder: string): string => words(folder).join("-") || "internal-tools";

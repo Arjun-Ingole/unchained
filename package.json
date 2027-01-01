@@ -10,6 +10,7 @@
   ],
   "scripts": {
     "dev": "bun --watch examples/ops/main.ts",
+    "new": "bun packages/unchained/src/cli/cli.ts new",
     "test": "bun test --parallel=4 --timeout=30000",
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",

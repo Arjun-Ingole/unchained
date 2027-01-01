@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
@@ -9,12 +9,14 @@ import {
   linkPackages,
   lint,
   start,
+  stopAll,
   tempFolder,
   typecheck,
 } from "./project.ts";
 import { ATTACKS, clinic, hostile, legacy, saas, shop } from "./schemas.ts";
 
 const folder = await tempFolder();
+afterEach(stopAll);
 afterAll(() => rm(folder, { recursive: true, force: true }));
 
 interface Me {
@@ -60,11 +62,7 @@ async function build(name: string, sql: string, args: string[] = []) {
     expect([r.name, search.status]).toEqual([r.name, 200]);
   }
   const staff = await app.signIn("staff");
-  const done = async () => {
-    await app.stop();
-    await db.close();
-  };
-  return { ...made, project, me, pages, staff, done };
+  return { ...made, project, me, pages, staff };
 }
 
 const names = (me: Me) => me.resources.map((r) => r.name).sort();
@@ -79,7 +77,6 @@ describe("a generated project type-checks, starts and shows", () => {
     expect(p.pages.orders).not.toContain("4242");
     expect(await p.file("resources/products.ts")).toContain("archive: { set: { is_active: false }");
     expect(await p.file("resources/customers.ts")).toContain("nothing fills in password_hash");
-    await p.done();
   });
 
   test("a SaaS with organisations, members and a second schema", async () => {
@@ -89,7 +86,6 @@ describe("a generated project type-checks, starts and shows", () => {
     expect(p.pages.membership).toContain("Harbor");
     expect(p.pages.subscriptions).toContain("Harbor");
     expect(p.pages.user).not.toContain("never-show-this");
-    await p.done();
   });
 
   test("a clinic, where staff can't see what is private", async () => {
@@ -104,7 +100,6 @@ describe("a generated project type-checks, starts and shows", () => {
     const record = await p.staff(`/api/r/patients/${id}`);
     expect(record.status).toBe(200);
     expect(list.text + record.text).not.toMatch(/never-show-this|1988/);
-    await p.done();
   });
 
   test("a messy legacy database", async () => {
@@ -116,7 +111,6 @@ describe("a generated project type-checks, starts and shows", () => {
     expect(p.made.out).toContain("there is a dot in its name");
     expect(p.pages.customer_master).not.toContain("never-show-this");
     expect(p.pages.order).toContain("Kestrel");
-    await p.done();
   });
 
   test("names that try to run as code are only ever names", async () => {
@@ -139,14 +133,12 @@ describe("a generated project type-checks, starts and shows", () => {
       // biome-ignore lint/suspicious/noControlCharactersInRegex: nor here, where it hides code
       expect(await p.file(f)).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e\u2066]/);
     }
-    await p.done();
   });
 });
 
 describe("a new project is safe from the start", () => {
   test("nobody can change anything unless asked, agents are off and the address stays in .env", async () => {
     const p = await generate("quiet", shop);
-    await p.db.close();
     const files = ["app.ts", "main.ts", "resources/customers.ts", "resources/orders.ts"];
     const code = (await Promise.all(files.map(p.file))).join("\n");
     expect(code).not.toMatch(/\b(create|edit|archive|export|agents|actions):/);
@@ -168,6 +160,5 @@ describe("a new project is safe from the start", () => {
     const staff = await app.signIn("staff");
     expect((await staff("/api/r/bookings")).text).toContain("Maya Lindqvist");
     expect((await staff("/api/r/customers")).text).not.toMatch(/19[789]\d-/);
-    await app.stop();
   });
 });

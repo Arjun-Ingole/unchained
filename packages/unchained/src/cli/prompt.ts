@@ -9,8 +9,14 @@ interface Key {
 
 const out = process.stdout;
 
-/** Reads keys until `on` returns an answer. Nothing typed is shown unless `on` shows it. */
-async function keys<T>(on: (text: string, key: Key) => { answer: T } | undefined): Promise<T> {
+/**
+ * Reads keys until `on` returns an answer. Nothing typed is shown unless `on` shows it. The
+ * question is only drawn once that is so, or a quickly pasted password would appear.
+ */
+async function keys<T>(
+  draw: () => void,
+  on: (text: string, key: Key) => { answer: T } | undefined,
+): Promise<T> {
   const { stdin } = process;
   emitKeypressEvents(stdin);
   stdin.setRawMode(true);
@@ -27,6 +33,7 @@ async function keys<T>(on: (text: string, key: Key) => { answer: T } | undefined
         if (done) resolve(done.answer);
       };
       stdin.on("keypress", listener);
+      draw();
     });
   } finally {
     if (listener) stdin.off("keypress", listener);
@@ -51,8 +58,7 @@ export async function ask(
     const shown = typed ? line`${visible}` : line`${dim(hint.slice(0, room))}`;
     out.write(`\r\x1b[K${show(line`${cyan("?")} ${bold(question)} ${shown}`)}`);
   };
-  draw();
-  const answer = await keys<string>((text, key) => {
+  const answer = await keys<string>(draw, (text, key) => {
     if (key.name === "return" || key.name === "enter") return { answer: typed.trim() || fallback };
     if (key.name === "backspace") typed = [...typed].slice(0, -1).join("");
     else if (key.ctrl && key.name === "u") typed = "";
@@ -67,8 +73,8 @@ export async function ask(
 
 export async function confirm(question: string, fallback: boolean): Promise<boolean> {
   const hint = fallback ? "Y/n" : "y/N";
-  out.write(show(line`${cyan("?")} ${bold(question)} ${dim(hint)} `));
-  const answer = await keys<boolean>((text, key) => {
+  const draw = () => out.write(show(line`${cyan("?")} ${bold(question)} ${dim(hint)} `));
+  const answer = await keys<boolean>(draw, (text, key) => {
     if (key.name === "return" || key.name === "enter") return { answer: fallback };
     const letter = text.toLowerCase();
     return letter === "y" || letter === "n" ? { answer: letter === "y" } : undefined;
@@ -122,8 +128,7 @@ export async function pick(question: string, choices: Choice[]): Promise<boolean
     out.write(`${lines.map(show).join("\n")}\n`);
     drawn = lines.length;
   };
-  draw();
-  await keys<true>((text, key) => {
+  await keys<true>(draw, (text, key) => {
     const current = visible()[at];
     if (key.name === "return" || key.name === "enter") {
       if (on.some(Boolean)) return { answer: true };

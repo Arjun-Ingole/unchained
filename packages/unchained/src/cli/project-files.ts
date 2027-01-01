@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { COMMAND, NAME, VERSION } from "./framework.ts";
 import type { Names } from "./names.ts";
-import { appName, packageName } from "./names.ts";
+import { appName, words } from "./names.ts";
 import { text } from "./print.ts";
 
 export interface Project {
@@ -16,6 +16,12 @@ export interface Project {
 export type Files = Record<string, { content: string; secret?: boolean }>;
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+
+function packageName(folder: string): string {
+  const name = words(folder).join("-") || "internal-tools";
+  // A package can't depend on one with its own name.
+  return name === NAME ? `${name}-app` : name;
+}
 
 const packageJson = (p: Project) =>
   json({

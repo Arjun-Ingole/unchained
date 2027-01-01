@@ -32,7 +32,13 @@ export async function chooseTables(found: TableInfo[], wishes: Wishes): Promise<
         ]);
   }
   const all = candidates(tables);
-  if (wishes.tables.length) return wishes.tables.map((name) => one(all, name));
+  if (wishes.tables.length) {
+    const named = [...new Set(wishes.tables.map((name) => one(all, name)))];
+    for (const c of named) {
+      if (c.note) say`${yellow("!")} ${c.name}: ${c.note}. Check what its file shows.`;
+    }
+    return named.map((c) => c.table);
+  }
 
   const broken = all.filter((c) => c.problem);
   if (broken.length === all.length) {
@@ -67,7 +73,7 @@ const toChoice = (c: Candidate): Choice => ({
   disabled: !!c.problem,
 });
 
-function one(all: Candidate[], name: string): TableInfo {
+function one(all: Candidate[], name: string): Candidate {
   const [found, second] = findTable(all, name);
   if (!found) {
     const near = all.filter((c) => c.name.toLowerCase().includes(name.toLowerCase().slice(0, 4)));
@@ -87,5 +93,5 @@ function one(all: Candidate[], name: string): TableInfo {
         : []),
     ]);
   }
-  return found.table;
+  return found;
 }

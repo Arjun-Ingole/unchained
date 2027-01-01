@@ -64,11 +64,7 @@ export async function newProject(o: NewOptions): Promise<number> {
 }
 
 async function findAddress(o: NewOptions): Promise<Address | null> {
-  if (o.url) {
-    const address = parseAddress(o.url);
-    say`  Database: ${address.shown}`;
-    return address;
-  }
+  if (o.url) return parseAddress(o.url);
   if (o.quiet) {
     throw new Problem("Which database?", [
       "Set DATABASE_URL, pipe the address in with --url-stdin, or use --sample to try it with made-up data.",
@@ -91,6 +87,7 @@ const askWrite = () =>
   confirm("Let some people add and change records? You can do this later", false);
 
 async function readDatabase(address: Address, o: NewOptions): Promise<TableInfo[]> {
+  say`  ${dim(`Reading ${address.shown}`)}`;
   const { tables, level } = await inspect(address);
   if (address.live) say`${yellow("!")} ${address.live} This command only reads.`;
   if (level === "everything") {

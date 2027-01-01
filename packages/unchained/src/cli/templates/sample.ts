@@ -26,7 +26,7 @@ const ROWS = [
   `INSERT INTO customers (name, status, email, city, date_of_birth, created_at)
    SELECT name, (ARRAY['active','active','active','paused','inactive'])[1 + n % 5]::customer_status,
      lower(replace(name, ' ', '.')) || '@example.test', city,
-     date '1970-03-14' + (n * 397)::int, timestamptz '2026-02-03 09:00Z' + n * interval '11 days'
+     date '1970-03-14' + (n * 397)::int, now() - n * interval '11 days'
    FROM (VALUES (1, 'Maya Lindqvist','Oslo'), (2, 'Tom Adeyemi','Leeds'), (3, 'Ines Carvalho','Porto'),
      (4, 'Noah Weber','Berlin'), (5, 'Aiko Mori','Osaka'), (6, 'Lucas Moreau','Lyon'), (7, 'Zara Khan','London'),
      (8, 'Peter Novak','Brno'), (9, 'Elena Rossi','Turin'), (10, 'Samuel Osei','Accra'), (11, 'Freya Jensen','Aarhus'),
@@ -42,8 +42,9 @@ const ROWS = [
      AS things(n, name, category, price) ORDER BY n`,
   `INSERT INTO bookings (reference, customer_id, item_id, status, starts_on, ends_on, note)
    SELECT 'BK-' || (1000 + n), c.id, i.id,
-     (ARRAY['completed','completed','active','pending','overdue','completed'])[1 + n % 6]::booking_status,
-     date '2026-10-01' + n * 2, date '2026-10-01' + n * 2 + 1 + n % 6,
+     (CASE WHEN n > 45 THEN 'pending' WHEN n > 41 THEN 'active' WHEN n % 13 = 0 THEN 'overdue'
+       ELSE 'completed' END)::booking_status,
+     current_date - 90 + n * 2, current_date - 89 + n * 2 + n % 6,
      CASE WHEN n % 9 = 0 THEN 'Will collect it in the evening' END
    FROM generate_series(1, 60) n
    JOIN customers c ON c.id = 1 + (n * 5) % 14 JOIN items i ON i.id = 1 + (n * 7) % 12 ORDER BY n`,

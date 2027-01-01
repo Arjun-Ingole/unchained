@@ -1,15 +1,15 @@
 #!/usr/bin/env bun
 import { parseArgs } from "node:util";
 import { addTables } from "./add.ts";
-import { COMMAND } from "./framework.ts";
+import { BIN } from "./framework.ts";
 import { newProject } from "./new.ts";
 import { dim, Problem, red, say } from "./terminal.ts";
 
 const HELP = `
 Creates an app for internal work over a database you already have.
 
-  ${COMMAND} new [folder]      a new project
-  ${COMMAND} add [table ...]   more tables, in an existing project
+  ${BIN} new [folder]      a new project
+  ${BIN} add [table ...]   more tables, in an existing project
 
 The address of the database is asked for, or taken from DATABASE_URL.
 
@@ -47,7 +47,7 @@ function read(args: string[]) {
   try {
     return parseArgs({ args, options, allowPositionals: true, allowNegative: true });
   } catch (e) {
-    throw new Problem((e as Error).message, [`See ${COMMAND} --help`]);
+    throw new Problem((e as Error).message, [`See ${BIN} --help`]);
   }
 }
 
@@ -66,7 +66,7 @@ async function main(): Promise<number> {
     return addTables({ ...common, folder: process.cwd(), tables: [...tables, ...rest] });
   }
   if (command !== "new" || rest.length > 1)
-    throw new Problem("Unknown command.", [`See ${COMMAND} --help`]);
+    throw new Problem("Unknown command.", [`See ${BIN} --help`]);
   return newProject({
     ...common,
     ...{ folder: rest[0], tables, sample: v.sample, install: v.install },

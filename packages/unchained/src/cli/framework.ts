@@ -11,5 +11,7 @@ const ROOT = join(import.meta.dir, "../..");
 export const NAME: string = manifest.name;
 /** Until it is published, projects use this copy on disk. */
 export const VERSION: string = manifest.private ? `file:${ROOT}` : `^${manifest.version}`;
-/** The command as someone would type it inside a project. */
-export const COMMAND = `bunx ${Object.keys(manifest.bin)[0]}`;
+/** The command's name. */
+export const BIN: string = Object.keys(manifest.bin)[0] as string;
+/** How to run it inside a project. Unlike bunx, this never downloads a package of that name. */
+export const COMMAND = `bun run ${BIN}`;

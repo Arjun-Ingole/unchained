@@ -20,6 +20,12 @@ export const unusedPort = () =>
     });
   });
 
+/** Everything a test started, to end it also when the test fails. */
+const started: (() => Promise<unknown>)[] = [];
+export async function stopAll(): Promise<void> {
+  for (const stop of started.splice(0).reverse()) await stop();
+}
+
 const SERVER = process.env.TEST_POSTGRES_URL;
 
 /**
@@ -34,14 +40,14 @@ async function embedded(sql: string) {
   const port = await unusedPort();
   const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1" });
   await server.start();
+  started.push(async () => {
+    await server.stop();
+    await db.close();
+  });
   return {
     url: `postgres://postgres:secret-password@127.0.0.1:${port}/postgres?sslmode=disable`,
     /** It is one session for all who connect, so the next one trips over what the last one left. */
     reset: () => db.exec("DEALLOCATE ALL"),
-    close: async () => {
-      await server.stop();
-      await db.close();
-    },
   };
 }
 
@@ -54,14 +60,11 @@ async function onServer(server: string, sql: string) {
   const db = new SQL(url.href, { max: 1 });
   await db.unsafe(sql).simple();
   await db.close();
-  return {
-    url: url.href,
-    reset: async () => {},
-    close: async () => {
-      await admin.unsafe(`DROP DATABASE ${name} WITH (FORCE)`);
-      await admin.close();
-    },
-  };
+  started.push(async () => {
+    await admin.unsafe(`DROP DATABASE ${name} WITH (FORCE)`);
+    await admin.close();
+  });
+  return { url: url.href, reset: async () => {} };
 }
 
 export interface Ran {
@@ -130,10 +133,10 @@ export async function start(project: string) {
     stdout: "ignore",
     stderr: "pipe",
   });
-  const stop = async () => {
+  started.push(async () => {
     child.kill();
     await child.exited;
-  };
+  });
   while (!(await fetch(`${origin}/api/signin`).catch(() => null))?.ok) {
     if (child.exitCode !== null) throw new Error(await new Response(child.stderr).text());
     await Bun.sleep(50);
@@ -150,5 +153,5 @@ export async function start(project: string) {
       return { status: res.status, text: await res.text() };
     };
   };
-  return { origin, stop, signIn };
+  return { signIn };
 }

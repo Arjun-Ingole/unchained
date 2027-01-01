@@ -1,5 +1,5 @@
 import { createServer } from "node:net";
-import { clean, cyan, dim, green, Problem, say } from "./terminal.ts";
+import { clean, dim, green, Problem, say } from "./terminal.ts";
 
 /** Settings of the shell this command runs in must not replace those in the project's .env. */
 function environment(): Record<string, string | undefined> {
@@ -51,7 +51,7 @@ export async function run(folder: string, port: number, began: number): Promise<
     );
     if (ready) {
       const seconds = Math.round((performance.now() - began) / 1000);
-      say`${green("✓")} Ready after ${seconds} seconds. Open ${cyan(origin)}`;
+      say`${green("✓")} Ready after ${seconds} seconds`;
       say`  ${dim("Changes to the code show up by themselves. Press Ctrl+C to stop.")}`;
       break;
     }

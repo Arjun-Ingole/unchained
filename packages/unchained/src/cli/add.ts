@@ -31,7 +31,9 @@ function existing(folder: string) {
       "Run it in the folder that has app.ts and resources/ in it.",
     ]);
   }
-  const files = readdirSync(resources).filter((f) => /\.tsx?$/.test(f));
+  const files = readdirSync(resources).filter(
+    (f) => /\.tsx?$/.test(f) && existsSync(join(resources, f)),
+  );
   const code = files.map((f) => readFileSync(join(resources, f), "utf8"));
   const tables = files.flatMap((file, i) => {
     const literal = /^\s*table:\s*("(?:[^"\\]|\\.)*")/m.exec(code[i] ?? "")?.[1];
