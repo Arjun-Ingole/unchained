@@ -225,12 +225,34 @@ export class Records {
     const entries = await this.store.audit.list({
       ...{ resource: name, record: keyOf(r, row), limit: 50 },
     });
-    // What was added elsewhere is only for people who may read that.
-    const readable = new Set(this.access.readable(actor).map((x) => x.name));
+    const found = await this.findable(
+      actor,
+      entries.flatMap((e) => e.added ?? []),
+    );
     return entries.map(({ added, ...e }) => {
-      const open = added?.filter((x) => readable.has(x.resource));
+      const open = added?.filter((x) => found.get(x.resource)?.has(x.record));
       return open?.length ? { ...e, added: open } : e;
     });
+  }
+
+  /** The keys of these records that someone can find, with one query per resource. */
+  private async findable(actor: Human, all: { resource: string; record: string }[]) {
+    const wanted = Map.groupBy(all, (x) => x.resource);
+    const readable = this.access.readable(actor).filter((r) => wanted.has(r.name));
+    const keys = await Promise.all(
+      readable.map(async (r) => {
+        const ids = [...new Set(wanted.get(r.name)?.map((x) => x.record))];
+        const rows = await this.rows
+          .guard(() => r.conn.read((tx) => this.rows.findMany(tx, actor, r, ids)))
+          .catch((e) => {
+            // The key has other columns now, or another type. Nobody can find the old ones.
+            if (e instanceof AppError && e.code !== "unavailable") return [];
+            throw e;
+          });
+        return [r.name, new Set(rows.map((row) => keyOf(r, row)))] as const;
+      }),
+    );
+    return new Map(keys);
   }
 
   /** Filters on sensitive columns were refused by now, so what was asked for can be logged. */

@@ -1,10 +1,17 @@
 import { expect, test } from "bun:test";
 import { z } from "zod";
-import { action, type Human } from "../src/index.ts";
+import { action, type Db, type Human } from "../src/index.ts";
 import { activityOf } from "../src/ui/features/records/activity.ts";
 import type { AuditEntry } from "../src/ui/lib/types.ts";
 import { setup } from "./setup.ts";
 
+const counted = (db: Db): Db => ({
+  ...db,
+  read: (fn) => {
+    queries++;
+    return db.read(fn);
+  },
+});
 const reason = "Found while checking the books";
 const bill = action({
   label: "Add a bill",
@@ -27,11 +34,18 @@ const stray = action({
     await insert("$endpoint", {});
   },
 });
+/** An invoice outside everyone's scope, for a while. */
+let hidden = "";
+let queries = 0;
 const s = await setup((def) => ({
   ...def,
+  databases: { main: counted(def.databases.main as Db) },
   resources: {
     ...def.resources,
-    invoices: { ...(def.resources.invoices as never as object), read: ["finance"] } as never,
+    invoices: {
+      ...(def.resources.invoices as never as object),
+      ...{ read: ["finance"], scope: () => (hidden ? { number: { not: hidden } } : {}) },
+    } as never,
     vendors: { ...def.resources.vendors, actions: { bill, stray } } as never,
   },
   dashboards: {},
@@ -53,6 +67,35 @@ test("what an action added is only named to people who may read that", async () 
   const [hidden] = await kernel.records.history(sam, "vendors", id);
   expect(hidden?.kind).toBe("succeeded");
   expect(JSON.stringify(hidden)).not.toContain("invoices");
+});
+
+test("what an action added is only named to people who can find it", async () => {
+  const { id } = await run(priya, "bill", { number: "INV-77003", amount: 6 });
+  await run(priya, "bill", { number: "INV-77004", amount: 7 });
+  const named = async (who: Human) =>
+    (await kernel.records.history(who, "vendors", id)).flatMap((e) => e.added ?? []);
+  const all = (await named(priya)).length;
+  expect(all).toBeGreaterThan(1);
+  hidden = "INV-77003";
+  const left = await named(priya);
+  expect(left).toHaveLength(all - 1);
+  const { rows } = await kernel.records.list(priya, "invoices", { limit: 100 });
+  expect(left.every((x) => rows.some((r) => r.id === x.record))).toBe(true);
+  hidden = "";
+
+  // However many entries there are, they are looked up together.
+  const count = async () => {
+    queries = 0;
+    await named(priya);
+    return queries;
+  };
+  const before = await count();
+  for (const n of [5, 6, 7]) await run(priya, "bill", { number: `INV-7700${n}`, amount: 1 });
+  expect(await count()).toBe(before);
+
+  // Nobody can find one that was deleted.
+  await s.company.write((tx) => tx.query("DELETE FROM invoices WHERE number = 'INV-77004'"));
+  expect(await named(priya)).toHaveLength(all + 2);
 });
 
 test("a request that is approved tells its requester once, about the change itself", async () => {
