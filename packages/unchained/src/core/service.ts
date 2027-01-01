@@ -21,6 +21,8 @@ export interface ServiceOptions {
   problem?: (body: any) => unknown;
 }
 export interface ServiceRequest<T> {
+  /** What comes after the "?" in the address. Values are encoded for you. */
+  query?: Record<string, string> | URLSearchParams;
   /** Sent as JSON, or as a form if it is a URLSearchParams. */
   body?: object;
   /** What the answer must look like. Only what this lists is returned. */
@@ -47,10 +49,13 @@ export function service(o: ServiceOptions): Service {
   if (!["https:", "http:"].includes(base.protocol) || base.search || base.hash || base.username) {
     throw new Error(`${o.name}: its url has to be a plain web address`);
   }
-  return async (method, path, { body, answer, key, signal }) => {
-    const url = addressOf(o.name, base, path);
+  return async (method, path, { query, body, answer, key, signal }) => {
+    const url = addressOf(o.name, base, path, query);
     const headers = new Headers(typeof o.headers === "function" ? o.headers() : o.headers);
-    const secrets = [...headers.values()].flatMap((v) => [v, v.replace(/^\w+ /, "")]);
+    const secrets = [...headers.values()].flatMap((v) => {
+      const bare = v.replace(/^\w+ /, "");
+      return [v, bare, encodeURIComponent(v), encodeURIComponent(bare)];
+    });
     if (key) headers.set(o.keyHeader ?? "Idempotency-Key", key);
     headers.set("Accept", "application/json");
     const form = body instanceof URLSearchParams;
@@ -93,12 +98,20 @@ export function service(o: ServiceOptions): Service {
 }
 
 /** Refuses a path that leads anywhere but where it says, such as one with a record's "../" in it. */
-function addressOf(name: string, base: URL, path: string): string {
+function addressOf(
+  name: string,
+  base: URL,
+  path: string,
+  query: ServiceRequest<unknown>["query"],
+): string {
   const wanted = base.href + path.replace(/^\//, "");
-  if (!URL.canParse(wanted) || new URL(wanted).href !== wanted) {
+  // These would cut the path short, and what follows them would no longer name what is meant.
+  const cut = /[?#]/.test(path);
+  if (cut || !URL.canParse(wanted) || new URL(wanted).href !== wanted) {
     throw new AppError("invalid", `${name} can't be asked this: a value doesn't fit an address.`);
   }
-  return wanted;
+  const more = new URLSearchParams(query).toString();
+  return more ? `${wanted}?${more}` : wanted;
 }
 
 function parse(text: string): unknown {

@@ -77,10 +77,40 @@ describe("service()", () => {
     expect(pay.seen.map((s) => s.path)).toEqual(["/v1//other.example/refunds"]);
   });
 
+  test("refuses a path that a value cuts short, and takes what comes after ? on its own", async () => {
+    for (const id of ["cus_1#", "cus_1?x="]) {
+      const e = await problem(refund(client(), `customers/${id}/cards`));
+      expect(e).toBeInstanceOf(AppError);
+      expect(e?.message).toContain("doesn't fit an address");
+    }
+    expect(pay.seen).toEqual([]);
+    const send = (query: Record<string, string> | URLSearchParams) =>
+      client()("POST", "refunds", { query, body: {}, answer: Refund });
+    await send({ note: "a&b#c ?", to: "é" });
+    await send(
+      new URLSearchParams([
+        ["id", "1"],
+        ["id", "2"],
+      ]),
+    );
+    await send({});
+    expect(pay.seen.map((s) => s.path)).toEqual([
+      "/v1/refunds?note=a%26b%23c+%3F&to=%C3%A9",
+      "/v1/refunds?id=1&id=2",
+      "/v1/refunds",
+    ]);
+  });
+
   test("keeps its access key out of what people see", async () => {
     pay.mood = "refuses";
     const e = await problem(refund(client({ problem: (b) => b?.error?.message })));
     expect(e?.message).toBe("Payments refused this (402): Card 4242 expired, asked with •••");
+    // Also as it would be in an address.
+    const headers = { Authorization: "Bearer sk/live+1234=" };
+    const echo = () => "Bad key Bearer%20sk%2Flive%2B1234%3D, or sk%2Flive%2B1234%3D";
+    expect((await problem(refund(client({ headers, problem: echo }))))?.message).toEndWith(
+      "Bad key •••, or •••",
+    );
     // Without `problem`, nothing of the answer is shown.
     expect((await problem(refund()))?.message).toBe("Payments refused this (402).");
     for (const broken of [() => 5, (b: { no: { such: string } }) => b.no.such]) {
