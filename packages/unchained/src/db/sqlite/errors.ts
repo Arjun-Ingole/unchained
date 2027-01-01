@@ -1,5 +1,5 @@
 import { SQLiteError } from "bun:sqlite";
-import { DatabaseError, type Problem } from "../errors.ts";
+import { DatabaseError, type Problem, REFUSED } from "../errors.ts";
 
 export const isBusy = (e: unknown) => e instanceof SQLiteError && [5, 6].includes(e.errno & 0xff);
 
@@ -7,7 +7,9 @@ export const isBusy = (e: unknown) => e instanceof SQLiteError && [5, 6].include
 export function databaseError(e: unknown): unknown {
   if (!(e instanceof SQLiteError)) return e;
   const code = e.code ?? `SQLITE_${e.errno}`;
-  return new DatabaseError(problemOf(e.errno, code), code, e.message, e);
+  // SQLite names tables and columns, never values. Only triggers and text search repeat those.
+  const quotes = code === "SQLITE_CONSTRAINT_TRIGGER" || e.message.startsWith("fts5:");
+  return new DatabaseError(problemOf(e.errno, code), code, quotes ? REFUSED : e.message, e);
 }
 
 function problemOf(errno: number, code: string): Problem {

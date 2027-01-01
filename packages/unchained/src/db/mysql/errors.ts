@@ -1,4 +1,4 @@
-import { DatabaseError, type Problem } from "../errors.ts";
+import { DatabaseError, type Problem, REFUSED } from "../errors.ts";
 
 const FORMAT = [1264, 1265, 1267, 1292, 1366, 1367, 1406, 1411, 1416, 1525, 3140, 3141, 3988, 4078];
 const CONSTRAINT = [1048, 1062, 1169, 1364, 1451, 1452, 1557, 1586, 1761, 1762, 3819, 4025];
@@ -14,7 +14,7 @@ export function databaseError(e: unknown): unknown {
   const { errno, sqlState, code } = e as { errno?: unknown; sqlState?: unknown; code?: unknown };
   if (typeof errno === "number" && typeof sqlState === "string") {
     // Messages such as "Duplicate entry 'x'" quote the value, which may be a sensitive one.
-    const message = SAFE.includes(errno) ? e.message : "The database refused this statement.";
+    const message = SAFE.includes(errno) ? e.message : REFUSED;
     return new DatabaseError(problemOf(errno, sqlState), `${errno} (${sqlState})`, message, e);
   }
   if (typeof code === "string" && /^ERR_MYSQL_.*(CONNECTION|TIMEOUT)/.test(code)) {
