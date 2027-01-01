@@ -2,7 +2,7 @@ import { action, resource, type Service } from "unchained";
 import { z } from "zod";
 import { refund } from "./refunds.ts";
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const monthBefore = (now: Date) => new Date(now.getTime() - 30 * 86_400_000).toISOString();
 
 export const orders = (payments: Service) =>
   resource({
@@ -29,10 +29,10 @@ export const orders = (payments: Service) =>
     sort: { column: "placed_at", direction: "desc" },
     read: ["staff", "warehouse"],
     // The warehouse sees what it has to send, and what it sent lately in case a parcel comes back.
-    scope: (person) =>
+    scope: (person, now) =>
       person.roles.includes("staff")
         ? {}
-        : [{ status: "paid" }, { status: "shipped", placed_at: { gte: daysAgo(30) } }],
+        : [{ status: "paid" }, { status: "shipped", placed_at: { gte: monthBefore(now) } }],
     export: { access: ["manager"] },
     edit: {
       fields: ["shipping_address"],

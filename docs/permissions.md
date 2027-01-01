@@ -32,7 +32,7 @@ The rules are in your code, so they are reviewed like code. Who has which role i
 <!-- in: orders -->
 ```ts
 // import type { Scope } from "unchained"
-scope: (person): Scope => {
+scope: (person, now): Scope => {
   if (person.roles.includes("lead")) return {}; // everything
   if (person.roles.includes("support_north")) return { region: "north" };
   if (person.roles.includes("support")) {
@@ -46,10 +46,11 @@ scope: (person): Scope => {
 - It applies everywhere: lists, search, charts, exports, imports, links, changes, approvals and agents. A shared [saved view](resources.md#saved-views) shows each person their own rows.
 - **Conditions** are those of a [filter](dashboards.md#filters), without `contains`: `is`, `not`, `in`, `gt`, `gte`, `lt`, `lte`, `empty` and `filled`. All in one object must hold. With a list of objects, one of them is enough.
 - **`not` leaves out exactly what `is` lets in.** So `not: "north"` lets `North` through, even in a column that ignores letter case, and records without a value too. To leave those out, add `filled: true`. Prefer to name what people may see.
+- **For time, use `now`,** the second argument: `{ placed_at: { gte: lastWeek(now) } }`. Whether an approver sees as much as the person who asked is then judged at one moment. With a clock of your own, they may not see the request.
 - **A missing value matches nothing.** `{ region: undefined }`, `{}` as a condition and an empty `in` never show more than you meant. What can't be understood, such as a price below "cheap", is an error.
 - You get the person's `id`, `email`, `name` and `roles`. For "only their own", compare a column: `{ owner_email: person.email }`.
 - New records get plain values by themselves, unless there are several ways to be inside. A new record or an edit that would end up outside is undone. Your own actions can move a record out.
-- Who approves a new record must be sure to see it. If that depends on something only the database fills in, they don't get the request.
+- Who approves a new record must be sure to see it. If that depends on something only the database fills in, or on decimals that the column rounds away, they don't get the request.
 - **A misspelled column here isn't found when the app starts,** only when someone opens the list.
 
 ## Sensitive columns
