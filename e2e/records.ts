@@ -182,6 +182,23 @@ try {
     await sees(priya, "E2E-1 created");
   });
 
+  await step("add a record from the page of the one it belongs to", priya, async () => {
+    await open(priya, "/r/vendors/2");
+    await press(priya, "New in Invoices");
+    await priya.waitForSelector("#f-vendor_id");
+    await priya.waitForFunction(
+      () => document.querySelector<HTMLInputElement>("#f-vendor_id")?.value === "Halden Cloud",
+    );
+    await fill(priya, "number", "E2E-2");
+    await fill(priya, "amount", "80");
+    await fill(priya, "currency", "USD");
+    await priya.$eval("#f-due_date", (e) => (e as HTMLInputElement).focus());
+    await priya.keyboard.type("03032027");
+    await fill(priya, "reason", "Came with the first one");
+    await press(priya, "Create");
+    await sees(priya, "E2E-2 created");
+  });
+
   await step("edit, and review what someone else changed meanwhile", priya, async () => {
     await open(priya, "/r/vendors/3");
     await sees(priya, "Activity");

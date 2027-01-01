@@ -237,7 +237,7 @@ export function RecordView({
                 />
               </div>
               <RecordFields resource={r} record={record} roomy={page} />
-              {settled && <Related resource={r} id={id} />}
+              {settled && <Related resource={r} id={record.id} links={record.links} roomy={page} />}
             </div>
             <section
               aria-label="Activity"

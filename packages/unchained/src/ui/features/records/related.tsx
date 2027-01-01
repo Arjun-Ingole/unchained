@@ -1,79 +1,134 @@
 import { useQuery } from "@tanstack/react-query";
-import { FormError, Link, Skeleton } from "../../components/index.ts";
+import { Plus } from "lucide-react";
+import { useMemo, useState } from "react";
+import { type Filters, filterParams } from "../../../core/filters.ts";
+import type { Way } from "../../../core/related.ts";
+import { Button, cx, FormError, Link, Skeleton } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { useMe } from "../../lib/hooks.ts";
-import type { RecordView, Resource } from "../../lib/types.ts";
+import type { Column, RecordView, Resource } from "../../lib/types.ts";
 import { Cell, recordPath, titleOf } from "./cell.tsx";
+import { CreateDialog } from "./create-dialog.tsx";
+import { prepare } from "./prepare.ts";
 
 const SHOWN = 5;
 type Relation = Resource["related"][number];
 
-/** The first few records that point to this one, with the way to all of them. */
+/** What tells records apart at a glance: their state, and how much or when. */
+function telling(target: Resource, chosen: string[] | undefined): Column[] {
+  if (chosen) return chosen.flatMap((name) => target.columns.find((c) => c.name === name) ?? []);
+  const open = target.columns.filter(
+    (c) => !c.primary && !c.sensitive && !c.link && c.name !== target.title,
+  );
+  const kind = (...kinds: Column["kind"][]) => open.find((c) => kinds.includes(c.kind));
+  return [kind("enum"), kind("number") ?? kind("date", "datetime")].filter((c) => c !== undefined);
+}
+
+/** Starts a new record that belongs to the one on screen. */
+function New({ target, filters }: { target: Resource; filters: Filters }) {
+  const [open, setOpen] = useState(false);
+  const [[column, value] = [], ...more] = Object.entries(filters);
+  const { create } = target;
+  const fits = create?.fields.some((f) => f.name === column && f.preset === undefined);
+  // Without a field for the link, the new record wouldn't be in this list.
+  if (!create || !column || typeof value !== "string" || more.length || !fits) return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        tone="ghost"
+        icon={Plus}
+        aria-label={`New in ${target.label}`}
+        onClick={() => setOpen(true)}
+      >
+        New
+      </Button>
+      {open && (
+        <CreateDialog
+          resource={target}
+          create={create}
+          given={{ [column]: value }}
+          onClose={() => setOpen(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The first few records that belong to this one, with the way to all of them. */
 function RelatedList({
   relation: r,
-  id,
-  named,
+  note,
+  filters,
+  more,
+  roomy,
 }: {
   relation: Relation;
-  id: string;
-  named: boolean;
+  /** Which of several lists from the same place this is, or whose records it has. */
+  note: string | undefined;
+  /** Null if there can't be any. */
+  filters: Filters | null;
+  more: boolean;
+  /** There is a whole page for it. */
+  roomy: boolean;
 }) {
-  const target = useMe()?.resources.find((x) => x.name === r.resource);
-  const query = new URLSearchParams({ [`f.${r.column}`]: id }).toString();
+  const found = useMe()?.resources.find((x) => x.name === r.resource);
+  const target = useMemo(() => found && prepare(found), [found]);
+  const query = new URLSearchParams(filterParams(filters ?? {})).toString();
   const rows = useQuery({
     queryKey: ["records", r.resource, "list", query],
     queryFn: () => api<{ rows: RecordView[] }>(`r/${r.resource}?${query}`),
+    enabled: !!filters,
   });
   const total = useQuery({
     queryKey: ["records", r.resource, "count", query],
     queryFn: () => api<{ count: number; more: boolean }>(`count/${r.resource}?${query}`),
+    enabled: !!filters,
   });
   if (!target) return null;
-  const all = `/r/${r.resource}?${query}`;
-  // What tells records apart at a glance: their state, and how much or when.
-  const open = target.columns.filter(
-    (c) => !c.primary && !c.sensitive && !c.link && c.name !== target.title,
-  );
-  const extras = [
-    open.find((c) => c.kind === "enum"),
-    open.find((c) => c.kind === "number") ?? open.find((c) => c.kind === "date"),
-  ].filter((c) => c !== undefined);
+  const extras = telling(target, r.columns);
   // Rows that join this record to others are about those others.
   const otherSide = (row: RecordView) =>
     Object.entries(row.links)
       .filter(([column]) => column !== r.column)
       .map(([, link]) => link.title)
       .join(", ");
-  const n = total.data;
+  const n = filters ? total.data : { count: 0, more: false };
   return (
     <section>
-      <div className="flex items-baseline gap-2">
-        <h3 className="font-medium">
+      <div className="flex min-h-control-sm items-center gap-2">
+        <h3 className="min-w-0 truncate font-medium">
           {r.label}
-          {named && ` (${r.columnLabel})`}
+          {note && <span className="font-normal text-ink-3"> · {note}</span>}
         </h3>
         {n && (
           <span className="tabular-nums text-ink-3">
             {n.count}
-            {n.more && "+"}
+            {(n.more || more) && "+"}
           </span>
         )}
-        {!!n && n.count > SHOWN && (
-          <Link to={all} className="ml-auto rounded-sm text-ink-2 hover:text-ink hover:underline">
-            View all
-          </Link>
-        )}
+        <span className="ml-auto flex shrink-0 items-center gap-1">
+          {!!n && n.count > SHOWN && (
+            <Link
+              to={`/r/${r.resource}?${query}`}
+              className="rounded-sm px-2 text-ink-2 hover:text-ink hover:underline"
+            >
+              View all
+            </Link>
+          )}
+          {filters && <New target={target} filters={filters} />}
+        </span>
       </div>
       {rows.error ? (
         <div className="mt-2">
           <FormError error={rows.error} />
         </div>
-      ) : !rows.data ? (
+      ) : filters && !rows.data ? (
         <div className="mt-3 space-y-4">
           <Skeleton className="h-3 w-48" />
           <Skeleton className="h-3 w-40" />
         </div>
-      ) : !rows.data.rows.length ? (
+      ) : !rows.data?.rows.length ? (
         <p className="mt-1 text-ink-3">None</p>
       ) : (
         <ul className="-mx-2 mt-1">
@@ -86,12 +141,19 @@ function RelatedList({
                 <span className="min-w-0 flex-1 truncate">
                   {(r.column === target.title && otherSide(row)) || titleOf(target, row)}
                 </span>
-                {extras.map((c) => (
+                {extras.map((c, i) => (
                   <span
                     key={c.name}
-                    className={`truncate text-ink-2 ${c.kind === "enum" ? "w-24" : "w-32 text-right"}`}
+                    title={c.label}
+                    className={cx(
+                      "shrink-0 truncate text-ink-2",
+                      WIDTH[c.kind] ?? "max-w-28",
+                      c.kind === "datetime" && roomy && "sm:w-40",
+                      // A phone has room for two.
+                      i > 1 && "max-sm:hidden",
+                    )}
                   >
-                    <Cell column={c} value={row.values[c.name]} record={row.values} />
+                    <Extra column={c} row={row} exact={roomy} />
                   </span>
                 ))}
               </Link>
@@ -102,14 +164,70 @@ function RelatedList({
     </section>
   );
 }
+/** So that the same column lines up in every row. */
+const WIDTH: Partial<Record<Column["kind"], string>> = {
+  enum: "w-24",
+  number: "w-20 text-right",
+  date: "w-24 text-right",
+  datetime: "w-24 text-right",
+};
 
-export const Related = ({ resource: r, id }: { resource: Resource; id: string }) =>
-  r.related.map((x) => (
-    <RelatedList
-      key={`${x.resource} ${x.column}`}
-      relation={x}
-      id={id}
-      // Two links from the same place, such as "buyer" and "seller", need telling apart.
-      named={r.related.filter((y) => y.resource === x.resource).length > 1}
-    />
-  ));
+/** Beside a list, and on a phone, a day is enough. */
+function Extra({ column, row, exact }: { column: Column; row: RecordView; exact: boolean }) {
+  const cell = { column, value: row.values[column.name], record: row.values };
+  if (column.kind !== "datetime" || !exact) return <Cell {...cell} />;
+  return (
+    <>
+      <span className="max-sm:hidden">
+        <Cell {...cell} exact />
+      </span>
+      <span className="sm:hidden">
+        <Cell {...cell} />
+      </span>
+    </>
+  );
+}
+
+/** Everything that belongs to a record, in lists. */
+export function Related({
+  resource: r,
+  id,
+  links,
+  roomy,
+}: {
+  resource: Resource;
+  id: string;
+  roomy: boolean;
+  links: RecordView["links"];
+}) {
+  const far = r.related.some((x) => x.at !== undefined);
+  const ways = useQuery({
+    queryKey: ["record", r.name, id, "related"],
+    queryFn: () => api<(Way | null)[]>(`r/${r.name}/${encodeURIComponent(id)}/related`),
+    enabled: far,
+  });
+  return (
+    <>
+      {ways.error && <FormError error={ways.error} />}
+      {r.related.map((x) => {
+        const way =
+          x.at === undefined
+            ? { filters: { [x.column ?? ""]: id }, more: false }
+            : ways.data?.[x.at];
+        if (!way) return null;
+        // Two links from the same place, such as "buyer" and "seller", need telling apart.
+        const several = r.related.filter((y) => y.column && y.resource === x.resource).length > 1;
+        const note = x.through ? links[x.through]?.title : several ? x.columnLabel : undefined;
+        return (
+          <RelatedList
+            key={`${x.resource} ${x.column ?? x.at}`}
+            relation={x}
+            roomy={roomy}
+            note={note}
+            {...way}
+          />
+        );
+      })}
+    </>
+  );
+}

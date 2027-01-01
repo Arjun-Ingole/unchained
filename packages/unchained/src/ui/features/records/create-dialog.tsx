@@ -22,14 +22,17 @@ type Created = { status: "done"; record?: string } | (ActionResult & { status: "
 export function CreateDialog({
   resource: r,
   create,
+  given = {},
   onClose,
 }: {
   resource: Resource;
   create: NonNullable<Resource["create"]>;
+  /** What is filled in to start with, such as the record it is about. */
+  given?: Record<string, string>;
   onClose: () => void;
 }) {
   const [more, setMore] = useState(false);
-  const initial = startValues(create.fields);
+  const initial = startValues(create.fields, given);
   const form = useForm<Created>({
     fields: create.fields,
     initial,
@@ -51,7 +54,7 @@ export function CreateDialog({
       if (!more) return onClose();
       // The reason is often the same for the next one, so it stays.
       form.restart(initial);
-      const first = create.fields.find((f) => f.preset === undefined);
+      const first = create.fields.find((f) => f.preset === undefined && !(f.name in given));
       setTimeout(() => document.getElementById(`f-${first?.name}`)?.focus());
     },
   });
