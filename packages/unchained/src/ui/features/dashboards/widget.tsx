@@ -33,12 +33,14 @@ const listOf = (w: WidgetResult) => {
 function noteOf(w: Of<"bar"> | Of<"line">, r: Resource | undefined) {
   const name = (key?: string) =>
     (r?.columns.find((c) => c.name === key)?.label ?? words(key ?? "")).toLowerCase();
+  const column = name(w.column);
   const measure = {
     count: `Number of ${(r?.label ?? w.resource).toLowerCase()}`,
-    sum: `Total ${name(w.column)}`,
-    avg: `Average ${name(w.column)}`,
-    min: `Lowest ${name(w.column)}`,
-    max: `Highest ${name(w.column)}`,
+    // A column is often called "total" itself.
+    sum: column.startsWith("total") ? words(column) : `Total ${column}`,
+    avg: `Average ${column}`,
+    min: `Lowest ${column}`,
+    max: `Highest ${column}`,
   }[w.measure as "count"];
   const by = `${measure} by ${name(w.groupBy)}`;
   return w.kind === "line" ? `${by}, ${EVERY[w.interval]}` : by;

@@ -65,7 +65,8 @@ export function LineChart({
       })
       .join("");
   const room = widest(labels);
-  const every = Math.ceil((room + 20) / Math.max(1, step));
+  // The first and last label sit beside their point, so they reach further towards the next one.
+  const every = Math.ceil((room * 1.5 + 12) / Math.max(1, step));
   const only = series.length === 1 ? series[0] : undefined;
   const text = (v: number | null | undefined) => (v == null ? "No data" : format(v));
   return (
