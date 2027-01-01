@@ -16,7 +16,7 @@ import { useCommands } from "../../lib/commands.ts";
 import { count, list } from "../../lib/format.ts";
 import { go } from "../../lib/router.ts";
 import type { Action, RecordView, Resource } from "../../lib/types.ts";
-import { recordPath } from "./cell.tsx";
+import { recordPath, titleOf } from "./cell.tsx";
 import { startValues } from "./form.ts";
 import { FormDialog } from "./form-dialog.tsx";
 import { useForm } from "./use-form.ts";
@@ -188,7 +188,7 @@ export function BulkDialog({
   // The list reloads afterwards and may no longer hold these, so remember them as they were.
   const [records] = useState(given);
   const [result, setResult] = useState<BulkResult | null>(null);
-  const titles = new Map(records.map((x) => [x.id, String(x.values[r.title] ?? x.id)]));
+  const titles = new Map(records.map((x) => [x.id, titleOf(r, x)]));
   const editing = a.key === "edit";
   const form = useForm<BulkResult>({
     fields: a.fields,

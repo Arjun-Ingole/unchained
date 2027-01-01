@@ -83,7 +83,11 @@ export function ConflictNotice({
             show={(name, value, side) => {
               const link = (side === "from" ? clash.before : clash.now).links[name];
               const column = r.columns.find((c) => c.name === name);
-              return link ? link.title : <Cell column={column} value={value} />;
+              return link ? (
+                link.title
+              ) : (
+                <Cell column={column} value={value} exact={column?.kind === "datetime"} />
+              );
             }}
           />
         ) : (

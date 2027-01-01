@@ -16,7 +16,8 @@ export const RecordFields = ({
 }) => (
   <dl>
     {r.columns
-      .filter((c) => c.name !== r.title)
+      // A title that is a link stays, as the way to the record it points to.
+      .filter((c) => c.name !== r.title || c.link)
       // Rarely what someone came for.
       .toSorted((a, b) => Number(a.primary) - Number(b.primary))
       .map((c) => {

@@ -2,6 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CornerDownLeft, FileText, type LucideIcon, Search } from "lucide-react";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { cx, DialogFrame, HiddenTitle, Icon, Kbd, Spinner } from "../components/index.ts";
+import { titleOf } from "../features/records/cell.tsx";
 import { api } from "../lib/api.ts";
 import { useAllCommands, useCommands } from "../lib/commands.ts";
 import { go } from "../lib/router.ts";
@@ -50,7 +51,7 @@ function useRecords(me: Me, search: string) {
         if (a.status === "rejected" || !r) return [];
         return a.value.rows.slice(0, EACH).map((row) => {
           const to = `/r/${r.name}/${encodeURIComponent(row.id)}`;
-          const label = String(row.values[r.title] ?? row.id);
+          const label = titleOf(r, row);
           return { id: to, group: r.label, label, icon: FileText, run: () => go(to) };
         });
       });

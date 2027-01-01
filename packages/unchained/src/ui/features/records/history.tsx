@@ -36,7 +36,8 @@ function Entry({
   const show = (name: string, value: unknown) => {
     const column = r.columns.find((c) => c.name === name);
     const title = column?.link && value != null && titles[column.link]?.[String(value)];
-    return title || <Cell column={column} value={value} />;
+    // A time that moved within one day would otherwise look the same on both sides.
+    return title || <Cell column={column} value={value} exact={column?.kind === "datetime"} />;
   };
   const created = e.action === "create" && e.changes;
   return (

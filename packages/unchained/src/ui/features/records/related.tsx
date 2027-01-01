@@ -3,7 +3,7 @@ import { FormError, Link, Skeleton } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { useMe } from "../../lib/hooks.ts";
 import type { RecordView, Resource } from "../../lib/types.ts";
-import { Cell, recordPath } from "./cell.tsx";
+import { Cell, recordPath, titleOf } from "./cell.tsx";
 
 const SHOWN = 5;
 type Relation = Resource["related"][number];
@@ -38,6 +38,12 @@ function RelatedList({
     open.find((c) => c.kind === "enum"),
     open.find((c) => c.kind === "number") ?? open.find((c) => c.kind === "date"),
   ].filter((c) => c !== undefined);
+  // Rows that join this record to others are about those others.
+  const otherSide = (row: RecordView) =>
+    Object.entries(row.links)
+      .filter(([column]) => column !== r.column)
+      .map(([, link]) => link.title)
+      .join(", ");
   const n = total.data;
   return (
     <section>
@@ -78,14 +84,14 @@ function RelatedList({
                 className="flex min-h-control items-center gap-3 rounded-md px-2 hover:bg-hover"
               >
                 <span className="min-w-0 flex-1 truncate">
-                  {String(row.values[target.title] ?? row.id)}
+                  {(r.column === target.title && otherSide(row)) || titleOf(target, row)}
                 </span>
                 {extras.map((c) => (
                   <span
                     key={c.name}
                     className={`truncate text-ink-2 ${c.kind === "enum" ? "w-24" : "w-32 text-right"}`}
                   >
-                    <Cell column={c} value={row.values[c.name]} />
+                    <Cell column={c} value={row.values[c.name]} record={row.values} />
                   </span>
                 ))}
               </Link>

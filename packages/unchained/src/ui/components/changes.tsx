@@ -56,7 +56,9 @@ export const Changes = ({
     {Object.entries(changes).map(([name, { from, to }]) => {
       const column = columns?.find((c) => c.name === name);
       const draw = (value: unknown, side: "from" | "to") =>
-        show?.(name, value, side) ?? <Value column={column} value={value} />;
+        show?.(name, value, side) ?? (
+          <Value column={column} value={value} exact={column?.kind === "datetime"} />
+        );
       const plain = !column || (column.kind === "text" && column.format !== "image");
       return (
         <div key={name} className="flex gap-3">
