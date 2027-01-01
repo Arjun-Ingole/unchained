@@ -1,3 +1,4 @@
+import { toneIn } from "../../../core/status.ts";
 import {
   Combobox,
   DateField,
@@ -78,7 +79,7 @@ export function FieldInput({
     const options = f.options?.map((o) => ({
       value: o,
       label: optionLabel(f, o),
-      ...(f.tones ? { icon: <Status value={o} label="" tone={f.tones[o] ?? "none"} /> } : {}),
+      ...(f.tones ? { icon: <Status value={o} label="" tone={toneIn(f.tones, o)} /> } : {}),
     })) ?? [
       { value: "true", label: "Yes" },
       { value: "false", label: "No" },

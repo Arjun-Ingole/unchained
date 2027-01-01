@@ -3,6 +3,7 @@ import type { Db, Row } from "../db/types.ts";
 import type { ResourceDef } from "./define.ts";
 import { describeColumn, type Format } from "./display.ts";
 import type { Tone } from "./status.ts";
+import { labelsFor } from "./words.ts";
 
 export interface Column extends ColumnInfo {
   label: string;
@@ -20,21 +21,6 @@ export interface Column extends ColumnInfo {
   compute?: (record: Row) => unknown;
 }
 
-/** "created_at", "createdAt" and "CREATED_AT" become "Created at". */
-export function humanize(name: string): string {
-  const words = name
-    .replace(/_/g, " ")
-    .replace(/(\p{Ll}|\d)(\p{Lu})/gu, "$1 $2")
-    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
-    .split(" ");
-  const shouting = !/\p{Ll}/u.test(name);
-  return words
-    .map((w) => (shouting || /^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w))
-    .join(" ")
-    .replace(/\b(id|url)\b/g, (w) => w.toUpperCase())
-    .replace(/^./u, (c) => c.toUpperCase());
-}
-
 type Def = Partial<Pick<ResourceDef, "sensitive" | "choices" | "display">>;
 
 export interface Table {
@@ -50,13 +36,13 @@ export interface Table {
 export async function loadTable(conn: Db, path: string[], def: Def = {}): Promise<Table | null> {
   const [table] = await conn.read((tx) => tx.dialect.tables(tx, path));
   if (!table) return null;
+  const labels = labelsFor(table.columns);
   const columns = new Map(
     table.columns.map((c) => {
       const column: Column = {
         ...c,
-        label: humanize(c.name),
+        label: labels.get(c.name) ?? c.name,
         required: !c.nullable && !c.hasDefault && !c.generated,
-
         sensitive: Object.hasOwn(def.sensitive ?? {}, c.name),
       };
       return [c.name, describeColumn(column, def)];

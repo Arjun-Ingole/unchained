@@ -11,7 +11,7 @@ import type { ChangeEndpoint } from "./extend.ts";
 import { parseInput, parseReason } from "./input.ts";
 import { rejectRequest } from "./requests.ts";
 import { taken } from "./run.ts";
-import { humanize } from "./schema.ts";
+import { humanize } from "./words.ts";
 
 interface Loaded {
   p: Proposal;

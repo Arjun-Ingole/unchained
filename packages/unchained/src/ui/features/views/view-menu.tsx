@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useState } from "react";
+import { inSentence } from "../../../core/words.ts";
 import { ask, Button, Menu, MenuGroup, MenuItem, MenuSeparator } from "../../components/index.ts";
 import { useCommands } from "../../lib/commands.ts";
 import { go } from "../../lib/router.ts";
@@ -87,7 +88,7 @@ export function ViewMenu({
         {views.length > 0 && (
           <>
             <MenuItem icon={List} to={allPath(r.name)}>
-              All {r.label.toLowerCase()}
+              All {inSentence(r.label)}
             </MenuItem>
             {views.map((v) => (
               <MenuItem key={v.id} icon={v.shared ? Users : Bookmark} to={viewPath(v)}>

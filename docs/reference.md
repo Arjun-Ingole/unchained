@@ -31,6 +31,7 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | Option | Default | What it does |
 | --- | --- | --- |
 | `label` | needed | Its name in the menu |
+| `singular` | made from `label` | What one record is called: `"person"` |
 | `description` | none | Explains it, also to agents |
 | `group` | none | A heading in the menu that it shares with others |
 | `db` | `"main"` | Which of the app's databases it is in |

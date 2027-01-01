@@ -1,6 +1,7 @@
 import type { Db, Row } from "../db/types.ts";
 import type { ResourceDef } from "./define.ts";
-import { type Column, humanize } from "./schema.ts";
+import type { Column } from "./schema.ts";
+import { labelFor } from "./words.ts";
 
 /** A column that isn't in the table. It can only be read. */
 export type Computed = { type?: "text" | "number" | "boolean" | "date" | "datetime" } & (
@@ -34,7 +35,14 @@ export async function computedColumns(
     if (!r.columns.includes(name)) fail(`computed "${name}" isn't in columns`);
     const kind = def.type ?? "text";
     const base = {
-      ...{ name, kind, label: humanize(name), nullable: true, hasDefault: false, generated: true },
+      ...{
+        name,
+        kind,
+        label: labelFor(name, kind),
+        nullable: true,
+        hasDefault: false,
+        generated: true,
+      },
       ...{ required: false, sensitive: Object.hasOwn(r.sensitive ?? {}, name) },
     };
     if ("value" in def) {

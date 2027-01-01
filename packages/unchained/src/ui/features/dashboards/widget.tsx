@@ -1,6 +1,7 @@
 import { CircleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { filterParams } from "../../../core/filters.ts";
+import { inSentence } from "../../../core/words.ts";
 import {
   BarList,
   Icon,
@@ -21,7 +22,6 @@ import { timeline } from "./series.ts";
 
 type Of<K extends WidgetResult["kind"]> = Extract<WidgetResult, { kind: K }>;
 const MAX_BARS = 8;
-const EVERY = { day: "daily", week: "weekly", month: "monthly" };
 
 /** The list with the records behind a widget. */
 const listOf = (w: WidgetResult) => {
@@ -29,21 +29,25 @@ const listOf = (w: WidgetResult) => {
   return `/r/${w.resource}${query ? `?${query}` : ""}`;
 };
 
-/** What a chart measures, for its second line: "Total amount, by week". */
+const labelIn = (r: Resource | undefined, key = "") =>
+  r?.columns.find((c) => c.name === key)?.label ?? words(key);
+
+/** What a chart measures, for its second line. */
 function noteOf(w: Of<"bar"> | Of<"line">, r: Resource | undefined) {
-  const name = (key?: string) =>
-    (r?.columns.find((c) => c.name === key)?.label ?? words(key ?? "")).toLowerCase();
+  const name = (key?: string) => inSentence(labelIn(r, key)).replace(/ ID$/, "");
   const column = name(w.column);
   const measure = {
-    count: `Number of ${(r?.label ?? w.resource).toLowerCase()}`,
+    count: `Number of ${inSentence(r?.label ?? w.resource)}`,
     // A column is often called "total" itself.
     sum: column.startsWith("total") ? words(column) : `Total ${column}`,
     avg: `Average ${column}`,
     min: `Lowest ${column}`,
     max: `Highest ${column}`,
   }[w.measure as "count"];
-  const by = `${measure} by ${name(w.groupBy)}`;
-  return w.kind === "line" ? `${by}, ${EVERY[w.interval]}` : by;
+  const group = name(w.groupBy);
+  if (w.kind !== "line") return `${measure} by ${group}`;
+  // Most dates are called what happened then: "customers per week, by date created".
+  return `${measure} per ${w.interval}, by ${/\bdate\b/.test(group) ? "" : "date "}${group}`;
 }
 
 export const NumberWidget = ({ widget: w }: { widget: Of<"number"> }) => (

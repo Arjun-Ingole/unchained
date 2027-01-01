@@ -9,8 +9,9 @@ import { isHidden } from "./input.ts";
 import type { Kernel } from "./kernel.ts";
 import { inputLinks } from "./links.ts";
 import { relatedLists } from "./related.ts";
-import { type Column, humanize } from "./schema.ts";
+import type { Column } from "./schema.ts";
 import { type Tone, tonesOf } from "./status.ts";
+import { labelFor, singularOf } from "./words.ts";
 
 export interface Field {
   name: string;
@@ -109,7 +110,7 @@ export function fields(r: Resource, a: Rule): Field[] {
     const numeric = /^(number|integer)$/.test(String(s.items?.type ?? s.type));
     return {
       name,
-      label: prop.description ?? column?.label ?? humanize(name),
+      label: prop.description ?? column?.label ?? labelFor(name, typeOf(s, column)),
       type: typeOf(s, column),
       numeric,
       nullable,
@@ -206,6 +207,8 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
   return readable.map((r) => ({
     name: r.name,
     label: r.label,
+    /** One of them, in the middle of a sentence: "order item". */
+    singular: r.singular ?? singularOf(r.label) ?? "record",
     ...(r.group ? { group: r.group } : {}),
     description: r.description ?? "",
     title: r.title,

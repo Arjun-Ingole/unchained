@@ -14,7 +14,7 @@ import { parseInput, parseReason } from "./input.ts";
 import type { Loaded, RecordRequests } from "./record-requests.ts";
 import { rejectRequest } from "./requests.ts";
 import { taken } from "./run.ts";
-import { humanize } from "./schema.ts";
+import { humanize } from "./words.ts";
 
 /** Enough for a screen. A page can be longer, because one read can find more. */
 const PAGE = 50;

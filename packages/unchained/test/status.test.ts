@@ -20,6 +20,12 @@ describe("choices", () => {
     });
   });
 
+  test("can be called anything, also what every object has", () => {
+    const options = ["constructor", "__proto__", "paid", "failed"];
+    const tones = Object.entries(guess("status", options) ?? {}).map(([, tone]) => `${tone}`);
+    expect(tones).toEqual(["none", "none", "done", "bad"]);
+  });
+
   test("that are only names aren't", () => {
     expect(guess("role", ["owner", "admin", "member"])).toBeNull();
     expect(guess("plan", ["free", "team", "business"])).toBeNull();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Switch, toast } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
+import { words } from "../../lib/format.ts";
 import type { ActionResult } from "../../lib/hooks.ts";
 import { go } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
@@ -42,7 +43,7 @@ export function CreateDialog({
       if (result.status === "pending") toastPending(result.proposal);
       else {
         const { record } = result;
-        const name = form.values[r.title] || "Record";
+        const name = form.values[r.title] || words(r.singular);
         toast({
           title: `${name} created`,
           tone: "good",
@@ -60,7 +61,7 @@ export function CreateDialog({
   });
   return (
     <FormDialog
-      title="New record"
+      title={`New ${r.singular}`}
       description={create.description}
       form={form}
       titleField={r.title}

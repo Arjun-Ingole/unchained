@@ -25,6 +25,10 @@ export const toneOf = (value: string): Tone => {
   return WORDS.find(([, words]) => words.test(word))?.[0] ?? "none";
 };
 
+/** A record can hold a value that isn't one of the choices, or any word at all. */
+export const toneIn = (tones: Record<string, Tone>, value: string): Tone =>
+  (Object.hasOwn(tones, value) && tones[value]) || "none";
+
 const NAMED = /(^|_|\p{Ll})(status|state|stage)$/iu;
 
 /**
@@ -44,7 +48,8 @@ export function tonesOf(
     return Object.fromEntries(options.map((o) => [o, tone(o)]));
   }
   // A code such as 0 or 1 says nothing. What it is called does.
-  const guessed = options.map((o) => [o, toneOf(labels[o] ?? o)] as const);
+  const called = (o: string) => (Object.hasOwn(labels, o) ? labels[o] : undefined) ?? o;
+  const guessed = options.map((o) => [o, toneOf(called(o))] as const);
   const known = guessed.filter(([, tone]) => tone !== "none").length;
   return known > 1 || (known === 1 && NAMED.test(name)) ? Object.fromEntries(guessed) : null;
 }

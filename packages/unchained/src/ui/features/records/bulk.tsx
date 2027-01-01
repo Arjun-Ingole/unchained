@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { BulkItem, BulkResult } from "../../../core/actions.ts";
+import { inSentence } from "../../../core/words.ts";
 import {
   Button,
   Dialog,
@@ -228,7 +229,7 @@ export function BulkDialog({
   if (result) {
     return <Results {...{ action: a, resource: r, result, titles, onClose }} onKeep={onSelect} />;
   }
-  const total = count(records.length, "record");
+  const total = count(records.length, r.singular, inSentence(r.label));
   return (
     <FormDialog
       title={`${a.label}: ${total}`}

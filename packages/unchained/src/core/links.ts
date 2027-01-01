@@ -7,7 +7,8 @@ import { AppError, notFound } from "./errors.ts";
 import { hasAnyKey } from "./keys.ts";
 import { open } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
-import { type Column, humanize } from "./schema.ts";
+import type { Column } from "./schema.ts";
+import { humanize } from "./words.ts";
 
 export interface Linked {
   resource: string;

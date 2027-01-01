@@ -12,6 +12,7 @@ import { checkImport } from "./import-rules.ts";
 import { compileRelated, type Relation } from "./related.ts";
 import { type Column, loadTable } from "./schema.ts";
 import { MAX_SECONDS } from "./service-calls.ts";
+import { inSentence } from "./words.ts";
 
 export type { Column } from "./schema.ts";
 
@@ -167,7 +168,8 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
 function checkBlindEdits(r: ResourceDef, key: string, a: Rule, fail: Fail): void {
   for (const field of Object.keys(a.input?.shape ?? {})) {
     if (!r.sensitive || !Object.hasOwn(r.sensitive, field)) continue;
-    const writers = (key === "edit" && r.edit?.only?.[field]) || a.access;
+    const only = key === "edit" ? (r.edit?.only ?? {}) : {};
+    const writers = (Object.hasOwn(only, field) && only[field]) || a.access;
     const blind = writers.filter((role) => !r.sensitive?.[field]?.includes(role));
     if (blind.length) {
       fail(
@@ -207,7 +209,7 @@ function compileActions(
     }
     allActions.edit = {
       label: "Edit",
-      description: `Edit ${fields.map((f) => f.label.toLowerCase()).join(", ")}.`,
+      description: `Edit ${fields.map((f) => inSentence(f.label)).join(", ")}.`,
       ...r.edit,
       input: formSchema(fields, false),
       run: async ({ input, update }) => update(input),

@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
+import { inSentence } from "../../../core/words.ts";
 import { Changes, Icon, Segmented } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { optionLabel, relative } from "../../lib/format.ts";
@@ -98,7 +99,7 @@ export function ConflictNotice({
             <div key={f.name} className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="text-ink-2">{f.label}</span>
               <Segmented
-                label={`Which ${f.label.toLowerCase()} to keep`}
+                label={`Which ${inSentence(f.label)} to keep`}
                 value={values[f.name] === clash.theirs[f.name] ? "theirs" : "mine"}
                 onChange={(pick) => onPick(f.name, clash[pick][f.name] ?? "")}
                 options={[

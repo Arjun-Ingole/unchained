@@ -1,5 +1,6 @@
 import { Check, Clock } from "lucide-react";
 import { useMemo } from "react";
+import { inSentence } from "../../../core/words.ts";
 import { Button, Empty, PageBody, PageHeader, useUnsaved } from "../../components/index.ts";
 import { count } from "../../lib/format.ts";
 import { go } from "../../lib/router.ts";
@@ -83,7 +84,7 @@ function Done({
               tone="primary"
               onClick={() => go(waiting ? `/requests?id=${result.proposal}` : `/r/${r.name}`)}
             >
-              {waiting ? "View the request" : `Go to ${r.label.toLowerCase()}`}
+              {waiting ? "View the request" : `Go to ${inSentence(r.label)}`}
             </Button>
             <Button onClick={state.restart}>Import another file</Button>
             {left > 0 && <ProblemsButton state={state} labels={labels} />}

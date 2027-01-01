@@ -2,6 +2,7 @@ import { FileUp } from "lucide-react";
 import { useRef, useState } from "react";
 import { csvLine } from "../../../core/export.ts";
 import { MAX_IMPORT } from "../../../core/import-file.ts";
+import { inSentence } from "../../../core/words.ts";
 import { Button, cx, FormError, Icon } from "../../components/index.ts";
 import { saveFile } from "../../lib/api.ts";
 import { list } from "../../lib/format.ts";
@@ -32,7 +33,7 @@ export function ChooseFile({
   return (
     <div className="mx-auto max-w-xl space-y-4 px-4 py-6 sm:py-10">
       <div>
-        <h2 className="text-display font-semibold">Import {r.label.toLowerCase()}</h2>
+        <h2 className="text-display font-semibold">Import {inSentence(r.label)}</h2>
         <p className="mt-1 text-ink-2">
           {does} You see everything that will happen before anything is saved.
         </p>

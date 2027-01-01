@@ -29,7 +29,7 @@ beforeAll(async () => {
           number("Invoices", "invoices"),
           number("Vendors", "vendors"),
           { kind: "table", label: "All", resource: "vendors" },
-          { ...number("Broken", "invoices"), filters: { due_date: "not a date" } },
+          { ...number("Broken", "invoices"), filters: { due_date: "2026-02-31" } },
         ],
       },
       leads: { label: "Leads", read: ["finance_lead"], widgets: [number("V", "vendors")] },

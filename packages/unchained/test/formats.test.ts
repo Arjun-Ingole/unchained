@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { humanize } from "../src/core/schema.ts";
+import { humanize, inSentence, labelsFor, singularOf } from "../src/core/words.ts";
 import { createHandler } from "../src/index.ts";
 import { Value } from "../src/ui/components/value.tsx";
 import { money, optionLabel, percent } from "../src/ui/lib/format.ts";
@@ -27,10 +27,53 @@ test("labels are made from names in any style", () => {
     imageURL: "Image URL",
     HTMLBody: "HTML body",
     last4: "Last4",
+    sku: "SKU",
+    parentSku: "Parent SKU",
+    image_urls: "Image URLs",
+    bus_stops: "Bus stops",
     "Größe (cm)": "Größe (cm)",
   })) {
     expect(humanize(name)).toBe(label);
   }
+});
+
+test("a column's label leaves out what its values say already", () => {
+  const labels = (columns: Record<string, string>) =>
+    Object.fromEntries(
+      labelsFor(Object.entries(columns).map(([name, kind]) => ({ name, kind }))).entries(),
+    );
+  expect(
+    labels({
+      ...{ created_at: "datetime", trialEndsOn: "date", due_date: "date", at: "datetime" },
+      ...{ open_reports_count: "number", view_count: "number", address_count: "number" },
+      ...{ turned_on: "boolean", looked_at: "text" },
+    }),
+  ).toEqual({
+    ...{ created_at: "Created", trialEndsOn: "Trial ends", due_date: "Due date", at: "At" },
+    ...{ open_reports_count: "Open reports", view_count: "View count" },
+    ...{ address_count: "Address count", turned_on: "Turned on", looked_at: "Looked at" },
+  });
+  // Two columns must not get the same one.
+  expect(labels({ paid_at: "datetime", paid: "boolean" })).toEqual({
+    ...{ paid_at: "Paid at", paid: "Paid" },
+  });
+});
+
+test("one record is called by the singular of its list", () => {
+  for (const [label, one] of Object.entries({
+    ...{ Customers: "customer", "Order items": "order item", Categories: "category" },
+    ...{ People: "person", Addresses: "address", Boxes: "box", Statuses: "status" },
+    ...{ Warehouses: "warehouse", Purchases: "purchase", Movies: "movie", SKUs: "SKU" },
+    ...{ "API keys": "API key", Responses: "response", Invoices: "invoice", Days: "day" },
+  })) {
+    expect(singularOf(label)).toBe(one);
+  }
+  for (const label of ["News", "Series", "Stock", "Kunden", "Analysis", "Access", "顧客"]) {
+    expect(singularOf(label)).toBeNull();
+  }
+  expect(["Order items", "API keys", "iPhone cases"].map(inSentence)).toEqual([
+    ...["order items", "API keys", "iPhone cases"],
+  ]);
 });
 
 describe("numbers", () => {

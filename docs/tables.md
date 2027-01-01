@@ -64,7 +64,7 @@ Postgres columns such as `text[]`, `integer[]` and lists of an enum can be edite
 
 ## Names and formats
 
-Without `display`, `createdAt` and `created_at` are both called "Created at". `help` appears with the field, in the record and to agents.
+Without `display`, labels are made from the names: `createdAt` and `created_at` are "Created", `open_reports_count` is "Open reports" and `sku` is "SKU". Set `label` for anything else. `help` appears with the field, in the record and to agents.
 
 | `format` | Shows |
 | --- | --- |

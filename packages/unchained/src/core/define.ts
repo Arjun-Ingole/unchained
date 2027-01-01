@@ -163,6 +163,8 @@ type BuiltIn = Pick<ActionDef, "access" | "approval" | "agents" | "mfa" | "bulk"
 
 export interface ResourceDef {
   label: string;
+  /** What one record is called, e.g. "person". The default is made from an English plural. */
+  singular?: string;
   description?: string;
   /** A heading in the menu that it shares with others, e.g. "Customers". */
   group?: string;

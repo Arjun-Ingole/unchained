@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { inSentence } from "../../../core/words.ts";
 import {
   Button,
   Chip,
@@ -64,7 +65,7 @@ export function ExportDialog({
   const empty = n?.count === 0;
   return (
     <Dialog
-      title={`Export ${r.label.toLowerCase()}`}
+      title={`Export ${inSentence(r.label)}`}
       onClose={close}
       footer={
         <>
@@ -86,8 +87,8 @@ export function ExportDialog({
               : empty
                 ? "Nothing matches, so there is nothing to export"
                 : n.more
-                  ? `More than ${count(n.count, "record")}`
-                  : count(n.count, "record")}
+                  ? `More than ${count(n.count, r.singular, inSentence(r.label))}`
+                  : count(n.count, r.singular, inSentence(r.label))}
           </p>
           {list.filtered && (
             <div className="mt-1.5 flex flex-wrap gap-1.5">

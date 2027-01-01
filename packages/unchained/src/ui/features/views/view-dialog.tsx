@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
+import { inSentence } from "../../../core/words.ts";
 import { Button, Checkbox, Dialog, FormError, TextField } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { go } from "../../lib/router.ts";
@@ -98,12 +99,12 @@ export function ViewDialog({
         />
         <Checkbox
           label="Share it"
-          hint={`Everyone who can see ${r.label.toLowerCase()} gets this view, with its name and filters. It doesn't give anyone access to more records.`}
+          hint={`Everyone who can see ${inSentence(r.label)} gets this view, with its name and filters. It doesn't give anyone access to more records.`}
           checked={shared}
           onChange={setShared}
         />
         <Checkbox
-          label={`Open ${r.label.toLowerCase()} with this view`}
+          label={`Open ${inSentence(r.label)} with this view`}
           hint="Only for you."
           checked={first}
           onChange={setFirst}

@@ -10,7 +10,8 @@ import { isHidden } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { holds } from "./lookup.ts";
 import { MASK, type Rows } from "./rows.ts";
-import { type Column, humanize } from "./schema.ts";
+import type { Column } from "./schema.ts";
+import { humanize } from "./words.ts";
 
 /** What stops a row, and where. Without a column it is about the whole row. */
 export interface RowProblem {

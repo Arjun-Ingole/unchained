@@ -13,8 +13,8 @@ import type { ChangeEndpoint } from "./extend.ts";
 import { maskInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import type { Rows } from "./rows.ts";
-import { humanize } from "./schema.ts";
 import type { Plan, ServiceCalls } from "./service-calls.ts";
+import { humanize } from "./words.ts";
 
 /** A call together with what it is about, for one person. */
 interface Loaded {

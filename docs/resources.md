@@ -36,7 +36,7 @@ The definition is checked against the database when the app starts. Anything tha
 
 ## What people see
 
-- **`label`** is the name in the menu. `description` explains it, also to AI agents.
+- **`label`** is the name in the menu. Buttons such as "New customer" use its singular, which you can set with `singular` if the guess is wrong. `description` explains it, also to AI agents.
 - **`group`** puts it under a heading in the menu, together with others that name the same one.
 - **`table`** can include a schema: `"billing.invoices"`.
 - **`title`** is the column that names a record: in links, search results and requests. It must be in `columns`.
@@ -44,7 +44,7 @@ The definition is checked against the database when the app starts. Anything tha
 - **`search`** lists the columns the search box looks in. Without it there is no search box. Searching looks for the text anywhere in the value, so on big tables choose few columns. People can also press ⌘K to search all resources at once, by key too.
 - **`sort`** is the order of the list. The default is the key, lowest first. On a big table, sort by a column with an index.
 
-A column's label comes from its name: `created_at` becomes "Created at". Its type decides how it is shown, filtered and edited. A column with a fixed set of values, such as a Postgres enum, becomes a list to choose from. You can give it [another name, a format](tables.md#names-and-formats) such as a currency, or [choices of your own](tables.md#choices).
+A column's label comes from its name: `created_at` becomes "Created". Its type decides how it is shown, filtered and edited. A column with a fixed set of values, such as a Postgres enum, becomes a list to choose from. You can give it [another name, a format](tables.md#names-and-formats) such as a currency, or [choices of your own](tables.md#choices).
 
 ## Links to other tables
 

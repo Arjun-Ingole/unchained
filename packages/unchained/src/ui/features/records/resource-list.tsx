@@ -1,5 +1,6 @@
 import { Download, Plus, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { inSentence } from "../../../core/words.ts";
 import { Button, cx, Empty, Problem, SkeletonRows, useSelection } from "../../components/index.ts";
 import { ApiError } from "../../lib/api.ts";
 import { type Command, useCommands } from "../../lib/commands.ts";
@@ -116,12 +117,12 @@ export function ResourceList({ resource, id }: Props) {
   const canSelect = bulk.length > 0 && !id;
   useCommands([
     ...(r.create
-      ? [here("New record", "c", () => setDialog("create"), { keyOnly: false, icon: Plus })]
+      ? [here(`New ${r.singular}`, "c", () => setDialog("create"), { keyOnly: false, icon: Plus })]
       : []),
     ...(r.export
       ? [
           {
-            label: `Export ${r.label.toLowerCase()}`,
+            label: `Export ${inSentence(r.label)}`,
             group: r.label,
             icon: Download,
             run: () => setDialog("export"),
@@ -131,7 +132,7 @@ export function ResourceList({ resource, id }: Props) {
     ...(r.import
       ? [
           {
-            label: `Import ${r.label.toLowerCase()}`,
+            label: `Import ${inSentence(r.label)}`,
             group: r.label,
             icon: Upload,
             run: () => go(`/import/${r.name}`),
@@ -173,7 +174,7 @@ export function ResourceList({ resource, id }: Props) {
           resource={r}
           total={total}
           search={{
-            label: `Search ${r.label.toLowerCase()}`,
+            label: `Search ${inSentence(r.label)}`,
             value: list.search,
             onSearch: list.setSearch,
             onLeave: () => rows.length && setCursor(0),

@@ -1,4 +1,4 @@
-import { type Tone, toneOf } from "../../core/status.ts";
+import { type Tone, toneIn, toneOf } from "../../core/status.ts";
 import { optionLabel, words } from "../lib/format.ts";
 import type { Column } from "../lib/types.ts";
 import { cx } from "./cx.ts";
@@ -54,5 +54,5 @@ export function ChoiceLabel({
   value: string;
 }) {
   const label = optionLabel(of, value);
-  return of.tones ? <Status value={value} label={label} tone={of.tones[value] ?? "none"} /> : label;
+  return of.tones ? <Status value={value} label={label} tone={toneIn(of.tones, value)} /> : label;
 }

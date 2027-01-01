@@ -1,4 +1,5 @@
 import { Table2 } from "lucide-react";
+import { inSentence } from "../../../core/words.ts";
 import { Button, Empty } from "../../components/index.ts";
 import { go } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
@@ -20,7 +21,7 @@ export const Nothing = ({
         title="Nothing matches"
         action={<Button onClick={list.clear}>Clear search and filters</Button>}
       >
-        No {r.label.toLowerCase()} fit this search and these filters.
+        No {inSentence(r.label)} fit this search and these filters.
       </Empty>
     );
   }
@@ -35,11 +36,11 @@ export const Nothing = ({
   return (
     <Empty
       icon={Table2}
-      title={`No ${r.label.toLowerCase()} yet`}
+      title={`No ${inSentence(r.label)} yet`}
       action={
         (r.create || r.import) && (
           <>
-            {r.create && <Button onClick={onCreate}>New record</Button>}
+            {r.create && <Button onClick={onCreate}>New {r.singular}</Button>}
             {r.import && <Button onClick={() => go(`/import/${r.name}`)}>Import a file</Button>}
           </>
         )

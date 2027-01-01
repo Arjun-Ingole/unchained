@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { lazy, type ReactNode } from "react";
+import { inSentence } from "../../core/words.ts";
 import { AccessPage } from "../features/access/access-page.tsx";
 import { useWaitingForMe } from "../features/access/use-access.ts";
 import { AccountPage } from "../features/account/account-page.tsx";
@@ -203,7 +204,7 @@ export const sections = (me: Me, views: View[] = []): Group[] => [
           views: [
             // The list itself opens with the first view, so this is the way around it.
             ...(own.some((v) => v.first)
-              ? [{ id: "all", label: `All ${r.label.toLowerCase()}`, to: allPath(r.name) }]
+              ? [{ id: "all", label: `All ${inSentence(r.label)}`, to: allPath(r.name) }]
               : []),
             ...own.map((v) => ({ id: v.id, label: v.name, to: viewPath(v) })),
           ],
