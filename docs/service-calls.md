@@ -56,7 +56,7 @@ An action without `call` works as before: one transaction, no extra steps. It ca
 | --- | --- | --- |
 | 1. Check access again, take the record, log "started" | Unchained's database | Nothing was sent: **failed** |
 | 2. Check the record's version, run `check` | Your database, reading only | Nothing was sent: **failed** |
-| 3. Save what will be sent, encrypted | Unchained's database | **unknown** |
+| 3. Save what will be sent, encrypted, and check that nobody took over | Unchained's database | **unknown** |
 | 4. `send`, with the key | The other service | **unknown** |
 | 5. Save the answer, encrypted | Unchained's database | **unknown** |
 | 6. `run` | Your database | Done there, **not saved here** |
@@ -72,13 +72,19 @@ A server that stopped is noticed after about five minutes.
 - **Failed.** It was certainly not done: the service refused, or there was no connection at all. They can simply do it again, which uses a new key.
 - **Unknown.** It may have been done: no answer in time, a lost connection, an error on their side, an answer that makes no sense.
 
-After an unknown outcome, **no other call can start for that record**, by anyone, on any server. The record and the Requests page say so, and whoever started or approved it is notified. Someone who may run or approve the action can then:
+After an unknown outcome, **no other call can start for that record**, by anyone, on any server, also not through another resource that shows the same row. The record and the Requests page say so, and whoever started or approved it is notified. Someone who may run or approve the action can then:
 
 - **Try again safely.** Sends exactly the same, with the same key, so a service that knows the key answers without doing it twice. Only offered within `retryHours`. A refusal this time proves nothing about the first try, so the outcome stays unknown.
 - **Save the result,** if only step 6 failed. The service isn't called again.
 - **Say "It was done" or "It wasn't done",** with how they know. This only ends the wait: nothing is saved on the record.
 
+If the record was deleted or moved out of sight, or the action was removed, **auditors and admins** still see the call, with only its key, action and time. They can say how it ended, but not try again.
+
 Each of these is logged with the person's name, under the same operation as the first try. That operation is also the key, so the log can be compared with the other service's.
+
+### What can still go wrong
+
+A server can be paused for minutes, for example while its machine is moved. Before sending, it asks once more whether the call is still its own, and that answer may be 30 seconds old at most. What remains is a pause in the instant after that, while the request is on its way out. It would have to last about five minutes, and someone would have to say "It wasn't done" before it ends. So check in the other service as late as you can, and prefer "Try again safely" where it is offered: the key covers this too.
 
 ## What you have to do
 
@@ -88,6 +94,8 @@ Each of these is logged with the person's name, under the same operation as the 
 - **Throw an `AppError` from `send` only if it was certainly not done.** Anything else you throw counts as unknown. `service()` does this for you.
 - **Let `run` happen twice without harm.** If the server stops between steps 6 and 7, saving is offered again. Updates are fine. For an `INSERT`, store `key` in a unique column.
 - **Don't count on the record staying as it was.** Others can edit it during the call. `run` gets the record as it is by then, and its `update` applies on top.
+
+- **List each database once.** Two resources over one table are recognised if they use the same connection, whatever their `primaryKey`. Two separate connections to one database are not. Without a primary key in the table, resources that call services must name its rows by the same columns, or the app doesn't start.
 
 ## Approvals, agents and many at once
 
@@ -110,7 +118,7 @@ An endpoint that changes something takes the same `call`. Without a record to ho
 
 A small `fetch` for `send`. You can use the provider's own client instead: then pass it `key` and `signal`, turn off its own retries if they make new keys, and turn its clear refusals into an `AppError`.
 
-It only calls paths below `url`, follows no redirects, and refuses a path that a value in it would bend elsewhere. Still write `encodeURIComponent(id)` for values in a path. A `URLSearchParams` body is sent as a form.
+It only calls paths below `url`, follows no redirects, and refuses a path that a value in it would bend elsewhere or cut short with `?` or `#`. Still write `encodeURIComponent(id)` for values in a path, because a `/` in one is allowed. What comes after the `?` goes in `query: { limit: "1" }`. A `URLSearchParams` body is sent as a form.
 
 | What happens | Counts as |
 | --- | --- |

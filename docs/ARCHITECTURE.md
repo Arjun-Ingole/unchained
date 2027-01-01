@@ -59,8 +59,8 @@ Checks that must still be true when something is saved run in the same transacti
 [service-calls.md](service-calls.md) has the steps. What keeps them safe:
 
 - **No transaction is open during a call,** in any database.
-- **A call takes its slot before anything is checked,** in a unique index of `unchained.calls`. Only a known outcome frees it.
-- **Each try has a number.** An answer to an earlier try can't be saved after a later one started.
+- **A call takes its slot before anything is checked,** in a unique index of `unchained.calls`. It names the row by database, table and the table's own key, so two resources can't both have it. Only a known outcome frees it.
+- **Each try has a number.** An answer to an earlier try can't be saved after a later one started, and each try asks whether it is still the current one right before it sends.
 - **"Failed" means certainly not done.** When in doubt, the outcome is unknown.
 - **Errors from `send` are never logged as they are.** They can hold access keys.
 
