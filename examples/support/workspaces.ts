@@ -1,4 +1,4 @@
-import { action, resource } from "unchained";
+import { AppError, action, resource } from "unchained";
 import { z } from "zod";
 
 /** More credit than this many dollars in total needs a second person. */
@@ -30,7 +30,9 @@ export const workspaces = resource({
           .multipleOf(0.01, "Use whole cents")
           .describe("Amount in dollars"),
         note: z.string().min(1).max(200).describe("What the customer will read"),
+        invoice_id: z.string().optional().describe("For an invoice"),
       }),
+      links: { invoice_id: "invoices" },
       approval: {
         by: ["lead"],
         // With what they already have, or a large credit could be given in small parts.
@@ -38,6 +40,11 @@ export const workspaces = resource({
           Number(record.credit_balance) + Number(input.amount) > CREDIT_LIMIT,
       },
       run: async ({ record, input, requester, insert, sql }) => {
+        if (input.invoice_id) {
+          const [own] = await sql`SELECT 1 FROM invoices
+            WHERE id = ${input.invoice_id} AND workspace_id = ${record.id}`;
+          if (!own) throw new AppError("invalid", "That invoice belongs to another workspace.");
+        }
         await insert("credits", { ...input, workspace_id: record.id, given_by: requester.name });
         await sql`UPDATE workspaces SET credit_balance = credit_balance + ${input.amount}
                   WHERE id = ${record.id}`;
@@ -81,9 +88,9 @@ export const credits = resource({
   description: "Money we gave back, and why.",
   table: "credits",
   title: "note",
-  columns: ["note", "workspace_id", "amount", "given_by", "created_at"],
+  columns: ["note", "workspace_id", "amount", "invoice_id", "given_by", "created_at"],
   display: { amount: { format: { currency: "USD" } } },
-  links: { workspace_id: "workspaces" },
+  links: { workspace_id: "workspaces", invoice_id: "invoices" },
   sort: { column: "created_at", direction: "desc" },
   read: ["support"],
 });

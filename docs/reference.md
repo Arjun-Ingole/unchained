@@ -79,6 +79,8 @@ In `action({ … })`. Explained in [actions and approvals](actions.md).
 | `run` | needed without `call` | Your code. Changes your database |
 | `call` | none | Works in [another service](service-calls.md) first. See [call](#call) |
 | `input` | none | The form, as a `z.object` |
+| `start` | empty | Returns what [the form](actions.md#the-form) starts with, from the record |
+| `links` | none | Fields of the form that [pick a record](actions.md#the-form) of another resource |
 | `available` | always | Returns whether a record can have this done to it now |
 | `approval` | none | Who has to agree, and when |
 | `agents` | `"never"` | `"propose"` lets agents ask for it |

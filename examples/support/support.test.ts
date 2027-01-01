@@ -83,6 +83,19 @@ describe("a credit", () => {
     expect(await mina.list("credits", { filters: { workspace_id: id } })).toHaveLength(1);
   });
 
+  test("can name an invoice, but only one of theirs", async () => {
+    const invoice = await first("invoices", { status: "paid" });
+    const workspace = String(invoice.values.workspace_id);
+    const give = (id: string, invoice_id: string) =>
+      mina.run("workspaces", id, "give_credit", { amount: 5, note: "Sorry", invoice_id });
+    await give(workspace, invoice.id);
+    const [credit] = await mina.list("credits", { filters: { invoice_id: invoice.id } });
+    expect(credit?.values).toMatchObject({ workspace_id: workspace, given_by: "Mina Sol" });
+    const other = await first("workspaces", { name: { not: credit?.links.workspace_id?.title } });
+    await expect(give(other.id, invoice.id)).rejects.toThrow("another workspace");
+    await expect(give(workspace, crypto.randomUUID())).rejects.toThrow("For an invoice: not found");
+  });
+
   test("above it waits for a lead, who can't approve their own", async () => {
     const { id } = await first("workspaces", { credit_balance: "0" });
     const large = { amount: 100.5, note: "For the outage" };
@@ -139,7 +152,10 @@ describe("a subscription", () => {
   });
 
   test("gets the price of its new plan", async () => {
-    const { id } = await first("subscriptions", { status: "active" });
+    const { id, values } = await first("subscriptions", { status: "active" });
+    const { actions } = await app.kernel.records.get(mina.human, "subscriptions", id);
+    const { plan, seats } = values;
+    expect(actions.find((a) => a.key === "change_plan")?.start).toEqual({ plan, seats });
     await mina.run("subscriptions", id, "change_plan", { plan: "business", seats: 4 });
     expect(await mina.get("subscriptions", id)).toMatchObject({ plan: "business", seats: 4 });
     expect(Number((await mina.get("subscriptions", id)).monthly_price)).toBe(116);

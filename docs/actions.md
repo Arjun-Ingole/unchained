@@ -69,6 +69,8 @@ Large and decimal numbers are text, so no digit is lost. Write `Number(record.to
 | `available` | always | Hides the action when it returns false for this record |
 | `approval` | none | Makes it wait for someone else. See below |
 | `input` | none | The form, as a `z.object` |
+| `start` | empty | What the form starts with, made from the record |
+| `links` | none | Fields of the form that pick a record of another resource |
 | `bulk` | `false` | Also offers it for up to 100 selected records, each on its own |
 | `danger` | `false` | Shows it in red |
 | `mfa` | `false` | Needs two-factor sign-in, to run and to approve |
@@ -88,7 +90,25 @@ Large and decimal numbers are text, so no digit is lost. Write `Number(record.to
 | `z.number()` | A number |
 | `z.iso.date()`, `z.iso.datetime({ offset: true })` | A date, or a date and time |
 
-`.describe("Amount")` sets the label. A field with the name of a column in `links` lets people pick a record.
+`.describe("Amount")` sets the label. A field with the name of a column in the resource's `links` lets people pick a record. For any other field, say where its records come from with `links` on the action. `start` fills in what the record has now:
+
+<!-- in: subscriptions -->
+```ts
+actions: {
+  move: action({
+    label: "Move to another customer",
+    description: "Hands this subscription over, with a number of seats.",
+    access: ["support"],
+    input: z.object({ to: z.string().describe("New owner"), seats: z.number().int().min(1) }),
+    links: { to: "customers" },
+    start: (subscription) => ({ seats: subscription.seats }),
+    run: ({ input, update }) => update({ customer_id: input.to, seats: input.seats }),
+  }),
+},
+```
+
+- **Only records the person may see can be picked,** in their own rows. That is checked again when the action runs, and for agents too.
+- **`start` gets what everyone sees of the record,** so no sensitive columns. People can change what it fills in, so check anything that matters in `run`.
 
 ## Approvals
 

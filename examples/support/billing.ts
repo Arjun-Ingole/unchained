@@ -52,6 +52,7 @@ export const subscriptions = resource({
         plan: z.enum(["free", "team", "business"]),
         seats: z.number().int().min(1).max(1000),
       }),
+      start: ({ plan, seats }) => ({ plan, seats }),
       available: (subscription) => subscription.status !== "cancelled",
       run: ({ input, update }) =>
         update({
