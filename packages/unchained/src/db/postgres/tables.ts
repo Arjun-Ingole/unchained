@@ -46,6 +46,8 @@ const TABLES = `
     'columns', (SELECT json_agg(json_build_object(
          'name', a.attname, 'type', format_type(a.atttypid, -1), 'nullable', NOT a.attnotnull,
          'hasDefault', (a.atthasdef AND a.attgenerated = '') OR a.attidentity <> '',
+         'length', CASE WHEN a.atttypid IN ('varchar'::regtype, 'bpchar'::regtype)
+           AND a.atttypmod > 4 THEN a.atttypmod - 4 END,
          'generated', a.attgenerated <> '' OR a.attidentity = 'a',
          'options', (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)
             FROM pg_enum e WHERE e.enumtypid = a.atttypid OR e.enumtypid =
@@ -61,7 +63,12 @@ const ALL = `t.relkind IN ('r', 'p', 'f', 'v', 'm') AND NOT t.relispartition
 
 type Found = Omit<TableInfo, "columns" | "view"> & {
   view: boolean;
-  columns: (Omit<ColumnInfo, "kind" | "options"> & { options: string[] | null })[] | null;
+  columns:
+    | (Omit<ColumnInfo, "kind" | "options" | "length"> & {
+        options: string[] | null;
+        length: number | null;
+      })[]
+    | null;
   checks: string[];
 };
 
@@ -73,10 +80,11 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
   );
   return rows.map(({ info }) => {
     const { checks, view, ...t } = JSON.parse(info) as Found;
-    const columns = (t.columns ?? []).map(({ options, ...c }) => ({
+    const columns = (t.columns ?? []).map(({ options, length, ...c }) => ({
       ...c,
       kind: kindOf(c.type, !!options),
       ...(options ? { options } : {}),
+      ...(length ? { length } : {}),
       ...(c.type.endsWith("[]") ? { items: itemsOf(c.type, !!options) } : {}),
     }));
     return {

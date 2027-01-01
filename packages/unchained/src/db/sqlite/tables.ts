@@ -1,7 +1,7 @@
 import { choicesInTable, withChoices } from "../checks.ts";
 import type { ColumnInfo, ForeignKey, TableInfo } from "../inspect.ts";
 import type { Tx } from "../types.ts";
-import { formOf, kindOf } from "./types.ts";
+import { formOf, kindOf, sizes } from "./types.ts";
 import { ident } from "./values.ts";
 
 interface ListRow {
@@ -66,6 +66,7 @@ async function describe(tx: Tx, t: ListRow): Promise<TableInfo> {
     const counter = c.type === "integer" && primaryKey.length === 1 && c.pk === 1;
     const isCounter = counter && !t.withoutRowid;
     const generated = c.hidden > 1;
+    const [length] = sizes(c.type);
     columns.push({
       name: c.name,
       type: c.type,
@@ -74,6 +75,7 @@ async function describe(tx: Tx, t: ListRow): Promise<TableInfo> {
       nullable: !c.notnull && !c.pk,
       hasDefault: !generated && (isCounter || (c.initial ?? "NULL").toUpperCase() !== "NULL"),
       generated,
+      ...(formOf(c) === "text" && length ? { length } : {}),
     });
   }
   const [made] = await tx.query<{ sql: string | null }>(

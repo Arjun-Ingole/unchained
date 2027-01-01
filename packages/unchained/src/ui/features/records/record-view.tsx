@@ -34,7 +34,7 @@ import type {
   RecordView as Row,
 } from "../../lib/types.ts";
 import { ActionDialog } from "./action-dialog.tsx";
-import { recordPath } from "./cell.tsx";
+import { recordPath, titleOf } from "./cell.tsx";
 import { copy } from "./copy.ts";
 import { History } from "./history.tsx";
 import { RecordFields } from "./record-fields.tsx";
@@ -100,7 +100,7 @@ export function RecordView({
   const box = useRef<HTMLElement>(null);
   const record = rec.data;
   const allowed = r.actions.filter((a) => record?.actions.some((x) => x.key === a.key));
-  const title = String(record?.values[r.title] ?? id);
+  const title = record ? titleOf(r, record) : id;
   const buttons = allowed.length > MAX_BUTTONS ? allowed.slice(0, MAX_BUTTONS - 1) : allowed;
   const overflow = allowed.filter((a) => !buttons.includes(a));
   const copyLink = () => copy(location.origin + recordPath(r.name, id), "Link");

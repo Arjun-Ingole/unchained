@@ -75,6 +75,9 @@ export class Dashboards {
         const r = this.app.resources.get(w.resource);
         if (!r) throw new Error(`unknown resource "${w.resource}"`);
         for (const col of columnsOf(w)) open(r, col);
+        for (const col of (w.kind === "table" && w.columns) || []) {
+          if (!r.cols.some((c) => c.name === col && !c.sensitive)) open(r, col);
+        }
       } catch (e) {
         throw new Error(`Dashboard "${name}", widget "${w.label}": ${(e as Error).message}`);
       }
@@ -160,7 +163,7 @@ export class Dashboards {
 
 function columnsOf(w: Widget): string[] {
   const filtered = Object.keys(w.filters ?? {});
-  if (w.kind === "table") return [...filtered, ...(w.columns ?? []), ...(w.sort ? [w.sort] : [])];
+  if (w.kind === "table") return [...filtered, ...(w.sort ? [w.sort] : [])];
   const grouped = w.kind === "number" ? [] : [w.groupBy];
   return [...filtered, ...grouped, ...(w.column ? [w.column] : [])];
 }

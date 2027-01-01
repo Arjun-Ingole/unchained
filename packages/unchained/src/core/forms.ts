@@ -21,8 +21,14 @@ export function formSchema(cols: Column[], creating: boolean): z.ZodObject {
     else if (c.kind === "number") t = NUMBER;
     else if (c.kind === "json") t = z.json();
     else if (c.kind === "list") t = z.array(itemSchema(c)).max(1000);
-    else if (creating && c.required) t = z.string().min(1, "Required").max(10_000);
-    else t = z.string().max(10_000);
+    else {
+      // A binary column counts bytes, which are typed as two characters each.
+      const most = c.length && !/binary/.test(c.type) ? c.length : 10_000;
+      t = z
+        .string()
+        .min(creating && c.required ? 1 : 0, "Required")
+        .max(most);
+    }
     if (c.nullable) t = t.nullable();
     shape[c.name] = (creating && c.required ? t : t.optional()).describe(c.label);
   }

@@ -19,6 +19,8 @@ export interface ColumnInfo {
   options?: string[];
   /** Only for a list. */
   items?: Items;
+  /** How many characters fit, for text with a limit. */
+  length?: number;
   /** What to select instead of a column with this name. */
   expression?: string;
 }

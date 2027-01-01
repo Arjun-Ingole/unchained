@@ -13,7 +13,7 @@ import {
   Tr,
 } from "../../components/index.ts";
 import type { Column, RecordView, Resource } from "../../lib/types.ts";
-import { Cell, recordPath } from "./cell.tsx";
+import { Cell, recordPath, titleOf } from "./cell.tsx";
 import type { List } from "./use-list.ts";
 
 const align = (c: Column) => (c.kind === "number" && !c.link ? "right" : "left");
@@ -98,7 +98,7 @@ export function RecordTable({
         </TableHead>
         <tbody>
           {list.rows.map((row, i) => {
-            const name = String(row.values[r.title] ?? row.id);
+            const name = titleOf(r, row);
             const chosen = !!selection?.selected.has(row.id);
             const current = row.id === openId;
             const at = !openId && i === cursor;

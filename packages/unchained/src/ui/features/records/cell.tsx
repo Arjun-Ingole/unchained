@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import { cx, Icon, Link, Tooltip, Value } from "../../components/index.ts";
-import type { Column, Links } from "../../lib/types.ts";
+import type { Column, Links, RecordView, Resource } from "../../lib/types.ts";
 
 /** What the server sends instead of a value this person may not see. */
 export const isMasked = (c: Column | undefined, value: unknown) =>
@@ -9,6 +9,10 @@ export const isMasked = (c: Column | undefined, value: unknown) =>
 /** Where a record lives. */
 export const recordPath = (resource: string, id: string) =>
   `/r/${resource}/${encodeURIComponent(id)}`;
+
+/** What a record is called. A row that joins two tables may only have a link to go by. */
+export const titleOf = (r: Resource, row: RecordView) =>
+  row.links[r.title]?.title ?? String(row.values[r.title] ?? row.id);
 
 /** A value from a record. A linked record is shown by its title, and a hidden one says so. */
 export function Cell({

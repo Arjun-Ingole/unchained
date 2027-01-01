@@ -38,8 +38,12 @@ function describeColumns(r: Resource, agent: Agent, kernel: Kernel): string {
     .map((c) => {
       const target = r.linked.get(c.name);
       const link = target && kernel.access.canRead(agent, target) ? `, id in ${target.name}` : "";
-      const type = c.options ? c.options.join("|") : c.kind;
-      return `${c.name} (${type}${link}): ${Object.keys(OPERATORS_BY_KIND[c.kind]).join(", ")}`;
+      const called = (o: string) => (c.optionLabels ? `${o}=${c.optionLabels[o]}` : o);
+      const choices = c.options?.map(called).join("|");
+      const type = c.kind === "list" ? `list of ${choices ?? "values"}` : (choices ?? c.kind);
+      const help = c.help ? `. ${c.help}` : "";
+      const use = c.compute ? "only shown" : Object.keys(OPERATORS_BY_KIND[c.kind]).join(", ");
+      return `${c.name} (${type}${link}): ${use}${help}`;
     })
     .join("\n");
 }
