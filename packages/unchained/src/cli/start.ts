@@ -1,4 +1,6 @@
 import { createServer } from "node:net";
+import { dirname, join } from "node:path";
+import { NAME, PACKED, ROOT } from "./framework.ts";
 import { clean, dim, green, Problem, say } from "./terminal.ts";
 
 /** Settings of the shell this command runs in must not replace those in the project's .env. */
@@ -20,6 +22,19 @@ export async function freePort(from = 3000): Promise<number> {
     if ((await isFree(port, "127.0.0.1")) && (await isFree(port, "::1"))) return port;
   }
   return from;
+}
+
+/** Puts the framework itself into the project, until it can come from the registry. */
+export async function addPacked(folder: string): Promise<void> {
+  if (!PACKED) return;
+  const destination = join(folder, dirname(PACKED));
+  const child = Bun.spawn(
+    [process.execPath, "pm", "pack", "--ignore-scripts", "--quiet", "--destination", destination],
+    { cwd: ROOT, env: environment(), stdin: "ignore", stdout: "ignore", stderr: "ignore" },
+  );
+  if ((await child.exited) !== 0) {
+    throw new Problem(`Couldn't put a copy of ${NAME} into ${destination}.`);
+  }
 }
 
 export async function install(folder: string): Promise<void> {

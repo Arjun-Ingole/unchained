@@ -6,11 +6,16 @@ import manifest from "../../package.json";
  * takes a change to package.json: everything the command writes uses these.
  */
 
-const ROOT = join(import.meta.dir, "../..");
-
+export const ROOT = join(import.meta.dir, "../..");
 export const NAME: string = manifest.name;
-/** Until it is published, projects use this copy on disk. */
-export const VERSION: string = manifest.private ? `file:${ROOT}` : `^${manifest.version}`;
+/**
+ * Until it is published, each project gets a packed copy of its own in this file. So it can be
+ * moved, shared and deployed without this repository. Null once it is published.
+ */
+export const PACKED: string | null = manifest.private
+  ? `vendor/${NAME.replace(/^@/, "").replace("/", "-")}-${manifest.version}.tgz`
+  : null;
+export const VERSION: string = PACKED ? `./${PACKED}` : `^${manifest.version}`;
 /** The command's name. */
 export const BIN: string = Object.keys(manifest.bin)[0] as string;
 /** How to run it inside a project. Unlike bunx, this never downloads a package of that name. */

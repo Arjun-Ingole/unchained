@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
+import { PACKED } from "../../src/cli/framework.ts";
 import { SERVERS, type Server } from "../servers.ts";
 import {
   command,
@@ -233,7 +234,8 @@ describe("a generated project type-checks, starts and shows", () => {
           code: 0,
         });
         const code = (await Array.fromAsync(new Glob("**/*").scan({ cwd: p.project }))).filter(
-          (f) => !f.startsWith("node_modules"),
+          // Besides packages, the only file without names from the database is our own packed copy.
+          (f) => !f.startsWith("node_modules") && f !== PACKED,
         );
         for (const f of code)
           expect(f).toMatch(/^(resources\/)?[a-z0-9-]+\.(ts|json)$|^README\.md$/);
@@ -258,6 +260,23 @@ describe("a new project is safe from the start", () => {
     expect((await stat(join(p.project, ".env"))).mode & 0o777).toBe(0o600);
     expect(await p.file(".gitignore")).toContain(".env\n");
     expect(await p.file(".env")).toMatch(/UNCHAINED_SECRET=[0-9a-f]{64}\n/);
+  });
+
+  test("brings its own copy of the framework, without its tests", async () => {
+    const made = await command(["new", "moved", "--sample", "--no-install"], { cwd: folder });
+    expect(made).toMatchObject({ code: 0 });
+    const { dependencies } = await Bun.file(join(folder, "moved/package.json")).json();
+    // Found from the project, so that it also works on another computer.
+    expect(dependencies.unchained).toMatch(/^\.\/vendor\/unchained-[\d.]+\.tgz$/);
+    const packed = join(folder, "moved", dependencies.unchained);
+    const { out } = await exec(["tar", "-tzf", packed], { cwd: folder });
+    const inside = new Set(
+      out
+        .trim()
+        .split("\n")
+        .map((f) => f.split("/").slice(0, 2).join("/")),
+    );
+    expect([...inside].sort()).toEqual(["package/LICENSE", "package/package.json", "package/src"]);
   });
 
   test("the sample works without a database", async () => {

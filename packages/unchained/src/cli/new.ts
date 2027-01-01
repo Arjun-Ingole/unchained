@@ -10,7 +10,7 @@ import { type Names, nameTable } from "./names.ts";
 import { type Files, type Project, projectFiles } from "./project-files.ts";
 import { ask, confirm } from "./prompt.ts";
 import { READERS, resourceFile } from "./resource-file.ts";
-import { freePort, install, run } from "./start.ts";
+import { addPacked, freePort, install, run } from "./start.ts";
 import { fill } from "./templates/sample.ts";
 import { dim, green, Problem, say, yellow } from "./terminal.ts";
 import { checkEmpty, writeFiles } from "./write-files.ts";
@@ -43,6 +43,7 @@ export async function newProject(o: NewOptions): Promise<number> {
   const database = address && { kind: address.kind, url: address.url };
   const files = project(found, { folder: basename(folder), port, write, database });
   await writeFiles(folder, files);
+  await addPacked(folder);
   const shown = relative(process.cwd(), folder) || ".";
   say`${green("✓")} Wrote ${Object.keys(files).length} files to ${shown}`;
   hint(files);

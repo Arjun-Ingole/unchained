@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { Address } from "./address.ts";
-import { COMMAND, NAME, VERSION } from "./framework.ts";
+import { COMMAND, NAME, PACKED, VERSION } from "./framework.ts";
 import type { Names } from "./names.ts";
 import { appName, words } from "./names.ts";
 import { text } from "./print.ts";
@@ -160,7 +160,7 @@ bun dev    # http://localhost:${p.port}
 - \`app.ts\`: the lists in the menu, who manages people, and the people for development.
 - \`main.ts\`: databases and sign-in.
 - \`.env\`: the secrets. Never commit it.
-
+${PACKED ? `- \`vendor/\`: a copy of ${NAME}, until it is on npm. Commit it.\n` : ""}
 ## Make it yours
 
 ${add}- **Columns:** secrets were left out and personal data is hidden from everyone but admins, judging by the names. Check that nothing was missed.

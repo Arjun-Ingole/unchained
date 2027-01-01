@@ -7,6 +7,9 @@
   "bin": {
     "unchained": "./src/cli/cli.ts"
   },
+  "files": [
+    "src"
+  ],
   "sideEffects": [
     "**/*.css"
   ],
