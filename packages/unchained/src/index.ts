@@ -6,6 +6,7 @@ export * from "./core/extend.ts";
 export { cuid, type Fill, type Filling, now, ulid, uuid } from "./core/fill.ts";
 export { Kernel } from "./core/kernel.ts";
 export type { RelatedDef } from "./core/related.ts";
+export type { Scope, ScopeCondition, ScopeRule, ScopeValue } from "./core/scope.ts";
 export { type Service, ServiceError, type ServiceOptions, service } from "./core/service.ts";
 export type { TitleDef } from "./core/titles.ts";
 export { database } from "./db/database.ts";

@@ -65,7 +65,7 @@ The same tests run on every database in the table above. These hold on all of th
 - A date and time is stored in UTC, and shown and entered in the time zone of whoever looks at it. A column whose type has no time zone counts as UTC. A date without a time is the same day for everyone.
 - Reads run in a transaction in which the database itself refuses to write.
 - A change locks the record, checks that it is still the version the person saw, and is saved as a whole or not at all.
-- Two texts are equal only if they are identical. A scope of `north` doesn't match `North`, `nörth` or `north` with a space behind it, even if the column's collation, or a type such as `citext`, says they are equal. The same goes for keys, filters and groups.
+- Two texts are equal only if they are identical. A scope of `north` doesn't match `North`, `nörth` or `north` with a space behind it, even if the column's collation, or a type such as `citext`, says they are equal. The same goes for keys, filters and groups. Comparing times is exact too, but on SQLite only to the millisecond.
 - A value that doesn't fit its column is refused, not cut off or moved to the nearest one that fits. Decimals are the exception: servers round them to the column's scale, as standard SQL does.
 - 64-bit and decimal numbers keep every digit.
 - If a statement in an action fails, the whole action is undone, even if the code catches the error.

@@ -27,21 +27,29 @@ The rules are in your code, so they are reviewed like code. Who has which role i
 
 ## Rows
 
-`scope` limits which records someone may see. It returns the values those records must have:
+`scope` limits which records someone may see. It returns what their columns must hold:
 
 <!-- in: orders -->
 ```ts
-scope: (person): Record<string, string> | null => {
+// import type { Scope } from "unchained"
+scope: (person): Scope => {
   if (person.roles.includes("lead")) return {}; // everything
   if (person.roles.includes("support_north")) return { region: "north" };
+  if (person.roles.includes("support")) {
+    // Any of these is enough
+    return [{ status: { in: ["open", "paid"] } }, { total: { lt: 100 } }];
+  }
   return null; // nothing
 },
 ```
 
 - It applies everywhere: lists, search, charts, exports, imports, links, changes, approvals and agents. A shared [saved view](resources.md#saved-views) shows each person their own rows.
-- All values must match exactly. Other comparisons aren't possible.
+- **Conditions** are those of a [filter](dashboards.md#filters), without `contains`: `is`, `not`, `in`, `gt`, `gte`, `lt`, `lte`, `empty` and `filled`. All in one object must hold. With a list of objects, one of them is enough.
+- **`not` includes records without a value.** To leave those out, add `filled: true`.
+- **A missing value matches nothing.** `{ region: undefined }`, `{}` as a condition and an empty `in` never show more than you meant. What can't be understood, such as a price below "cheap", is an error.
 - You get the person's `id`, `email`, `name` and `roles`. For "only their own", compare a column: `{ owner_email: person.email }`.
-- New records get these values by themselves, and an edit can't move a record out of someone's rows. Your own actions can.
+- New records get plain values by themselves, unless there are several ways to be inside. A new record or an edit that would end up outside is undone. Your own actions can move a record out.
+- Who approves a new record must be sure to see it. If that depends on something only the database fills in, they don't get the request.
 - **A misspelled column here isn't found when the app starts,** only when someone opens the list.
 
 ## Sensitive columns

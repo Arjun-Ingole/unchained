@@ -5,6 +5,7 @@ import type { Choices, Display } from "./display.ts";
 import type { Extensions } from "./extend.ts";
 import type { Filling } from "./fill.ts";
 import type { RelatedDef } from "./related.ts";
+import type { Scope } from "./scope.ts";
 import type { TitleDef } from "./titles.ts";
 
 export type Role = string;
@@ -197,8 +198,11 @@ export interface ResourceDef {
   read: Role[];
   /** Columns masked for everyone except these roles. Always masked in lists, audit and agents. */
   sensitive?: Record<string, Role[]>;
-  /** Row filter for the human involved. Return null to allow no rows. */
-  scope?: (human: Human) => Record<string, string | number | boolean> | null;
+  /**
+   * Which records this person may see: what their columns must hold, such as { region: "north" } or
+   * { total: { lt: 1000 } }. Return a list if any of several is enough, and null for no records.
+   */
+  scope?: (human: Human) => Scope;
   /** Columns that hold another resource's key, e.g. { vendor_id: "vendors" }. */
   links?: Record<string, string>;
   /**

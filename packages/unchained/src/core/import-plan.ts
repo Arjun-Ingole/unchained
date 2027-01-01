@@ -11,6 +11,7 @@ import { keyOf } from "./keys.ts";
 import { holds } from "./lookup.ts";
 import { MASK, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
+import { fixedValues } from "./scope.ts";
 import { humanize } from "./words.ts";
 
 /** What stops a row, and where. Without a column it is about the whole row. */
@@ -108,9 +109,9 @@ function parsed(rule: ImportRights["create"], input: Row, say: Say): Row {
 
 function newRecord({ rows, h, r, rights }: Importer, given: Map<string, string>, say: Say): Row {
   const fields = r.create?.fields ?? [];
-  const scope = rows.scopeValues(h, r);
+  const scope = fixedValues(rows.limits(h, r));
   const input: Row = {};
-  for (const [k, v] of Object.entries(scope ?? {})) {
+  for (const [k, v] of Object.entries(scope)) {
     if (fields.includes(k)) input[k] = typed(column(r, k), String(v));
   }
   for (const [name, text] of given) {
@@ -118,7 +119,7 @@ function newRecord({ rows, h, r, rights }: Importer, given: Map<string, string>,
     else say("Can't be set on a new record.", name);
   }
   const values = parsed(rights.create, input, say);
-  if (rows.outside(h, r, values)) say(OUTSIDE);
+  if (rows.outside(h, r, { ...scope, ...values })) say(OUTSIDE);
   return values;
 }
 
@@ -143,7 +144,7 @@ function changeOf(
   if (!Object.keys(input).length) return {};
   if (r.allActions.edit?.available?.(before) === false) say("It can't be edited right now.");
   const values = parsed(rights.edit, input, say);
-  if (rows.outside(h, r, values)) say(OUTSIDE);
+  if (rows.outside(h, r, { ...before, ...values })) say(OUTSIDE);
   return values;
 }
 

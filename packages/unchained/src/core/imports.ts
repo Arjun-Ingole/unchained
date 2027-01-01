@@ -18,6 +18,7 @@ import type { Links } from "./links.ts";
 import { submitRequest } from "./requests.ts";
 import type { Rows } from "./rows.ts";
 import { type Job, run } from "./run.ts";
+import { fixedValues } from "./scope.ts";
 
 export interface ImportTotals {
   create: number;
@@ -107,7 +108,7 @@ export class Importing {
   private judged({ rows, h, r }: Importer, planned: PlannedRow[]) {
     return planned.flatMap((p) => {
       if (p.kind !== "create" && p.kind !== "update") return [];
-      const record = p.before ?? { ...rows.scopeValues(h, r), ...p.input };
+      const record = p.before ?? { ...fixedValues(rows.limits(h, r)), ...p.input };
       return { record, input: p.input, creates: !p.before };
     });
   }

@@ -19,6 +19,7 @@ import type { Links } from "./links.ts";
 import { rejectRequest } from "./requests.ts";
 import type { Rows } from "./rows.ts";
 import { taken } from "./run.ts";
+import { isWithin } from "./scope.ts";
 
 export const isImport = (p: Proposal) => p.action === IMPORT && p.resource !== ENDPOINT;
 
@@ -43,12 +44,7 @@ export class ImportRequests {
   private find(h: Human, p: Proposal): Resource | null {
     const r = this.app.resources.get(p.resource);
     if (!r?.import || !this.access.canRead(h, r)) return null;
-    const theirs = this.rowsOf.scopeValues(p.requester, r);
-    const own = this.rowsOf.scopeValues(h, r);
-    if (!own || !theirs) return null;
-    return Object.entries(own).every(([k, v]) => k in theirs && String(theirs[k]) === String(v))
-      ? r
-      : null;
+    return isWithin(this.rowsOf.limits(p.requester, r), this.rowsOf.limits(h, r)) ? r : null;
   }
 
   canSee = (h: Human, p: Proposal): boolean => this.find(h, p) !== null;

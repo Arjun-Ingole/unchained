@@ -46,7 +46,7 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | `sort` | the key, ascending | `{ column, direction: "asc" }` or `"desc"` |
 | `read` | needed | Roles that may see it |
 | `sensitive` | none | Columns to hide, each with the roles that may see it |
-| `scope` | every record | A function that limits which records a person sees |
+| `scope` | every record | A function that [limits which records](permissions.md#rows) a person sees |
 | `links` | none | Columns that hold another resource's key |
 | `related` | what links here | [Lists of records further away](resources.md#links-to-other-tables) on a record's page |
 | `defaults` | none | What new records get in columns [nobody typed in](tables.md#keys-and-times-your-app-fills-in) |

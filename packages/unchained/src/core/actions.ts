@@ -10,6 +10,7 @@ import { AppError, notFound } from "./errors.ts";
 import { isHidden, needsPeer, parseInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { type Rows, recordKey } from "./rows.ts";
+import { fixedValues } from "./scope.ts";
 import { newTitleOf, titleOf } from "./titles.ts";
 
 /** `record` is the key of the new record after creating one. */
@@ -119,14 +120,15 @@ export class Actions {
     const r = this.access.resource(actor, name);
     const a = r.creation;
     if (!a) throw notFound();
-    const scope = this.rows.scopeValues(human(actor), r);
+    const scope = fixedValues(this.rows.limits(human(actor), r));
     const given = body.input && typeof body.input === "object" ? body.input : {};
     // A scoped person doesn't have to fill in what their scope already decides.
-    const preset = Object.entries(scope ?? {}).filter(([k]) => r.create?.fields.includes(k));
+    const preset = Object.entries(scope).filter(([k]) => r.create?.fields.includes(k));
     const input = { ...this.presetInput(r, Object.fromEntries(preset)), ...given };
     const checked = await this.authorize(actor, r, CREATE, a, { ...body, input }, {});
     const change = { actor, resource: r, action: null, ...checked };
-    if (this.rows.outside(human(actor), r, checked.input)) {
+    const row = { ...scope, ...checked.input };
+    if (this.rows.outside(human(actor), r, row)) {
       await this.store.audit.write({
         ...this.changes.event(change),
         kind: "denied",
@@ -134,7 +136,6 @@ export class Actions {
       });
       throw new AppError("forbidden", OUTSIDE);
     }
-    const row = { ...scope, ...checked.input };
     const peer = needsPeer(a, row, checked.input);
     if (actor.kind === "agent" || peer) {
       const title = newTitleOf(r, row, {}) ?? `New record in ${r.label}`;
@@ -223,7 +224,7 @@ export class Actions {
     const change = { actor, resource: r, ...at, ...checked };
     const peer = needsPeer(a, row, checked.input);
     if (actor.kind === "agent" || peer) {
-      if (key === "edit" && this.rows.outside(human(actor), r, checked.input)) {
+      if (key === "edit" && this.rows.outside(human(actor), r, { ...row, ...checked.input })) {
         throw new AppError("forbidden", OUTSIDE);
       }
       // Without the titles of links, because whoever decides may not be allowed to see those.

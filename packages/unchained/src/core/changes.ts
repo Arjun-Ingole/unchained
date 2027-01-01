@@ -16,6 +16,7 @@ import { replyOf } from "./reply.ts";
 import { submitRequest } from "./requests.ts";
 import type { Rows } from "./rows.ts";
 import { type Done, type Job, run } from "./run.ts";
+import { fixedValues } from "./scope.ts";
 import type { Plan, ServiceCalls } from "./service-calls.ts";
 
 /** A change to one existing record, or a new record. */
@@ -162,9 +163,10 @@ export class Changes {
   }
 
   private async insert(tx: Tx, { actor, resource: r, input }: Change): Promise<Done<Changed>> {
-    const scope = this.rows.scopeValues(human(actor), r);
-    if (!scope) throw new AppError("forbidden", OUTSIDE);
-    const record = await this.rows.insert(tx, r, newValues(r, { ...scope, ...input }));
+    const limits = this.rows.limits(human(actor), r);
+    if (!limits.length) throw new AppError("forbidden", OUTSIDE);
+    const values = { ...fixedValues(limits), ...input };
+    const record = await this.rows.insert(tx, r, newValues(r, values));
     const changes = this.rows.diff(r, {}, await this.inScope(tx, actor, r, record));
     return { result: { record }, outcome: { record, changes } };
   }

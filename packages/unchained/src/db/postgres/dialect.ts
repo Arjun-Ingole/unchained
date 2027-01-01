@@ -31,8 +31,12 @@ export const postgresDialect: Dialect = {
   value: values.value,
   equals: values.equals,
   among: values.among,
-  compare: (col, c, operator, text, params) =>
-    `${col} ${operator} ${values.value(c, text, params)}`,
+  compare(col, c, operator, text, params) {
+    const found = `${col} ${operator} ${values.value(c, text, params)}`;
+    // To Postgres, "not a number" is larger than any number.
+    const nan = operator.startsWith(">") && /^(numeric|real|double precision)$/.test(c.type);
+    return nan ? `(${found} AND ${col} <> 'NaN')` : found;
+  },
   contains: values.contains,
   isEmpty: values.isEmpty,
   text: values.text,

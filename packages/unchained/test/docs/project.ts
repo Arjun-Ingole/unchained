@@ -11,10 +11,11 @@ const WRAPPERS: Record<string, (code: string) => string> = {
   ...Object.fromEntries(
     ["customers", "subscriptions", "orders"].map((name) => [
       name,
-      (code: string) => `import { action, AppError, resource } from "unchained";
+      (code: string) => `import { action, AppError, resource, type Scope } from "unchained";
 import { z } from "zod";
 import { bases } from "./app-base.ts";
 void [action, AppError, z];
+export type { Scope };
 export const change = { ${name}: resource({ ...bases.${name},\n${code}\n}) };`,
     ]),
   ),

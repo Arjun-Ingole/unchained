@@ -1,9 +1,10 @@
 import type { Params } from "../db/dialect.ts";
 import type { Resource } from "./compile.ts";
+import { at, conditionSql } from "./conditions.ts";
 import type { Actor } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type Condition, type Filters, isOperator, OPERATORS_BY_KIND } from "./filters.ts";
-import { at, building, type Rows } from "./rows.ts";
+import type { Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
 import { resolveDate } from "./when.ts";
 
@@ -15,7 +16,6 @@ export interface Selection {
 
 const MAX_VALUES = 100;
 const MAX_LENGTH = 1000;
-const COMPARE = { gt: ">", gte: ">=", lt: "<", lte: "<=" } as const;
 
 /** An exposed column that isn't sensitive. Anything else would leak values by guessing. */
 export function open(r: Resource, col: string): Column {
@@ -51,19 +51,13 @@ export function whereSql(
 /** Each filter as SQL. Throws if one can't be used, such as on a hidden column. */
 export const filtersSql = (r: Resource, filters: Filters, params: Params): string[] =>
   Object.entries(filters).flatMap(([col, condition]) =>
-    conditionSql(
-      r,
-      open(r, col),
-      typeof condition === "string" ? { is: condition } : condition,
-      params,
-    ),
+    asked(r, open(r, col), typeof condition === "string" ? { is: condition } : condition, params),
   );
 
 export const searchTerm = (q: Selection) => q.search?.trim().slice(0, 200) ?? "";
 
-function conditionSql(r: Resource, c: Column, condition: Condition, params: Params): string[] {
-  const d = r.dialect;
-  const col = at(r, c.name);
+/** The conditions of one filter, as far as someone may ask for them. */
+function asked(r: Resource, c: Column, condition: Condition, params: Params): string[] {
   const text = (raw: unknown) => {
     if (typeof raw !== "string" || raw.length > MAX_LENGTH) {
       throw new AppError("invalid", `The filter on "${c.label}" needs a text value.`);
@@ -76,30 +70,15 @@ function conditionSql(r: Resource, c: Column, condition: Condition, params: Para
     }
     return date;
   };
-  const sql = ([op, raw]: [string, unknown]) => {
+  return Object.entries(condition).map(([op, raw]: [string, unknown]) => {
     if (!isOperator(op) || !Object.hasOwn(OPERATORS_BY_KIND[c.kind], op)) {
       throw new AppError("invalid", `"${op}" can't be used on "${c.label}".`);
     }
-    switch (op) {
-      case "is":
-        return d.equals(col, c, text(raw), params);
-      case "not":
-        return `(${col} IS NULL OR NOT (${d.equals(col, c, text(raw), params)}))`;
-      case "in": {
-        if (!Array.isArray(raw) || !raw.length || raw.length > MAX_VALUES) {
-          throw new AppError("invalid", `Choose 1 to ${MAX_VALUES} values for "${c.label}".`);
-        }
-        return d.among(col, c, raw.map(text), params);
-      }
-      case "contains":
-        return d.contains(col, c, text(raw), params);
-      case "empty":
-        return d.isEmpty(col, c);
-      case "filled":
-        return `NOT (${d.isEmpty(col, c)})`;
-      default:
-        return d.compare(col, c, COMPARE[op], text(raw), params);
+    if (op === "empty" || op === "filled") return conditionSql(r, c, op, [], params);
+    if (op !== "in") return conditionSql(r, c, op, [text(raw)], params);
+    if (!Array.isArray(raw) || !raw.length || raw.length > MAX_VALUES) {
+      throw new AppError("invalid", `Choose 1 to ${MAX_VALUES} values for "${c.label}".`);
     }
-  };
-  return Object.entries(condition).map((part) => building(() => sql(part)));
+    return conditionSql(r, c, op, raw.map(text), params);
+  });
 }

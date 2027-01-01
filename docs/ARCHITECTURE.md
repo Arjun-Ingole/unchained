@@ -36,6 +36,14 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` and the made-up data in `cli/templates` may write Postgres, because they always run on it.
 10. **The content security policy stays strict:** no inline scripts or styles, and nothing from third-party hosts. The one exception is pictures from the servers an app names in full in `imageHosts`. Everywhere else, an address in a record is only ever a link.
 
+## Row scopes
+
+- **One definition, one meaning.** `core/scope.ts` turns a scope into checked conditions, and `core/conditions.ts` turns those into SQL, with the same function as filters. Lists, records, links, search, counts and exports all add that SQL.
+- **What is saved is read back** through the same SQL, in the same transaction. If the record isn't there, the change is undone. Nothing else decides.
+- **`judge()` answers without a database,** only to refuse early and for records that don't exist yet. It may say that it isn't sure, and then the answer is no. It must never contradict the database.
+- **Mistakes never widen a scope.** A missing value matches nothing, and anything else that isn't understood is an error.
+- `test/conformance/scope.test.ts` compares all of this with a description in plain code, for the same rows and made-up scopes on every database. A new operator has to be added there.
+
 ## Files and views
 
 - **An import is many creates and edits, not a way around them.** `core/import-plan.ts` reads the file under the rules of `create` and `edit`. Saving goes through `Changes.apply()`, in one transaction, and a row that changed since it was checked stops all of them. Only the browser reads the file itself; the kernel gets rows of text and trusts none of it.

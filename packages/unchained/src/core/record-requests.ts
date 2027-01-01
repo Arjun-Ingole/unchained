@@ -8,6 +8,7 @@ import { isHidden, maskInput, needsPeer } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { inputLinks, type LinkMap, type Links } from "./links.ts";
 import type { Rows } from "./rows.ts";
+import { fixedValues, judge } from "./scope.ts";
 import { plainTitle, titleOf } from "./titles.ts";
 
 /** A request together with what it is about, as the person looking at it may see it. */
@@ -77,7 +78,7 @@ export class RecordRequests {
 
   private about(h: Human, r: Resource, p: Proposal, row: Row | undefined): Loaded | null {
     if (p.action === CREATE) {
-      const values = { ...this.rows.scopeValues(p.requester, r), ...p.input };
+      const values = { ...fixedValues(this.rows.limits(p.requester, r)), ...p.input };
       if (!r.creation || !this.covers(h, r, values)) return null;
       // Without the input a condition can't be judged, so assume the stricter answer.
       const now = p.input ? needsPeer(r.creation, values, p.input) : !!r.creation.approval;
@@ -89,13 +90,9 @@ export class RecordRequests {
     return { p, r, a, row, peer: p.peer || (p.input ? needsPeer(a, row, p.input) : !!a.approval) };
   }
 
-  /** Whether a record that doesn't exist yet would be inside the person's row scope. */
-  private covers(h: Human, r: Resource, values: Row): boolean {
-    const scope = this.rows.scopeValues(h, r);
-    return (
-      !!scope && Object.keys(scope).every((k) => k in values) && !this.rows.outside(h, r, values)
-    );
-  }
+  /** Whether a record that doesn't exist yet would certainly be inside the person's row scope. */
+  private covers = (h: Human, r: Resource, values: Row): boolean =>
+    judge(this.rows.limits(h, r), values) === true;
 
   async views(h: Human, all: Proposal[]) {
     const shown = (await this.load(h, all)).filter((x) => this.isShown(h, x));

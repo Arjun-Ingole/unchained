@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { human } from "./access.ts";
 import type { Resource, Rule } from "./compile.ts";
-import type { Actor } from "./define.ts";
+import type { Actor, Human } from "./define.ts";
 import type { Format } from "./display.ts";
 import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
 import { keysOf, rightsOf } from "./import-rules.ts";
@@ -10,6 +10,7 @@ import type { Kernel } from "./kernel.ts";
 import { inputLinks } from "./links.ts";
 import { relatedLists } from "./related.ts";
 import type { Column } from "./schema.ts";
+import { fixedValues, limitsOf } from "./scope.ts";
 import { type Tone, tonesOf } from "./status.ts";
 import { titleColumn, titleParts } from "./titles.ts";
 import { labelFor, singularOf } from "./words.ts";
@@ -136,6 +137,15 @@ function operators(c: Column) {
 
 const approval = (a: Rule) => (a.approval ? (a.approval.when ? "sometimes" : "always") : "never");
 
+/** A mistake in one scope must not take the whole app away. Its own list says what is wrong. */
+function presets(r: Resource, h: Human) {
+  try {
+    return fixedValues(limitsOf(r, h));
+  } catch {
+    return {};
+  }
+}
+
 /** What the UI needs to draw itself, limited to what this person may see and do. */
 export const manifest = (kernel: Kernel, actor: Actor) => {
   const readable = kernel.access.readable(actor);
@@ -158,7 +168,7 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     if (!a || !kernel.access.canAct(actor, r, a)) return null;
     const open = form(r, a);
     if (!open) return null;
-    const scope = r.scope?.(human(actor)) ?? {};
+    const scope = presets(r, human(actor));
     return {
       label: a.label,
       description: a.description,

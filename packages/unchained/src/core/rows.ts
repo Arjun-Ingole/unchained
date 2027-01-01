@@ -1,16 +1,19 @@
-import { columnSql, Params } from "../db/dialect.ts";
-import { DatabaseError } from "../db/errors.ts";
+import { Params } from "../db/dialect.ts";
 import type { Row, Tx } from "../db/types.ts";
 import { signer } from "../store/crypto.ts";
 import type { Access } from "./access.ts";
 import { human } from "./access.ts";
 import type { Resource } from "./compile.ts";
 import { compute } from "./computed.ts";
+import { conditionSql, explained } from "./conditions.ts";
 import type { Actor, Human } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import { filled } from "./fill.ts";
 import { hasAnyKey, hasKey, joinKey, keyOf } from "./keys.ts";
 import type { Column } from "./schema.ts";
+import { judge, type Limit, limitsOf } from "./scope.ts";
+
+export { at, building } from "./conditions.ts";
 
 export const MASK = "••••••";
 
@@ -42,35 +45,6 @@ const asText = (c: Column, v: unknown): string | null => {
   return c.kind === "json" || c.kind === "list" ? JSON.stringify(v) : String(v);
 };
 
-/** Database errors caused by malformed values become a normal "invalid" answer. */
-function explained(e: unknown): unknown {
-  if (!(e instanceof DatabaseError)) return e;
-  switch (e.problem) {
-    case "format":
-      return new AppError("invalid", "One of the values has the wrong format.");
-    case "timeout":
-      return new AppError("unavailable", "The database took too long. Try again.");
-    case "constraint":
-      return new AppError("conflict", "The database rejected this change because of a constraint.");
-    default:
-      e.message = `Database error ${e.code}: ${e.message}`;
-      return e;
-  }
-}
-
-/** Builds a part of a statement. Some databases refuse a malformed value before it is sent. */
-export function building<T>(fn: () => T): T {
-  try {
-    return fn();
-  } catch (e) {
-    throw explained(e);
-  }
-}
-
-/** A column of the resource's table, which every query calls `b`, or what it is computed from. */
-export const at = (r: Resource, col: string) =>
-  columnSql(r.dialect, r.cols.find((c) => c.name === col) ?? (r.all.get(col) as Column));
-
 /** What everyone who may see this record sees of it. */
 export function openValues(r: Resource, row: Row): Row {
   const open = r.cols.filter((c) => !c.sensitive && !c.compute);
@@ -89,35 +63,26 @@ export class Rows {
     this.sign = signer(secret, "versions");
   }
 
-  /** What every row this person may see has in common. Null when they may see none. */
-  scopeValues(h: Human, r: Resource): Row | null {
-    return r.scope ? r.scope(h) : {};
-  }
+  /** What this person's rows are limited to. */
+  limits = (h: Human, r: Resource): Limit[][] => limitsOf(r, h);
 
   /**
-   * True if new values would clearly put a record outside the person's scope. An early answer
-   * only: after writing, the record is read back through the scope, which is what counts.
+   * True if values would clearly put a record outside the person's scope. An early answer only:
+   * after writing, the record is read back through the scope, which is what counts.
    */
   outside(h: Human, r: Resource, values: Row): boolean {
-    const s = this.scopeValues(h, r);
-    return !s || Object.entries(s).some(([k, v]) => k in values && String(values[k]) !== String(v));
+    return judge(limitsOf(r, h), values) === false;
   }
 
   /** Turns a resource's row scope into SQL. Returns null when the person may see no rows. */
   scope(actor: Actor, r: Resource, params: Params): string | null {
-    const s = this.scopeValues(human(actor), r);
-    if (!s) return null;
-    return (
-      Object.entries(s)
-        .map(([col, value]) => this.equals(r, col, value, params))
-        .join(" AND ") || "true"
+    const rules = limitsOf(r, human(actor)).map(
+      (rule) =>
+        rule.map((l) => conditionSql(r, l.column, l.op, l.values, params)).join(" AND ") || "true",
     );
-  }
-
-  equals(r: Resource, col: string, value: unknown, params: Params): string {
-    const c = r.all.get(col);
-    if (!c) throw new Error(`Resource "${r.name}": unknown column "${col}"`);
-    return building(() => r.dialect.equals(at(r, col), c, String(value), params));
+    if (!rules.length) return null;
+    // More conditions follow after an AND, so "or" needs brackets of its own.
+    return rules.length > 1 ? `(${rules.map((rule) => `(${rule})`).join(" OR ")})` : `${rules[0]}`;
   }
 
   async select(tx: Tx, r: Resource, tail: string, params: Params): Promise<Row[]> {
