@@ -178,6 +178,47 @@ describe("a call that nobody can look into any more", () => {
   });
 });
 
+describe("a server that was paused just before sending", () => {
+  /** Another server gives up on the call and someone says it wasn't done, all during the pause. */
+  const takeOver = async () => {
+    await t.system.write((tx) =>
+      tx.query("UPDATE unchained.calls SET started_at = now() - interval '6 minutes'"),
+    );
+    await t.kernel.tidy();
+    await t.kernel.unsettled.settle(t.mia, await idOf(1), { done: false, reason: REASON });
+  };
+
+  test("sends nothing once the call was settled", async () => {
+    const { calls } = t.kernel.store;
+    const sending = calls.sending.bind(calls);
+    calls.sending = async (...args) => {
+      const ok = await sending(...args);
+      await takeOver();
+      return ok;
+    };
+    await expect(t.act(t.sam, 1)).rejects.toThrow("nothing was sent");
+    expect(pay.seen).toEqual([]);
+  });
+
+  test("asks again if the last answer is old", async () => {
+    const { calls } = t.kernel.store;
+    const current = calls.current.bind(calls);
+    const now = Date.now;
+    calls.current = async (...args) => {
+      const ok = await current(...args);
+      calls.current = current;
+      await takeOver();
+      Date.now = () => now() + 31_000;
+      return ok;
+    };
+    const run = t.act(t.sam, 1).finally(() => {
+      Date.now = now;
+    });
+    await expect(run).rejects.toThrow("nothing was sent");
+    expect(pay.seen).toEqual([]);
+  });
+});
+
 describe("a server that stops halfway", () => {
   /** Leaves a call as it is in the middle of a step, and lets time pass. */
   const stopAt = async (set: string) => {

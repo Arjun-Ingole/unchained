@@ -10,6 +10,9 @@ const SECONDS = 20;
 /** Shorter than calls.ts waits before it calls a server lost. */
 export const MAX_SECONDS = 60;
 
+/** How long it stays true that a call may still be sent. Far less than until it counts as lost. */
+const FRESH_MS = 30_000;
+
 /** How one kind of change calls a service and saves the result. */
 export interface Plan<T> {
   seconds?: number | undefined;
@@ -42,7 +45,7 @@ const ignoreLate = (e: unknown) => {
  *
  * 1. Access is checked, the slot taken and "started" logged. Nobody else can start the same now.
  * 2. `check` runs in a short transaction. What will be sent is saved.
- * 3. The call, outside any transaction, always with the same key.
+ * 3. If nobody took over in the meantime: the call, outside any transaction, always with the same key.
  * 4. The answer is saved, encrypted.
  * 5. `run` changes your database.
  * 6. The outcome is logged and the slot freed.
@@ -107,6 +110,8 @@ export class ServiceCalls {
   }
 
   private async send<T>(t: Try, call: NewCall, plan: Plan<T>): Promise<T> {
+    await this.mayStillSend(t);
+    // Nothing may be awaited from here until the service is called.
     let answer: unknown;
     try {
       const seconds = plan.seconds ?? SECONDS;
@@ -127,6 +132,19 @@ export class ServiceCalls {
       throw new AppError("unknown", `Someone tried this again in the meantime. ${MAYBE}`);
     }
     return this.save(t, answer, plan);
+  }
+
+  /**
+   * A server can be paused for minutes, and by then someone may have settled this call or tried it
+   * again. An answer that took long to arrive can be old news too, so then it is asked again.
+   */
+  private async mayStillSend({ id, attempt }: Try): Promise<void> {
+    let asked: number;
+    do {
+      asked = Date.now();
+      if (await this.store.calls.current(id, attempt)) continue;
+      throw new AppError("conflict", "This took too long to start, so nothing was sent.");
+    } while (Date.now() - asked > FRESH_MS);
   }
 
   private async save<T>(t: Try, answer: unknown, plan: Plan<T>): Promise<T> {

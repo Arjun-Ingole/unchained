@@ -101,6 +101,18 @@ export class Calls {
     return this.update("sent = $2, sent_at = now() WHERE id = $1 AND sent IS NULL", [c.id, sealed]);
   }
 
+  /**
+   * Whether this try may still send. Also starts the time over after which a server counts as lost,
+   * so nobody can settle the call from under it for that long.
+   */
+  current(id: string, attempt: number): Promise<boolean> {
+    return this.update(
+      `started_at = now()
+       WHERE id = $1 AND status = 'running' AND attempt = $2::text::integer`,
+      [id, String(attempt)],
+    );
+  }
+
   /** Keeps the answer, so it can still be saved after a crash. False if a later try took over. */
   async answered(c: NewCall, attempt: number, answer: unknown): Promise<boolean> {
     const sealed = this.cipher.seal(JSON.stringify(answer ?? null), boundTo("answer", c));
