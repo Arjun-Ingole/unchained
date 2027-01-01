@@ -1,3 +1,4 @@
+/// <reference path="./virtual.d.ts" />
 import { customPages } from "unchained:pages";
 import {
   Component,
