@@ -18,7 +18,7 @@ export const joinKey = (parts: string[]): string =>
   parts.length === 1 ? (parts[0] as string) : parts.map(encodeURIComponent).join(",");
 
 /** The value of each key column. What can't be a key looks like a record that doesn't exist. */
-function splitKey(r: Resource, id: string): string[] {
+export function splitKey(r: Resource, id: string): string[] {
   if (r.keys.length === 1) return [id];
   const parts = id.split(",");
   if (parts.length !== r.keys.length) throw notFound();

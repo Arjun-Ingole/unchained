@@ -22,6 +22,8 @@ export interface NewCall {
   record: string;
   /** Only one unfinished call may have this name within a resource. */
   slot: string;
+  /** Names the row itself. Only one unfinished call may have it, through whichever resource. */
+  target: string | null;
   action: string;
   reason: string;
   /** Who started it, or tried it again last. */
@@ -55,6 +57,8 @@ export const callsSchema = [
      status text NOT NULL DEFAULT 'running', note text, attempt integer NOT NULL DEFAULT 1,
      sent text, answer text, sent_at timestamptz,
      started_at timestamptz NOT NULL DEFAULT now(), UNIQUE (resource, slot))`,
+  "ALTER TABLE unchained.calls ADD COLUMN IF NOT EXISTS target text",
+  "CREATE UNIQUE INDEX IF NOT EXISTS calls_target ON unchained.calls (target)",
 ];
 
 /** Longer than a call and saving its result can take. See MAX_SECONDS in core/service-calls.ts. */
@@ -77,14 +81,15 @@ export class Calls {
     this.cipher = new Cipher(secret, "calls");
   }
 
-  /** Takes the slot. False if another call has it. */
+  /** Takes the slot and the target. False if another call has either. */
   async reserve(tx: Tx, c: NewCall): Promise<boolean> {
     const rows = await tx.query(
-      `INSERT INTO unchained.calls (id, resource, record, slot, action, reason, actor, approval)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (resource, slot) DO NOTHING RETURNING id`,
+      `INSERT INTO unchained.calls (id, resource, record, slot, action, reason, actor, approval,
+         target)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT DO NOTHING RETURNING id`,
       [
         ...[c.id, c.resource, c.record, c.slot, c.action, c.reason],
-        ...[JSON.stringify(c.actor), c.approval && JSON.stringify(c.approval)],
+        ...[JSON.stringify(c.actor), c.approval && JSON.stringify(c.approval), c.target],
       ],
     );
     return rows.length > 0;
@@ -160,7 +165,7 @@ export class Calls {
       : "true";
     const rows = await this.db.read((tx) =>
       tx.query<Record<string, string | null> & { attempt: number }>(
-        `SELECT id, resource, record, slot, action, reason, actor, approval, status, note, attempt,
+        `SELECT id, resource, record, slot, target, action, reason, actor, approval, status, note, attempt,
            sent, answer, to_json(sent_at)#>>'{}' AS sent_at
          FROM unchained.calls WHERE ${where} AND ($1::text IS NULL OR id = $1)
          ORDER BY calls.sent_at, id`,
@@ -183,6 +188,7 @@ export class Calls {
     return {
       ...about,
       record: s.record as string,
+      target: r.target ?? null,
       reason: s.reason as string,
       actor: JSON.parse(s.actor as string),
       approval: r.approval ? JSON.parse(r.approval) : null,

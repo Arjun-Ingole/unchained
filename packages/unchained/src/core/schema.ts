@@ -34,7 +34,10 @@ export function humanize(name: string): string {
 
 type Def = Partial<Pick<ResourceDef, "sensitive" | "choices" | "display">>;
 
-interface Table {
+export interface Table {
+  /** As the database writes them, however the definition named the table. */
+  schema: string;
+  name: string;
   columns: Map<string, Column>;
   primaryKey: string[];
   isView: boolean;
@@ -56,5 +59,6 @@ export async function loadTable(conn: Db, path: string[], def: Def = {}): Promis
       return [c.name, describeColumn(column, def)];
     }),
   );
-  return { columns, primaryKey: table.primaryKey, isView: !!table.view };
+  const { schema, name, primaryKey } = table;
+  return { schema, name, columns, primaryKey, isView: !!table.view };
 }

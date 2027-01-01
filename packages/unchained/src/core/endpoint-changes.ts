@@ -72,7 +72,12 @@ export class EndpointChanges {
     if (e.call) {
       // There is no record to hold on to, so the same input is what can't be sent twice.
       const slot = `${c.name}/${this.rows.sign(`call\n${c.name}\n${JSON.stringify(c.input)}`)}`;
-      return this.calls.start(job, slot, () => this.prepare(e, c), this.plan(c.name, e, c.input));
+      return this.calls.start(
+        job,
+        { slot, target: null },
+        () => this.prepare(e, c),
+        this.plan(c.name, e, c.input),
+      );
     }
     return run(this.store, job, (base) =>
       this.write(e, async (tx) => {

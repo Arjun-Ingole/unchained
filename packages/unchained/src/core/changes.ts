@@ -4,6 +4,7 @@ import { auditActor } from "../store/audit.ts";
 import type { Sent } from "../store/calls.ts";
 import type { Store } from "../store/index.ts";
 import { human } from "./access.ts";
+import { targetOf } from "./call-target.ts";
 import { CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction, Reply } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
@@ -86,14 +87,14 @@ export class Changes {
   }
 
   /** Makes a change, here or in another service. */
-  execute(c: Change): Promise<Changed> {
+  async execute(c: Change): Promise<Changed> {
     const { actor, resource: r, approval } = c;
     const input = maskInput(r, ruleOf(c), c.input);
     const job = { actor, event: this.event(c), input, approval };
     if (c.action?.call) {
       return this.calls.start(
         job,
-        c.record,
+        { slot: c.record, target: await targetOf(this.rows, r, c.record) },
         () => this.prepare(c),
         this.plan(r, c.action, c.input),
       );

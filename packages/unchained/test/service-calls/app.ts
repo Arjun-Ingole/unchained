@@ -13,7 +13,7 @@ import { ACCESS_KEY, type Payments } from "./payments.ts";
 export const REASON = "The parcel never arrived";
 const STAFF = ["support", "manager"];
 /** Long enough for a busy computer, short enough to wait for. */
-export const SECONDS = 1;
+export const SECONDS = 3;
 
 /** Written so that every database accepts them. */
 const TABLES = [

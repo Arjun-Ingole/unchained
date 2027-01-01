@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { Dialect } from "../db/dialect.ts";
 import type { Db } from "../db/types.ts";
+import { checkTargets, type Identity, identityOf } from "./call-target.ts";
 import { computedColumns } from "./computed.ts";
 import type { AnyAction, AppDef, CallOptions, Database, ResourceDef } from "./define.ts";
 import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
@@ -31,6 +32,8 @@ export interface Resource extends ResourceDef {
   tableSql: string;
   /** The key's columns, in its order. */
   keys: [Column, ...Column[]];
+  /** The row itself, which another resource may show too. */
+  identity: Identity;
   /** Exposed columns, primary key first. */
   cols: Column[];
   /** Every column in the table, used to check updates and scopes. */
@@ -57,6 +60,7 @@ export async function compile(def: AppDef): Promise<App> {
   );
   const resources = new Map(list.map((r) => [r.name, r]));
   for (const r of list) connectLinks(resources, r);
+  checkTargets(list);
   return { ...def, resources };
 }
 
@@ -143,6 +147,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   return {
     ...r,
     ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions, linked: new Map() },
+    identity: identityOf(def, conn, table, keys),
     ...(creation ? { creation } : {}),
   };
 }

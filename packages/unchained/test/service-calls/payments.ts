@@ -27,7 +27,7 @@ export async function paymentService() {
   const seen: { path: string; key: string; body: string }[] = [];
   const answers = new Map<string, string>();
   const state = {
-    ...{ mood: "fine" as Mood, delay: 1500, refunds, seen },
+    ...{ mood: "fine" as Mood, delay: 3500, refunds, seen },
     /** Called once the request arrived, before anything is done. */
     arrived: async () => {},
   };

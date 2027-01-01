@@ -53,13 +53,18 @@ const ignoreLate = (e: unknown) => {
 export class ServiceCalls {
   constructor(private store: Store) {}
 
-  async start<T>(job: Job, slot: string, prepare: () => Promise<Sent>, plan: Plan<T>): Promise<T> {
+  async start<T>(
+    job: Job,
+    hold: Pick<NewCall, "slot" | "target">,
+    prepare: () => Promise<Sent>,
+    plan: Plan<T>,
+  ): Promise<T> {
     const id = crypto.randomUUID();
     const base = baseOf(job.event, id, job.approval);
     const { resource = "", record = "", action = "", reason = "", actor } = job.event;
     const by = job.approval && { id: job.approval.by.id, name: job.approval.by.name };
     const approval = job.approval && by ? { id: job.approval.id, by } : null;
-    const call: NewCall = { id, resource, record, slot, action, reason, actor, approval };
+    const call: NewCall = { ...hold, id, resource, record, action, reason, actor, approval };
     await begin(this.store, job, { ...base, kind: "started", input: job.input }, async (tx) => {
       if (!(await this.store.calls.reserve(tx, call))) throw new AppError("conflict", BUSY);
     });
