@@ -23,7 +23,7 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 1. **Your data is only reached through the kernel.** Routes, MCP tools and the UI never query it. A new capability is a method on a kernel service.
 2. **Deny by default.** Permission decisions live in `core/access.ts`. A missing role, scope or setting means no.
 3. **"Missing" and "no access" look the same** to the caller (`notFound()`).
-4. **Every change has a reason and an audit entry:** "started" before, the outcome after. Refused attempts are logged too.
+4. **Every change has a reason and an audit entry:** "started" before, the outcome after. Refused attempts are logged too. If nobody can know the outcome, it says so.
 5. **Agents only propose.** No agent code path may execute a change, see a sensitive column or widen its owner's access.
 6. **Values are bound parameters.** Identifiers come from the compiled definition and go through the dialect's `ident()`.
 7. **Secrets are stored hashed**, or encrypted if they must be read back. They never appear in logs, audit entries or errors.
@@ -38,15 +38,25 @@ Checks that must still be true when something is saved run in the same transacti
 1. **People**, advisory lock 7283911. `people.change()` holds it alone. `people.hold()` shares it, to keep access as it is while a change starts or a request is saved.
 2. **Agent** row. `agents.hold()` shares it; ending an agent holds it alone.
 3. **Requests of one person**, advisory lock 7283912, while saving a request.
-4. **Request** rows.
+4. **Request** rows, then **call** rows.
 5. **Audit log**, advisory lock 7283910. Always last, because everyone needs it.
 
-`core/run.ts` is the only way to make a change. It checks access, claims the request and logs "started" in one transaction. No lock in the system database is held while your own databases are being changed.
+`begin()` in `core/run.ts` is the only way to start a change. It checks access, claims the request and logs "started" in one transaction. `run()` then changes your database, and `core/service-calls.ts` calls another service first. No lock in the system database is held while your own databases are being changed.
+
+## Calls to other services
+
+[service-calls.md](service-calls.md) has the steps. What keeps them safe:
+
+- **No transaction is open during a call,** in any database.
+- **A call takes its slot before anything is checked,** in a unique index of `unchained.calls`. Only a known outcome frees it.
+- **Each try has a number.** An answer to an earlier try can't be saved after a later one started.
+- **"Failed" means certainly not done.** When in doubt, the outcome is unknown.
+- **Errors from `send` are never logged as they are.** They can hold access keys.
 
 ## Code you trust
 
 - **Custom pages** run in the same page as the rest of the app, with the full access of whoever is signed in: they can call any API that person can. Review them like server code, and never load one from somewhere else.
-- **Actions and endpoints** can run any SQL their database user can.
+- **Actions and endpoints** can run any SQL their database user can, and `call.send` can reach any address. `service()` stays at one.
 
 ## The setup command
 

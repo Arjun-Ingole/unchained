@@ -73,6 +73,7 @@ Column types, options and keys come from the database. A misspelled column stops
 - `archive`: soft delete. There is no permanent delete.
 - `mfa: true`: an action that needs two-factor sign-in
 - `defaults`, `touch`, `choices`, `display` and `computed`: what the database doesn't say, such as who fills in `updated_at`, or what a column is called. See [Fitting your tables](docs/tables.md)
+- `call`: work in another service, such as a refund, [without doing it twice](docs/service-calls.md)
 
 [examples/ops](examples/ops) is a complete app, including a [dashboard, a custom page and its server functions](examples/ops/reconcile.ts).
 
@@ -118,6 +119,7 @@ Code you write in `run` is trusted and can execute any SQL its database user can
 
 ```sh
 bun e2e/records.ts && bun e2e/tables.ts                 # drives the app in Chrome
+bun e2e/service-calls.ts                                # the same, with a service that loses answers
 TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
 ```
 
