@@ -1,0 +1,73 @@
+import type { DashboardDef } from "unchained";
+
+export const overview: DashboardDef = {
+  label: "Overview",
+  description: "What to send, what sells, and what runs out.",
+  read: ["staff"],
+  widgets: [
+    {
+      kind: "number",
+      label: "Orders to ship",
+      resource: "orders",
+      measure: "count",
+      filters: { status: "paid" },
+    },
+    {
+      kind: "number",
+      label: "Average order, $",
+      resource: "orders",
+      measure: "avg",
+      column: "total",
+      filters: { status: { not: "cancelled" } },
+    },
+    {
+      kind: "number",
+      label: "Refunds not sent yet",
+      resource: "refunds",
+      measure: "count",
+      filters: { status: "pending" },
+    },
+    {
+      kind: "number",
+      label: "Products running out",
+      resource: "products",
+      measure: "count",
+      filters: { status: "active", stock: { lt: "5" } },
+    },
+    {
+      kind: "line",
+      label: "Sales, $",
+      resource: "orders",
+      measure: "sum",
+      column: "total",
+      groupBy: "placed_at",
+      interval: "week",
+      filters: { status: { not: "cancelled" } },
+    },
+    {
+      kind: "bar",
+      label: "Why people get refunds",
+      resource: "refunds",
+      measure: "count",
+      groupBy: "cause",
+    },
+    {
+      kind: "table",
+      label: "Waiting longest to be shipped",
+      resource: "orders",
+      columns: ["number", "customer_id", "total", "placed_at"],
+      filters: { status: "paid" },
+      sort: "placed_at",
+      limit: 6,
+    },
+    {
+      kind: "table",
+      label: "Running out",
+      resource: "products",
+      columns: ["name", "sku", "category", "stock"],
+      filters: { status: "active", stock: { lt: "5" } },
+      sort: "stock",
+      limit: 6,
+    },
+  ],
+};
