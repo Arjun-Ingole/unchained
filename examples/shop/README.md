@@ -14,6 +14,7 @@ bun examples/shop/main.ts    # http://localhost:3000
 | Bo, staff | Ship and refund orders, correct addresses, add products, adjust stock |
 | Carmen, manager | Also approve larger refunds, change prices, publish and hide products, and read the audit log |
 | Ivo, admin | The same as Bo, and manage who has which role |
+| Wim, warehouse | See and ship the orders that are paid, and those shipped in the last month |
 
 ## Two minutes
 
@@ -34,7 +35,7 @@ Refund exactly **4.04** to see what happens when an answer gets lost. Nobody kno
 | File | Shows |
 | --- | --- |
 | [refunds.ts](refunds.ts) | An action that calls another service, with a check, a limit and an approval |
-| [orders.ts](orders.ts) | Actions that only exist in some states of an order |
+| [orders.ts](orders.ts) | Actions that only exist in some states of an order, and orders that only some people see |
 | [products.ts](products.ts) | Creating, editing many at once, importing prices, hiding, and keeping a list of stock changes |
 | [main.ts](main.ts) | Connecting the database and the payment service |
 | [dashboard.ts](dashboard.ts) | Numbers, charts and short lists |

@@ -28,4 +28,5 @@ export const people = [
   { email: "bo@shop.test", name: "Bo Arden", roles: ["staff"] },
   { email: "carmen@shop.test", name: "Carmen Vale", roles: ["staff", "manager"] },
   { email: "ivo@shop.test", name: "Ivo Hart", roles: ["staff", "admin"] },
+  { email: "wim@shop.test", name: "Wim Faro", roles: ["warehouse"] },
 ];

@@ -135,6 +135,23 @@ describe("an order", () => {
   });
 });
 
+test("the warehouse only sees orders to send, and those it sent lately", async () => {
+  const wim = await app.as("wim");
+  const orders = await wim.list("orders", { limit: 100 });
+  expect(new Set(orders.map((o) => o.values.status))).toEqual(new Set(["paid", "shipped"]));
+  const month = Date.now() - 30 * 86_400_000;
+  for (const { values } of orders.filter((o) => o.values.status === "shipped")) {
+    expect(Date.parse(String(values.placed_at))).toBeGreaterThan(month - 60_000);
+  }
+  const delivered = await first("orders", { status: "delivered" });
+  await expect(wim.get("orders", delivered.id)).rejects.toThrow("Not found");
+  const [paid] = await wim.list("orders", { filters: { status: "paid" } });
+  const id = paid?.id as string;
+  expect(await wim.offered("orders", id)).toEqual(["ship"]);
+  await wim.run("orders", id, "ship", { tracking_code: "TRK7654321" });
+  await expect(wim.list("customers")).rejects.toThrow();
+});
+
 describe("a product", () => {
   test("starts as a draft, and a manager publishes, prices and hides it", async () => {
     const input = { name: "Elm coat rack", sku: "FUR-900", category: "furniture", price: "59.95" };

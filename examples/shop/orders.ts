@@ -2,6 +2,8 @@ import { action, resource, type Service } from "unchained";
 import { z } from "zod";
 import { refund } from "./refunds.ts";
 
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+
 export const orders = (payments: Service) =>
   resource({
     label: "Orders",
@@ -25,7 +27,12 @@ export const orders = (payments: Service) =>
     links: { customer_id: "customers" },
     search: ["number", "tracking_code"],
     sort: { column: "placed_at", direction: "desc" },
-    read: ["staff"],
+    read: ["staff", "warehouse"],
+    // The warehouse sees what it has to send, and what it sent lately in case a parcel comes back.
+    scope: (person) =>
+      person.roles.includes("staff")
+        ? {}
+        : [{ status: "paid" }, { status: "shipped", placed_at: { gte: daysAgo(30) } }],
     export: { access: ["manager"] },
     edit: {
       fields: ["shipping_address"],
@@ -38,7 +45,7 @@ export const orders = (payments: Service) =>
       ship: action({
         label: "Mark as shipped",
         description: "The parcel is with the carrier.",
-        access: ["staff"],
+        access: ["staff", "warehouse"],
         input: z.object({ tracking_code: z.string().min(6).max(40) }),
         available: (order) => order.status === "paid",
         run: ({ input, update }) =>
@@ -67,5 +74,5 @@ export const orderItems = resource({
   display: { unit_price: { format: { currency: "USD" } } },
   links: { order_id: "orders", product_id: "products" },
   search: ["product_name"],
-  read: ["staff"],
+  read: ["staff", "warehouse"],
 });
