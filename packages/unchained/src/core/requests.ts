@@ -1,3 +1,4 @@
+import type { Tx } from "../db/types.ts";
 import type { AuditEvent } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
 import type { NewProposal } from "../store/proposals.ts";
@@ -19,10 +20,15 @@ export async function submitRequest(
   actor: Actor,
   p: NewProposal,
   event: AuditEvent,
+  /** Saves what belongs to the request, in the same transaction. */
+  also?: (tx: Tx) => Promise<void>,
 ): Promise<{ status: "pending"; proposal: string }> {
   const saved = await store.transaction(async (tx) => {
     await store.people.hold(tx);
-    return (await isCurrent(tx, store, actor)) ? store.proposals.create(tx, p, event) : null;
+    if (!(await isCurrent(tx, store, actor))) return null;
+    const made = await store.proposals.create(tx, p, event);
+    if (!("refused" in made)) await also?.(tx);
+    return made;
   });
   if (!saved) throw await accessChanged(store, event, actor);
   if ("refused" in saved) throw new AppError("conflict", REFUSED[saved.refused]);

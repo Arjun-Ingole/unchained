@@ -15,6 +15,8 @@ import { EndpointChanges } from "./endpoint-changes.ts";
 import { EndpointRequests } from "./endpoint-requests.ts";
 import { Endpoints } from "./endpoints.ts";
 import { AppError } from "./errors.ts";
+import { ImportRequests } from "./import-requests.ts";
+import { Importing } from "./imports.ts";
 import { Links } from "./links.ts";
 import { Notifier } from "./notifier.ts";
 import { Pages } from "./pages.ts";
@@ -43,6 +45,7 @@ export class Kernel {
   readonly access: Access;
   readonly records: Records;
   readonly actions: Actions;
+  readonly imports: Importing;
   readonly approvals: Approvals;
   readonly unsettled: Unsettled;
   readonly people: PeopleAdmin;
@@ -76,7 +79,9 @@ export class Kernel {
     this.endpoints = new Endpoints(app, this.access, rows, endpointChanges, store);
     const custom = new EndpointRequests(this.endpoints, this.access, store);
     const requests = new RecordRequests(app, this.access, rows, links);
-    this.approvals = new Approvals(this.access, requests, changes, custom, store);
+    this.imports = new Importing(this.access, rows, links, changes, store);
+    const files = new ImportRequests(app, this.access, rows, links, this.imports, store);
+    this.approvals = new Approvals(this.access, requests, changes, custom, files, store);
     const ends = [changes, this.endpoints, endpointChanges, this.calls] as const;
     this.unsettled = new Unsettled(app, this.access, rows, ...ends, store);
     this.dashboards = new Dashboards(app, this.access, this.records);

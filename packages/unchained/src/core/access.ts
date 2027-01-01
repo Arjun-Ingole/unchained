@@ -42,6 +42,12 @@ export class Access {
       actor.kind === "human" && this.canRead(actor, r) && hasRole(actor, r.export?.access ?? [])
     );
   }
+  /** Only the right to use a file. What it may add or change is up to `create` and `edit`. */
+  canImport(actor: Actor, r: Resource): boolean {
+    return (
+      actor.kind === "human" && this.canRead(actor, r) && hasRole(actor, r.import?.access ?? [])
+    );
+  }
   canSee(actor: Actor, r: Resource, c: Column): boolean {
     return !c.sensitive || (actor.kind === "human" && hasRole(actor, r.sensitive?.[c.name] ?? []));
   }

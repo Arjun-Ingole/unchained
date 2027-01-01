@@ -6,6 +6,7 @@ import type { AnyAction, AppDef, CallOptions, Database, ResourceDef } from "./de
 import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
 import { formSchema } from "./forms.ts";
+import { checkImport } from "./import-rules.ts";
 import { type Column, loadTable } from "./schema.ts";
 import { MAX_SECONDS } from "./service-calls.ts";
 
@@ -16,6 +17,8 @@ export type Rule = Omit<AnyAction, "run" | "call" | "available">;
 
 /** The key that stands for adding a record wherever an action is named. */
 export const CREATE = "create";
+/** The same for adding and changing records from a file. */
+export const IMPORT = "import";
 
 export interface Resource extends ResourceDef {
   name: string;
@@ -136,6 +139,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
     if (isView) fail("is a view, which can only be read. Leave out its actions");
   }
   if (r.export && !r.export.access.length) fail("export has no roles in access");
+  if (r.import) checkImport(r, fail);
   return {
     ...r,
     ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions, linked: new Map() },
@@ -193,7 +197,7 @@ function compileActions(
     };
   }
   for (const [key, a] of Object.entries(r.actions ?? {})) {
-    if (["edit", "archive", CREATE].includes(key) || !/^[a-z][a-z0-9_]*$/.test(key)) {
+    if (["edit", "archive", CREATE, IMPORT].includes(key) || !/^[a-z][a-z0-9_]*$/.test(key)) {
       fail(`invalid action name "${key}"`);
     }
     if (!a.run && !a.call) fail(`action "${key}" has neither run nor call`);

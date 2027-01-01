@@ -85,6 +85,8 @@ export interface ChangeRequest {
   canReveal: boolean;
   /** False if what was asked for can't be decrypted. It can then only be rejected. */
   readable: boolean;
+  /** Set for a file with many records. Its rows come from requests/<id>/rows. */
+  import?: { file: string | null; create: number; update: number };
   danger: boolean;
   mfa: boolean;
   stale: boolean;

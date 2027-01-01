@@ -100,10 +100,13 @@ export class Changes {
     }
     return run(this.store, job, async ({ operation = "" }) => {
       await this.links.check(actor, r, c.input);
-      return this.rows.guard(() =>
-        r.conn.write((tx) => (c.action ? this.update(tx, c, operation) : this.insert(tx, c))),
-      );
+      return this.rows.guard(() => r.conn.write((tx) => this.apply(tx, c, operation)));
     });
+  }
+
+  /** Makes one change inside a transaction of the caller, who logs it and checked its links. */
+  apply(tx: Tx, c: Change, operation: string): Promise<Done<Changed>> {
+    return c.action ? this.update(tx, c, operation) : this.insert(tx, c);
   }
 
   /** What is checked and read just before another service is called. */
@@ -140,7 +143,7 @@ export class Changes {
             // Not limited to what the person may see: it was done, so it has to be saved.
             const now = await this.reread(tx, r, record, true);
             const about = { actor, input: inputOf(sent), reason, key: operation, result };
-            return this.apply(tx, r, a, now, about);
+            return this.act(tx, r, a, now, about);
           }),
         );
       },
@@ -168,11 +171,11 @@ export class Changes {
     const { actor, resource: r, action, record: id, input, reason } = c;
     const before = await this.rows.find(tx, actor, r, id, true);
     if (before.$version !== c.version) throw new AppError("conflict", OUTDATED);
-    return this.apply(tx, r, action, before, { actor, input, reason, key, result: undefined });
+    return this.act(tx, r, action, before, { actor, input, reason, key, result: undefined });
   }
 
   /** Runs an action's own code on a locked record. */
-  private async apply(
+  private async act(
     tx: Tx,
     r: Resource,
     a: AnyAction,

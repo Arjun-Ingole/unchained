@@ -4,6 +4,7 @@ import type { Resource, Rule } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import type { Format } from "./display.ts";
 import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
+import { keysOf, rightsOf } from "./import-rules.ts";
 import { isHidden } from "./input.ts";
 import type { Kernel } from "./kernel.ts";
 import { type Column, humanize } from "./schema.ts";
@@ -156,9 +157,43 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     };
   };
 
+  const importing = (r: Resource) => {
+    const h = human(actor);
+    const rights = actor.kind === "human" ? rightsOf(kernel.access, h, r) : null;
+    const create = rights?.create ? creating(r) : null;
+    const changing = (rights?.edit && form(r, rights.edit)) ?? [];
+    if (!rights || (!create && !changing.length)) return null;
+    const both = Map.groupBy([...(create?.fields ?? []), ...changing], (f) => f.name);
+    const rules = [r.import, rights.create, rights.edit].filter((x) => !!x);
+    return {
+      mfa: rules.some((x) => x.mfa),
+      approval: rules.some((x) => x.approval && !x.approval.when)
+        ? ("always" as const)
+        : rules.some((x) => x.approval)
+          ? ("sometimes" as const)
+          : ("never" as const),
+      creates: !!create,
+      changes: changing.length > 0,
+      /** What a file can fill in. `required` is about new records. */
+      fields: [...both.values()].flatMap(([f]) => {
+        if (!f) return [];
+        const made = create?.fields.find((x) => x.name === f.name);
+        return {
+          ...f,
+          required: !!made?.required && !made.nullable && made.preset === undefined,
+          creates: !!made,
+          changes: changing.some((x) => x.name === f.name),
+        };
+      }),
+      /** Columns that can tell which record a row is about. */
+      keys: keysOf(r),
+    };
+  };
+
   return readable.map((r) => ({
     name: r.name,
     label: r.label,
+    ...(r.group ? { group: r.group } : {}),
     description: r.description ?? "",
     title: r.title,
     searchable: !!r.search?.length,
@@ -195,6 +230,7 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     }),
     create: creating(r),
     export: kernel.access.canExport(actor, r) ? { mfa: !!r.export?.mfa } : null,
+    import: importing(r),
     /** Lists that point here. Filter that resource by `column` to get a record's own. */
     related: readable.flatMap((other) =>
       [...other.linked]

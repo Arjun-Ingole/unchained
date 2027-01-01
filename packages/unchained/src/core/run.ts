@@ -20,7 +20,7 @@ export interface Job {
 export interface Done<T> {
   result: T;
   /** Added to the "succeeded" entry. */
-  outcome?: Pick<AuditEvent, "record" | "changes">;
+  outcome?: Pick<AuditEvent, "record" | "changes" | "detail">;
   /** Entries for other records that were changed too. */
   also?: AuditEvent[];
   /** What to tell the person. Kept with the outcome. */

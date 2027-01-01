@@ -3,7 +3,7 @@ import type { Store } from "../store/index.ts";
 import type { NewNotification, Outcome } from "../store/notifications.ts";
 import type { Access } from "./access.ts";
 import type { Approvals } from "./approvals.ts";
-import { type App, CREATE } from "./compile.ts";
+import { type App, CREATE, IMPORT } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { ENDPOINT } from "./endpoint-changes.ts";
 import type { Endpoints } from "./endpoints.ts";
@@ -238,7 +238,8 @@ export class Notifier {
     if (resource === ENDPOINT) return this.endpoints.find(record)?.label ?? record;
     const r = this.app.resources.get(resource);
     const a = action === CREATE ? r?.creation : r?.allActions[action];
-    return `${a?.label ?? action} (${r?.label ?? resource})`;
+    const label = action === IMPORT ? "Import" : (a?.label ?? action);
+    return `${label} (${r?.label ?? resource})`;
   }
 
   /** "Mark as paid INV-2004". Only for people who may see the record. */

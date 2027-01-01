@@ -4,6 +4,7 @@ import { Agents, agentsSchema } from "./agents.ts";
 import { AuditLog, auditSchema } from "./audit.ts";
 import { Calls, callsSchema } from "./calls.ts";
 import { Grants, grantsSchema } from "./grants.ts";
+import { Imports, importsSchema } from "./imports.ts";
 import { Mfa, mfaSchema } from "./mfa.ts";
 import { Notifications, notificationsSchema } from "./notifications.ts";
 import { OAuthStore, oauthSchema } from "./oauth.ts";
@@ -24,6 +25,7 @@ const SCHEMA = [
   ...agentsSchema,
   ...proposalsSchema,
   ...callsSchema,
+  ...importsSchema,
   ...auditSchema,
   ...notificationsSchema,
   ...oauthSchema,
@@ -41,6 +43,7 @@ export class Store {
   readonly agents: Agents;
   readonly proposals: Proposals;
   readonly calls: Calls;
+  readonly imports: Imports;
   readonly notifications: Notifications;
   readonly oauth: OAuthStore;
 
@@ -60,6 +63,7 @@ export class Store {
     this.agents = new Agents(db, this.audit, this.people);
     this.proposals = new Proposals(db, this.audit, secret);
     this.calls = new Calls(db, secret);
+    this.imports = new Imports(db, secret);
     this.notifications = new Notifications(db);
     this.oauth = new OAuthStore(db, this.agents, this.people);
   }

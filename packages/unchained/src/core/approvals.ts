@@ -9,6 +9,7 @@ import type { Actor, Human, Reply } from "./define.ts";
 import { ENDPOINT } from "./endpoint-changes.ts";
 import type { EndpointRequests } from "./endpoint-requests.ts";
 import { AppError, notFound } from "./errors.ts";
+import { type ImportRequests, isImport } from "./import-requests.ts";
 import { parseInput, parseReason } from "./input.ts";
 import type { Loaded, RecordRequests } from "./record-requests.ts";
 import { rejectRequest } from "./requests.ts";
@@ -27,6 +28,7 @@ export class Approvals {
     private records: RecordRequests,
     private changes: Changes,
     private endpoints: EndpointRequests,
+    private imports: ImportRequests,
     private store: Store,
   ) {}
 
@@ -61,6 +63,7 @@ export class Approvals {
   async reveal(h: Human, id: string): Promise<Row> {
     const [p] = await this.store.proposals.list({ id });
     if (p?.resource === ENDPOINT) return this.endpoints.reveal(h, p);
+    if (p && isImport(p)) return this.imports.reveal(h, p);
     const [x] = p ? await this.records.load(h, [p]) : [];
     if (!x || !this.records.isShown(h, x)) throw notFound();
     const names = this.records.revealable(h, x);
@@ -78,22 +81,31 @@ export class Approvals {
     return Object.fromEntries(names.map((name) => [name, x.p.input?.[name]]));
   }
 
+  /** What a file that waits for approval would do, in parts. */
+  async importRows(h: Human, id: string, offset: number) {
+    const [p] = await this.store.proposals.list({ id });
+    if (!p || !isImport(p)) throw notFound();
+    return this.imports.rows(h, p, offset);
+  }
+
   private async views(h: Human, all: Proposal[]) {
     const views = await this.records.views(
       h,
-      all.filter((p) => p.resource !== ENDPOINT),
+      all.filter((p) => p.resource !== ENDPOINT && !isImport(p)),
     );
     const custom = this.endpoints.list(
       h,
       all.filter((p) => p.resource === ENDPOINT),
     );
-    const byId = new Map([...views, ...custom].map((v) => [v.id, v]));
+    const files = this.imports.list(h, all.filter(isImport));
+    const byId = new Map([...views, ...custom, ...files].map((v) => [v.id, v]));
     return all.flatMap((p) => byId.get(p.id) ?? []);
   }
 
   /** Whether this person could decide a request right now. */
   async decidable(h: Human, p: Proposal): Promise<boolean> {
     if (p.resource === ENDPOINT) return this.endpoints.canDecide(h, p);
+    if (isImport(p)) return this.imports.canDecide(h, p);
     const [found] = await this.records.load(h, [p]);
     return !!found && this.records.canDecide(h, found);
   }
@@ -102,9 +114,13 @@ export class Approvals {
   async visible(h: Human, ids: string[]): Promise<Set<string>> {
     if (!ids.length) return new Set();
     const all = await this.store.proposals.list({ ids });
-    const loaded = await this.records.load(h, all);
+    const loaded = await this.records.load(
+      h,
+      all.filter((p) => !isImport(p)),
+    );
     const custom = all.filter((p) => p.resource === ENDPOINT && this.endpoints.canSee(h, p));
-    return new Set([...loaded.map((x) => x.p.id), ...custom.map((p) => p.id)]);
+    const files = all.filter((p) => isImport(p) && this.imports.canSee(h, p));
+    return new Set([...loaded.map((x) => x.p), ...custom, ...files].map((p) => p.id));
   }
 
   /** Returns what the action wants to tell, once an approved one is done. */
@@ -112,6 +128,10 @@ export class Approvals {
     const [proposal] = await this.store.proposals.list({ id });
     if (proposal?.resource === ENDPOINT) {
       await this.endpoints.decide(h, proposal, approve, note);
+      return undefined;
+    }
+    if (proposal && isImport(proposal)) {
+      await this.imports.decide(h, proposal, approve, note);
       return undefined;
     }
     const [found] = proposal ? await this.records.load(h, [proposal]) : [];

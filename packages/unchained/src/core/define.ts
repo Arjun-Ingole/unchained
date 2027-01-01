@@ -148,6 +148,8 @@ type BuiltIn = Pick<ActionDef, "access" | "approval" | "agents" | "mfa" | "bulk"
 export interface ResourceDef {
   label: string;
   description?: string;
+  /** A heading in the menu that it shares with others, e.g. "Customers". */
+  group?: string;
   db?: string;
   /** A table or view, optionally with its schema in front. Views can only be read. */
   table: string;
@@ -190,6 +192,13 @@ export interface ResourceDef {
   archive?: BuiltIn & { set: Row };
   /** Downloading the list as a file. Omit it and nobody can. Agents never can. */
   export?: { access: Role[]; mfa?: boolean };
+  /**
+   * Adding and changing records from a CSV file. Omit it and nobody can. Agents never can. It
+   * gives no rights of its own: people only add what `create` and change what `edit` lets them,
+   * and a record that needs approval there makes the whole file need it. `when` is asked for
+   * every record.
+   */
+  import?: { access: Role[]; approval?: Approval; mfa?: boolean };
   actions?: Record<string, AnyAction>;
 }
 export const resource = (def: ResourceDef): ResourceDef => def;
