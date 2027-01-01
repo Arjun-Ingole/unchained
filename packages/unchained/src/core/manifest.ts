@@ -7,6 +7,7 @@ import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
 import { keysOf, rightsOf } from "./import-rules.ts";
 import { isHidden } from "./input.ts";
 import type { Kernel } from "./kernel.ts";
+import { inputLinks } from "./links.ts";
 import { relatedLists } from "./related.ts";
 import { type Column, humanize } from "./schema.ts";
 
@@ -94,9 +95,10 @@ const isPlain = (items?: Json) => /^(string|number|integer)$/.test(String(items?
 export function fields(r: Resource, a: Rule): Field[] {
   if (!a.input) return [];
   const schema = describe(a.input);
+  const linked = inputLinks(r, a);
   return Object.entries(schema.properties ?? {}).map(([name, prop]) => {
     const { s, nullable } = withoutNull(prop);
-    const link = r.linked.get(name)?.name;
+    const link = linked.get(name)?.name;
     const column = r.all.get(name);
     const options = s.enum ?? s.items?.enum;
     const numeric = /^(number|integer)$/.test(String(s.items?.type ?? s.type));

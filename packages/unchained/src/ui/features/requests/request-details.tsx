@@ -3,8 +3,10 @@ import { Eye } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Button, Changes, Data, FormError, Link } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
+import { words } from "../../lib/format.ts";
 import type { ChangeRequest, Column, Me } from "../../lib/types.ts";
 import { Cell, recordPath } from "../records/cell.tsx";
+import { InputValue } from "../records/given.tsx";
 import { ENDPOINT } from "./requests.ts";
 
 const HIDDEN = "Hidden in requests, because it is sensitive";
@@ -88,7 +90,7 @@ export function RequestDetails({ request, me }: { request: ChangeRequest; me: Me
     ? resource?.create?.fields
     : resource?.actions.find((a) => a.key === r.action)?.fields;
   const label = (name: string) =>
-    column(name)?.label ?? fields?.find((f) => f.name === name)?.label ?? name;
+    fields?.find((f) => f.name === name)?.label ?? column(name)?.label ?? words(name);
   const cell = (name: string, value: unknown, side: "from" | "to") => (
     <Cell
       column={column(name)}
@@ -125,7 +127,11 @@ export function RequestDetails({ request, me }: { request: ChangeRequest; me: Me
             <dl>
               {input.map(([name, value]) => (
                 <Line key={name} label={label(name)}>
-                  {edits || r.creates ? cell(name, value, "to") : <Data value={value} />}
+                  {edits || r.creates || r.links.input[name] ? (
+                    cell(name, value, "to")
+                  ) : (
+                    <InputValue field={fields?.find((f) => f.name === name)} value={value} />
+                  )}
                 </Line>
               ))}
             </dl>

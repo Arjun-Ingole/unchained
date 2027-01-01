@@ -3,6 +3,7 @@ import type { Dialect } from "../db/dialect.ts";
 import type { Db } from "../db/types.ts";
 import { checkTargets, type Identity, identityOf } from "./call-target.ts";
 import { computedColumns } from "./computed.ts";
+import { connectLinks } from "./connect.ts";
 import type { AnyAction, AppDef, CallOptions, Database, ResourceDef } from "./define.ts";
 import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
@@ -44,12 +45,14 @@ export interface Resource extends ResourceDef {
   /** Link columns and the resource each one points to. */
   linked: Map<string, Resource>;
   relations: Relation[];
+  /** For actions with `links` of their own: those and the resource's, by that definition. */
+  inputLinks: Map<Record<string, string>, Map<string, Resource>>;
 }
 export interface App extends Omit<AppDef, "resources"> {
   resources: Map<string, Resource>;
 }
 
-type Fail = (message: string) => never;
+export type Fail = (message: string) => never;
 
 const connections = (db: Database) =>
   "primary" in db ? { conn: db.primary, reader: db.replica } : { conn: db, reader: db };
@@ -67,7 +70,7 @@ export async function compile(def: AppDef): Promise<App> {
   return { ...def, resources };
 }
 
-const failer =
+export const failer =
   (name: string): Fail =>
   (message) => {
     throw new Error(`Resource "${name}": ${message}`);
@@ -151,6 +154,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
     ...r,
     ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions },
     ...{ identity: identityOf(def, conn, table, keys), linked: new Map(), relations: [] },
+    inputLinks: new Map(),
     ...(creation ? { creation } : {}),
   };
 }
@@ -250,20 +254,4 @@ function compileCreate(
     ...create,
     input: formSchema(asked, true),
   };
-}
-
-function connectLinks(resources: Map<string, Resource>, r: Resource): void {
-  const fail: Fail = failer(r.name);
-  for (const [col, to] of Object.entries(r.links ?? {})) {
-    const c = r.cols.find((x) => x.name === col) ?? fail(`link "${col}" isn't in columns`);
-    // A linked title would say what the masked key is.
-    if (c.sensitive) fail(`sensitive column "${col}" can't be a link`);
-    const target = resources.get(to) ?? fail(`link "${col}" points to unknown resource "${to}"`);
-    const [key, ...more] = target.keys;
-    if (more.length) fail(`link "${col}" can't point to "${to}", whose key has several columns`);
-    if (r.dialect.keyType(c) !== target.dialect.keyType(key)) {
-      fail(`link "${col}" is ${c.type}, but the key of "${to}" is ${key.type}`);
-    }
-    r.linked.set(col, target);
-  }
 }

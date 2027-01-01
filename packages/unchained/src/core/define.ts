@@ -124,6 +124,16 @@ export interface ActionDef<S extends z.ZodObject = z.ZodObject, C = unknown, R =
   /** Roles that may run this. */
   access: Role[];
   input?: S;
+  /**
+   * What the form starts with, made from the record, e.g. (r) => ({ plan: r.plan }). It gets what
+   * everyone may see of the record: no sensitive columns.
+   */
+  start?: (record: Row) => Partial<Record<keyof z.infer<S>, unknown>>;
+  /**
+   * Input fields that hold another resource's key, e.g. { plan_id: "plans" }. People pick a record
+   * they may see, and nothing else is accepted. The resource's own `links` always count.
+   */
+  links?: Record<string, string>;
   approval?: Approval;
   /** "never" (the default) hides the action from agents. Agents can only ever propose. */
   agents?: "never" | "propose";

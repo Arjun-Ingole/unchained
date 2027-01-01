@@ -43,7 +43,10 @@ export interface RecordView {
   values: Record<string, unknown>;
   links: Links;
 }
-export type FullRecord = RecordView & { actions: { key: string; needsApproval: boolean }[] };
+export type FullRecord = RecordView & {
+  /** `start` is what the action's form begins with. */
+  actions: { key: string; needsApproval: boolean; start?: Record<string, unknown> }[];
+};
 export interface AuditEntry {
   seq: number;
   at: string;

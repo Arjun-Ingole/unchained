@@ -56,7 +56,7 @@ export class Changes {
     peer: boolean,
   ): Promise<{ status: "pending"; proposal: string }> {
     const { actor, resource: r, input, reason } = c;
-    await this.links.check(actor, r, input);
+    await this.links.check(actor, r, ruleOf(c), input);
     const event = this.event(c);
     return submitRequest(
       this.store,
@@ -101,7 +101,7 @@ export class Changes {
       );
     }
     return run(this.store, job, async ({ operation = "" }) => {
-      await this.links.check(actor, r, c.input);
+      await this.links.check(actor, r, ruleOf(c), c.input);
       return this.rows.guard(() => r.conn.write((tx) => this.apply(tx, c, operation)));
     });
   }
@@ -114,7 +114,7 @@ export class Changes {
   /** What is checked and read just before another service is called. */
   private async prepare(c: Extract<Change, { record: string }>): Promise<Sent> {
     const { actor, resource: r, input, reason } = c;
-    await this.links.check(actor, r, input);
+    await this.links.check(actor, r, ruleOf(c), input);
     return this.rows.guard(() =>
       r.conn.read(async (tx) => {
         const { $version, ...record } = await this.rows.find(tx, actor, r, c.record);

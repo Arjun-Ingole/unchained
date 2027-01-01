@@ -6,7 +6,7 @@ import { type App, CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { isHidden, maskInput, needsPeer } from "./input.ts";
 import { keyOf } from "./keys.ts";
-import type { Links } from "./links.ts";
+import { inputLinks, type LinkMap, type Links } from "./links.ts";
 import type { Rows } from "./rows.ts";
 
 /** A request together with what it is about, as the person looking at it may see it. */
@@ -124,14 +124,27 @@ export class RecordRequests {
   /** Titles of the records that the current values and the proposed ones point to. */
   private async linksOf(h: Human, loaded: Loaded[]) {
     const groups = await Promise.all(
-      [...Map.groupBy(loaded, (x) => x.r)].map(async ([r, group]) => {
-        const maps = await this.links.of(
-          h,
-          r,
-          group.flatMap((x) => [x.row ?? {}, x.p.input ?? {}]),
-        );
+      [...Map.groupBy(loaded, (x) => x.a)].map(async ([a, group]) => {
+        const { r } = group[0] as Loaded;
+        const [current, input] = await Promise.all([
+          this.links.of(
+            h,
+            r,
+            group.map((x) => x.row ?? {}),
+          ),
+          this.links.of(
+            h,
+            r,
+            group.map((x) => x.p.input ?? {}),
+            "conn",
+            inputLinks(r, a),
+          ),
+        ]);
         return group.map((x, i) => {
-          const pair = { current: maps[i * 2] ?? {}, input: maps[i * 2 + 1] ?? {} };
+          const pair: Record<"current" | "input", LinkMap> = {
+            current: current[i] ?? {},
+            input: input[i] ?? {},
+          };
           return [x.p.id, pair] as const;
         });
       }),

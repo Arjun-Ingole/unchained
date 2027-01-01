@@ -1,13 +1,13 @@
 import { Params } from "../db/dialect.ts";
 import type { Row } from "../db/types.ts";
 import type { Access } from "./access.ts";
-import type { Resource } from "./compile.ts";
+import type { Resource, Rule } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import { hasAnyKey } from "./keys.ts";
 import { open } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
-import type { Column } from "./schema.ts";
+import { type Column, humanize } from "./schema.ts";
 
 export interface Linked {
   resource: string;
@@ -27,6 +27,10 @@ export function linkKey(r: Resource): Column {
 /** A column as the text people see. */
 export const textOf = (r: Resource, col: string) => r.dialect.text(at(r, col), open(r, col));
 
+/** The input fields of an action that hold another resource's key, and where each one points. */
+export const inputLinks = (r: Resource, a: Pick<Rule, "links">): Map<string, Resource> =>
+  (a.links && r.inputLinks.get(a.links)) || r.linked;
+
 /** Records that point to other records, possibly in another database. */
 export class Links {
   constructor(
@@ -43,10 +47,11 @@ export class Links {
     r: Resource,
     rows: Row[],
     from: "conn" | "reader" = "conn",
+    linked = r.linked,
   ): Promise<LinkMap[]> {
     const maps: LinkMap[] = rows.map(() => ({}));
     await Promise.all(
-      [...r.linked].map(async ([col, target]) => {
+      [...linked].map(async ([col, target]) => {
         const keys = rows.map((row) => (row[col] == null ? null : String(row[col])));
         const ids = new Set(keys.filter((k) => k !== null));
         const titles = await this.titles(actor, target, [...ids], from);
@@ -87,11 +92,12 @@ export class Links {
   }
 
   /** Stops a change that points to a record the actor can't see, or that doesn't exist. */
-  async check(actor: Actor, r: Resource, input: Row): Promise<void> {
-    const [links = {}] = await this.of(actor, r, [input]);
-    for (const col of r.linked.keys()) {
+  async check(actor: Actor, r: Resource, a: Partial<Rule>, input: Row): Promise<void> {
+    const linked = inputLinks(r, a);
+    const [links = {}] = await this.of(actor, r, [input], "conn", linked);
+    for (const col of linked.keys()) {
       if (input[col] == null || links[col]) continue;
-      const label = r.all.get(col)?.label ?? col;
+      const label = a.input?.shape[col]?.description ?? r.all.get(col)?.label ?? humanize(col);
       throw new AppError("invalid", `${label}: not found, or you don't have access to it.`);
     }
   }

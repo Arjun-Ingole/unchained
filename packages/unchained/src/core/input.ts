@@ -1,5 +1,6 @@
 import type { Row } from "../db/types.ts";
 import type { Resource, Rule } from "./compile.ts";
+import type { AnyAction } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { MASK } from "./rows.ts";
 
@@ -39,4 +40,25 @@ export function parseInput(a: Pick<Rule, "input">, raw: unknown): Row {
   const issue = parsed.error.issues[0];
   const where = issue?.path.length ? `${issue.path.join(".")}: ` : "";
   throw new AppError("invalid", `${where}${issue?.message ?? "Invalid input"}`);
+}
+
+/** Said once for each action, not each time a record is opened. */
+const failed = new WeakSet<object>();
+
+/** What an action's form starts with. `open` holds what everyone may see of the record. */
+export function startOf(r: Resource, a: AnyAction, open: Row): Row {
+  let given: Row = {};
+  try {
+    given = a.start?.(open) ?? {};
+  } catch (e) {
+    // The form still works when it starts empty.
+    if (!failed.has(a)) console.error(`[unchained] start of "${a.label}" failed on a record:`, e);
+    failed.add(a);
+  }
+  const shape = a.input?.shape ?? {};
+  return Object.fromEntries(
+    Object.entries(given).filter(
+      ([k, v]) => v != null && Object.hasOwn(shape, k) && !isHidden(r, a, k),
+    ),
+  );
 }

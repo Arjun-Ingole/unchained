@@ -1,4 +1,4 @@
-import { Link, Value } from "../../components/index.ts";
+import { Data, Link, Value } from "../../components/index.ts";
 import { words } from "../../lib/format.ts";
 import { useMe } from "../../lib/hooks.ts";
 import type { Column, Field, Resource } from "../../lib/types.ts";
@@ -16,6 +16,26 @@ const asColumn = (f: Field): Column => ({
   ...(f.optionLabels ? { optionLabels: f.optionLabels } : {}),
   ...(f.format ? { format: f.format } : {}),
 });
+
+/** What was filled in, as its field would show it. `title` is that of a linked record. */
+export function InputValue({
+  field: f,
+  column = f && asColumn(f),
+  value,
+  title,
+}: {
+  /** Left out for people who can't run the action, who don't get its form. */
+  field?: Field | undefined;
+  column?: Column | undefined;
+  value: unknown;
+  title?: string | undefined;
+}) {
+  if (String(value).startsWith("••")) return <span className="text-ink-3">Hidden</span>;
+  if (title) return title;
+  // An action can take any shape, such as a list of things.
+  if (typeof value === "object" && f?.type !== "list") return <Data value={value} />;
+  return <Value column={column} value={value} exact={column?.kind === "datetime"} />;
+}
 
 /** The linked records that an action was given, as pairs of their resource and key. */
 export const linkedInput = (
@@ -47,16 +67,12 @@ export function Given({
         const f = fields.find((x) => x.name === name);
         const column = f ? asColumn(f) : r.columns.find((c) => c.name === name);
         const value = given[name];
-        const title = f?.link && titles[f.link]?.[String(value)];
+        const title = f?.link ? titles[f.link]?.[String(value)] : undefined;
         return (
           <div key={name} className="flex gap-3">
             <dt className="w-28 shrink-0 break-words text-ink-3">{column?.label ?? words(name)}</dt>
             <dd className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-              {String(value).startsWith("••") ? (
-                <span className="text-ink-3">Hidden</span>
-              ) : (
-                title || <Value column={column} value={value} exact={column?.kind === "datetime"} />
-              )}
+              <InputValue field={f} column={column} value={value} title={title} />
             </dd>
           </div>
         );

@@ -7,6 +7,7 @@ import { AppError } from "../core/errors.ts";
 import { type Filters, OPERATORS_BY_KIND } from "../core/filters.ts";
 import { isHidden } from "../core/input.ts";
 import type { Kernel } from "../core/kernel.ts";
+import { inputLinks } from "../core/links.ts";
 import { registerExtensions } from "./extensions.ts";
 
 const INSTRUCTIONS = `Internal tools for this company's data.
@@ -53,6 +54,15 @@ function notForAgents(r: Resource, a: Rule): string {
   const hidden = Object.keys(a.input?.shape ?? {}).filter((name) => isHidden(r, a, name));
   return hidden.length ? ` You can't fill in: ${hidden.join(", ")}.` : "";
 }
+/** Where the keys come from that an action takes, besides the resource's own links. */
+const keysFor = (r: Resource, a: Rule, agent: Agent, kernel: Kernel): string =>
+  Object.entries(a.links ?? {})
+    .filter(([field]) => {
+      const target = inputLinks(r, a).get(field);
+      return target && kernel.access.canRead(agent, target);
+    })
+    .map(([field, to]) => ` "${field}" is an id in ${to}.`)
+    .join("");
 
 /** Serves one MCP request. The tool list is built from what this agent may do, nothing more. */
 export function handleMcp(kernel: Kernel, agent: Agent, req: Request): Promise<Response> {
@@ -117,7 +127,7 @@ export function handleMcp(kernel: Kernel, agent: Agent, req: Request): Promise<R
         server.registerTool(
           `propose_${r.name}_${key}`,
           {
-            description: `Ask a person to approve: ${a.label} (${r.label}). ${a.description}${notForAgents(r, a)}`,
+            description: `Ask a person to approve: ${a.label} (${r.label}). ${a.description}${keysFor(r, a, agent, kernel)}${notForAgents(r, a)}`,
             annotations: { readOnlyHint: false, destructiveHint: false },
             inputSchema: z.object({
               id: z.string(),

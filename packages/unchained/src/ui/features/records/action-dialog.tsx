@@ -28,7 +28,9 @@ export function ActionDialog({
   const editing = a.key === "edit";
   const path = `r/${r.name}/${encodeURIComponent(record.id)}`;
   const from = (x: FullRecord) =>
-    startValues(a.fields, editing ? x.values : {}, editing ? r.columns : []);
+    editing
+      ? startValues(a.fields, x.values, r.columns)
+      : startValues(a.fields, x.actions.find((y) => y.key === a.key)?.start);
   const title = titleOf(r, record);
 
   /** Refused because the record is newer than ours? Then show that, and keep what was typed. */

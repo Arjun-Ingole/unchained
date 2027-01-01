@@ -130,10 +130,15 @@ export class Rows {
     return Number(found?.n ?? 0);
   }
 
+  /** What everyone who may see this record sees of it. */
+  openValues(r: Resource, row: Row): Row {
+    const open = r.cols.filter((c) => !c.sensitive && !c.compute);
+    return Object.fromEntries(open.map((c) => [c.name, row[c.name]]));
+  }
+
   view(actor: Actor, r: Resource, row: Row, reveal: boolean): RecordView {
     const values: Row = {};
-    const open = r.cols.filter((c) => !c.sensitive && !c.compute);
-    const visible = Object.fromEntries(open.map((c) => [c.name, row[c.name]]));
+    const visible = this.openValues(r, row);
     for (const c of r.cols) {
       if (c.compute) row = { ...row, [c.name]: compute(c, visible) };
       const show = reveal ? this.access.canSee(actor, r, c) : !c.sensitive;

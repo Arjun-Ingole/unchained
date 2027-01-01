@@ -8,7 +8,7 @@ import type { Resource } from "./compile.ts";
 import type { Actor, Human } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type ExportFile, type ExportFormat, MAX_EXPORT, toFile } from "./export.ts";
-import { needsPeer, parseReason } from "./input.ts";
+import { needsPeer, parseReason, startOf } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { type Links, linkKey, textOf } from "./links.ts";
 import { inOrder, type Sorting, sortOf } from "./order.ts";
@@ -176,9 +176,13 @@ export class Records {
         ...(revealed.length ? { detail: `Saw ${revealed.map((c) => c.label).join(", ")}` } : {}),
       });
     }
+    const open = this.rows.openValues(r, row);
     const actions = Object.entries(r.allActions)
       .filter(([, a]) => this.access.canAct(actor, r, a) && (a.available?.(row) ?? true))
-      .map(([key, a]) => ({ key, needsApproval: needsPeer(a, row, {}, true) }));
+      .map(([key, a]) => ({
+        ...{ key, needsApproval: needsPeer(a, row, {}, true) },
+        ...(a.start ? { start: startOf(r, a, open) } : {}),
+      }));
     return { ...this.rows.view(actor, r, row, true), links, actions };
   }
 
