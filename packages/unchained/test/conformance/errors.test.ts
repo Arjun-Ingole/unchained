@@ -63,11 +63,47 @@ everyDatabase((target) => {
     }
   });
 
+  test("text that only looks like the server's own is hidden too", async () => {
+    const attempts = {
+      // The server's own words, for a statement that a trigger made out of a value.
+      postgres: [
+        `CREATE FUNCTION runs() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+           EXECUTE 'SELECT ' || quote_ident(NEW.label); RETURN NEW; END $$`,
+        "CREATE TRIGGER runs BEFORE INSERT ON parcels FOR EACH ROW EXECUTE FUNCTION runs()",
+      ],
+      // Any text can come with the number of an error that is usually harmless.
+      mysql: [
+        `CREATE TRIGGER runs BEFORE INSERT ON parcels FOR EACH ROW BEGIN
+           SET @m = CONCAT('No right for ', NEW.label);
+           IF NEW.region = 'plain' THEN
+             SIGNAL SQLSTATE '42000' SET MYSQL_ERRNO = 1142, MESSAGE_TEXT = @m; END IF;
+           SET @m = CONCAT('Table ''', NEW.label, ''' doesn''t exist');
+           SIGNAL SQLSTATE '42S02' SET MYSQL_ERRNO = 1146, MESSAGE_TEXT = @m; END`,
+      ],
+      // A function that says which of its arguments it didn't like.
+      sqlite: [
+        `CREATE TRIGGER runs BEFORE INSERT ON parcels BEGIN
+           SELECT json_extract('{}', NEW.label); END`,
+      ],
+    }[target.tables];
+    await target.db.write(async (tx) => {
+      for (const sql of attempts) await tx.query(sql);
+    });
+    for (const region of ["plain", "other"]) {
+      const insert = `INSERT INTO parcels (label, region) VALUES (?, '${region}')`;
+      const e = await failing(insert, [SECRET]);
+      expect(e).toBeInstanceOf(DatabaseError);
+      expect(logged(e)).not.toContain(SECRET);
+    }
+  });
+
   test("an error says what is wrong with the statement, and where it came from", async () => {
     for (const [sql, word] of [
       ["SELECT nowhere FROM depots", "nowhere"],
       ["SELECT 1 FROM nowhere", "nowhere"],
       ["SELEKT 1", "SELEKT"],
+      ["SELECT 1 FROM depots WHERE 'it''s' = '' ORDER BY )", ")"],
+      ["SELECT nofunction(1)", "nofunction"],
     ] as const) {
       const e = (await failing(sql)) as DatabaseError;
       expect(e.message).toContain(word);

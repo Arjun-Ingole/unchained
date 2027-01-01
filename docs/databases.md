@@ -69,7 +69,8 @@ The same tests run on every database in the table above. These hold on all of th
 - A value that doesn't fit its column is refused, not cut off or moved to the nearest one that fits. Decimals are the exception: servers round them to the column's scale, as standard SQL does.
 - 64-bit and decimal numbers keep every digit.
 - If a statement in an action fails, the whole action is undone, even if the code catches the error.
-- Errors shown or logged by Unchained don't contain the values of a statement.
+- Errors shown or logged by Unchained don't contain the values of a statement. A message from the database is only repeated when it is about the statement itself. What a trigger or function says is replaced, because it can quote a value: you see the error's code, and running the statement by hand shows the text.
+- Columns can have any name, except that `$version` and `__proto__` can't be listed in `columns`.
 
 ## Large tables
 

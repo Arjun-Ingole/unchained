@@ -1,15 +1,42 @@
 import { SQLiteError } from "bun:sqlite";
 import { DatabaseError, type Problem, REFUSED } from "../errors.ts";
+import { recognised } from "../wording.ts";
 
 export const isBusy = (e: unknown) => e instanceof SQLiteError && [5, 6].includes(e.errno & 0xff);
 
+/**
+ * What SQLite says about a statement, as far as we repeat it. Functions use the same code for their
+ * own errors, some of which quote a value: bad JSON path: '…'.
+ */
+const WORDING = [
+  /^near "(.*)": syntax error$/,
+  /^unrecognized token: "(.*)"$/,
+  /^no such (?:column|table|function|index|view|savepoint|collation sequence): (.*)$/,
+  /^ambiguous column name: (.*)$/,
+  /^table (.*) has no column named (.*)$/,
+  /^table (.*) has \d+ columns but \d+ values were supplied$/,
+  /^table (.*) already exists$/,
+  /^cannot (?:INSERT into|UPDATE) generated column "(.*)"$/,
+  /^wrong number of arguments to function (.*)\(\)$/,
+  /^misuse of (?:aggregate|aggregate function|window function):? (.*)$/,
+  /^aggregate functions are not allowed in the GROUP BY clause$/,
+  /^SELECTs to the left and right of [A-Z ]+ do not have the same number of result columns$/,
+  /^(?:incomplete input|integer overflow|malformed JSON|row value misused)$/,
+  /^cannot [A-Za-z ]+ (?:from )?within a transaction$/,
+];
+
 /** Turns an error from SQLite into ours. Leaves anything else as it is. */
-export function databaseError(e: unknown): unknown {
+export function databaseError(e: unknown, statement = ""): unknown {
   if (!(e instanceof SQLiteError)) return e;
   const code = e.code ?? `SQLITE_${e.errno}`;
-  // SQLite names tables and columns, never values. Only triggers and text search repeat those.
-  const quotes = code === "SQLITE_CONSTRAINT_TRIGGER" || e.message.startsWith("fts5:");
-  return new DatabaseError(problemOf(e.errno, code), code, quotes ? REFUSED : e.message, e);
+  const message =
+    code === "SQLITE_CONSTRAINT_TRIGGER"
+      ? REFUSED
+      : // Under any other code, SQLite names tables and columns but never a value.
+        (e.errno & 0xff) === 1
+        ? recognised(e.message, statement, WORDING)
+        : e.message;
+  return new DatabaseError(problemOf(e.errno, code), code, message, e);
 }
 
 function problemOf(errno: number, code: string): Problem {

@@ -51,7 +51,7 @@ async function transaction<T>(
     // Every time: a database in memory has one connection, so the statement before this one could
     // have lifted it. One statement can't do both that and write.
     if (readOnly) conn.run("PRAGMA query_only = ON");
-    const rows = await patiently(() => execute(conn, text, params));
+    const rows = await patiently(() => execute(conn, text, params), text);
     // A statement such as COMMIT, or a trigger, would make what follows permanent at once.
     if (!conn.inTransaction) throw new Error("This statement ended the transaction.");
     return rows as R[];
@@ -73,13 +73,13 @@ async function transaction<T>(
 }
 
 /** Waits without blocking everything else. SQLite's own way of waiting would. */
-async function patiently<T>(work: () => T): Promise<T> {
+async function patiently<T>(work: () => T, statement?: string): Promise<T> {
   const until = performance.now() + PATIENCE;
   for (let pause = 1; ; pause = Math.min(50, pause * 2)) {
     try {
       return work();
     } catch (e) {
-      if (!isBusy(e) || performance.now() > until) throw databaseError(e);
+      if (!isBusy(e) || performance.now() > until) throw databaseError(e, statement);
       await Bun.sleep(pause);
     }
   }

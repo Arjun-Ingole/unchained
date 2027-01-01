@@ -43,7 +43,7 @@ export function mysql(url: string, options: { max?: number } = {}): Db {
               await (readOnly ? statement() : limited(target, id, statement)),
             ) as R[];
           } catch (e) {
-            throw databaseError(e);
+            throw databaseError(e, text);
           }
         };
         const { tx, check } = failOnce({ dialect: mysqlDialect, query });
