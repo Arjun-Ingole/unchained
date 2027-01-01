@@ -198,6 +198,7 @@ For your editor and `bun run typecheck`, add React's types: `bun add --dev @type
 | `useRecords`, `useRecord` | Read a resource's list, or one record |
 | `useAggregate` | Counts or adds up, like a [dashboard](dashboards.md) |
 | `useAction` | Runs an action of a resource |
+| `useWaiting`, `useDecision` | Requests that wait, such as what an agent suggests, and approving or rejecting one |
 | `useMe`, `useResource` | Who is signed in, and what they may do |
 | `useAddress` | Keeps a choice in the page's address, so links show the same thing |
 | `useUnsaved` | Asks before someone leaves a half-filled form |
@@ -205,6 +206,15 @@ For your editor and `bun run typecheck`, add React's types: `bun add --dev @type
 The components are the ones the app itself uses, so a page looks like the rest. The [interface guide](UI.md#components) lists them, and `/_components` shows them while developing. Style with the same [Tailwind names](UI.md#tokens).
 
 A page is sent to the browser like the rest of the interface. **Keep secrets out of it.** Scripts, styles and requests to other sites are blocked.
+
+## Showing what is waiting
+
+A page about one record can show what was asked for it, and decide there. `useWaiting("posts", post.id)` gives the requests about that post that the person may see: their own, and those they may decide on. Each has `actionLabel`, `input`, `reason`, `requester`, `agent` if one asked, and:
+
+- **`canDecide`** is false for what they can only watch, such as their own request.
+- **`stale`** means the record changed since, so it can only be rejected.
+
+`useDecision()` approves with `{ id, approve: true }`, or rejects with `{ id, approve: false, note }`. The note needs at least 8 characters, and the person who asked reads it. The [review page](../examples/moderation/pages/suggestion.tsx) of the moderation example does this with the suggestions of an agent.
 
 ## Changes that can wait for approval
 

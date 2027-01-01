@@ -12,7 +12,7 @@ import type { Reply } from "../../core/define.ts";
 import { type Filters, filterParams } from "../../core/filters.ts";
 import { ApiError, api } from "./api.ts";
 import { go, useUrl } from "./router.ts";
-import type { FullRecord, Me, RecordView, Resource } from "./types.ts";
+import type { ChangeRequest, FullRecord, Me, RecordView, Resource } from "./types.ts";
 
 /** What to read. Every option is optional. */
 export interface RecordsQuery {
@@ -107,6 +107,46 @@ export function useAction(
     mutationFn: ({ id, input = {}, ...body }) =>
       api(path("r", resource, id, action), "POST", { ...body, input }),
     // After a failure too: it often means the record changed in the meantime.
+    onSettled: refresh,
+  });
+}
+
+/**
+ * What waits for someone to decide, such as what an agent suggests, as far as this person may see
+ * it: their own requests, and those they may decide on. Give a resource, and perhaps the id of a
+ * record, to only get requests about that.
+ */
+export function useWaiting(
+  resource?: string,
+  id?: string,
+): UseQueryResult<ChangeRequest[], ApiError> {
+  return useQuery({
+    queryKey: ["requests"],
+    queryFn: () => api<ChangeRequest[]>("requests"),
+    // Agents and other people ask for things while a page is open.
+    refetchInterval: 15_000,
+    select: (all) =>
+      all.filter(
+        (r) =>
+          r.status === "pending" &&
+          (resource === undefined || r.resource === resource) &&
+          (id === undefined || r.record === id),
+      ),
+  });
+}
+
+/** Approves a request, which then runs at once, or turns it down with a note for whoever asked. */
+export function useDecision(): UseMutationResult<
+  Reply,
+  ApiError,
+  { id: string; approve: true } | { id: string; approve: false; note: string }
+> {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({ id, ...d }) =>
+      d.approve
+        ? api(path("requests", id, "approve"), "POST", {})
+        : api(path("requests", id, "reject"), "POST", { note: d.note }),
     onSettled: refresh,
   });
 }
