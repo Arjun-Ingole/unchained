@@ -93,7 +93,7 @@ export function handleMcp(kernel: Kernel, agent: Agent, req: Request): Promise<R
           inputSchema: z.object({
             search: z.string().max(200).optional(),
             filters: FilterInput.describe(
-              `By column. A plain value must match exactly; or use operators, as in {"amount":{"gte":"100"}}. All must hold. Columns and their operators:\n${describeColumns(r, agent, kernel)}`,
+              `By column. A plain value must match exactly; or use operators, as in {"amount":{"gte":"100"}}. All must hold. Dates can be relative, in UTC: today-90d, week (Monday), month-1m. Columns and their operators:\n${describeColumns(r, agent, kernel)}`,
             ),
             sort: z.string().optional(),
             dir: z.enum(["asc", "desc"]).optional(),

@@ -77,4 +77,40 @@ A plain value means exactly that value. For anything else, use these; several on
 
 Values are always text, also for numbers: `{ total: { gte: "100" } }`.
 
+Dates can move with the calendar. Start from `today`, `week` (its Monday) or `month` (its first day), and add or take away days, weeks or months:
+
+<!-- in: app -->
+```ts
+dashboards: {
+  trials: {
+    label: "Trials",
+    read: ["support"],
+    widgets: [
+      {
+        kind: "table",
+        label: "Trials that end within a week",
+        resource: "subscriptions",
+        filters: { trial_ends_on: { gte: "today", lt: "today+7d" } },
+      },
+      {
+        kind: "number",
+        label: "Started in the last 90 days",
+        resource: "subscriptions",
+        measure: "count",
+        filters: { started_at: { gte: "today-90d" } },
+      },
+      {
+        kind: "number",
+        label: "Started last month",
+        resource: "subscriptions",
+        measure: "count",
+        filters: { started_at: { gte: "month-1m", lt: "month" } },
+      },
+    ],
+  },
+},
+```
+
+People get the same choices when they filter a list by a date, and a saved view keeps them. A day starts at midnight UTC, as in charts.
+
 For a figure that needs a join or a calculation, write an [endpoint](pages.md) and show it on a page of your own.

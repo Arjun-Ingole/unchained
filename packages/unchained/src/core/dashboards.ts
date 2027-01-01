@@ -1,3 +1,4 @@
+import { Params } from "../db/dialect.ts";
 import type { Access } from "./access.ts";
 import { hasRole, human } from "./access.ts";
 import type { Aggregate } from "./aggregate.ts";
@@ -8,7 +9,7 @@ import { AppError, notFound } from "./errors.ts";
 import type { DashboardDef, Widget } from "./extend.ts";
 import type { Filters } from "./filters.ts";
 import type { LinkMap } from "./links.ts";
-import { open } from "./query.ts";
+import { filtersSql, open } from "./query.ts";
 import type { Records } from "./records.ts";
 import type { RecordView } from "./rows.ts";
 
@@ -75,6 +76,7 @@ export class Dashboards {
         const r = this.app.resources.get(w.resource);
         if (!r) throw new Error(`unknown resource "${w.resource}"`);
         for (const col of columnsOf(w)) open(r, col);
+        filtersSql(r, w.filters ?? {}, new Params(r.dialect));
         for (const col of (w.kind === "table" && w.columns) || []) {
           if (!r.cols.some((c) => c.name === col && !c.sensitive)) open(r, col);
         }

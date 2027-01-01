@@ -5,6 +5,7 @@ import { AppError } from "./errors.ts";
 import { type Condition, type Filters, isOperator, OPERATORS_BY_KIND } from "./filters.ts";
 import { at, building, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
+import { resolveDate } from "./when.ts";
 
 /** Which records a list, count, chart or export is about. */
 export interface Selection {
@@ -35,12 +36,7 @@ export function whereSql(
   const scope = rows.scope(actor, r, params);
   if (scope === null) return null;
   const where = [scope];
-  for (const [col, condition] of Object.entries(q.filters ?? {})) {
-    const c = open(r, col);
-    where.push(
-      ...conditionSql(r, c, typeof condition === "string" ? { is: condition } : condition, params),
-    );
-  }
+  where.push(...filtersSql(r, q.filters ?? {}, params));
   const term = searchTerm(q);
   if (term && r.search?.length) {
     // Lists are searched like text, because nobody types an item of one exactly.
@@ -52,6 +48,17 @@ export function whereSql(
   return where.join(" AND ");
 }
 
+/** Each filter as SQL. Throws if one can't be used, such as on a hidden column. */
+export const filtersSql = (r: Resource, filters: Filters, params: Params): string[] =>
+  Object.entries(filters).flatMap(([col, condition]) =>
+    conditionSql(
+      r,
+      open(r, col),
+      typeof condition === "string" ? { is: condition } : condition,
+      params,
+    ),
+  );
+
 export const searchTerm = (q: Selection) => q.search?.trim().slice(0, 200) ?? "";
 
 function conditionSql(r: Resource, c: Column, condition: Condition, params: Params): string[] {
@@ -61,7 +68,13 @@ function conditionSql(r: Resource, c: Column, condition: Condition, params: Para
     if (typeof raw !== "string" || raw.length > MAX_LENGTH) {
       throw new AppError("invalid", `The filter on "${c.label}" needs a text value.`);
     }
-    return raw;
+    if (c.kind !== "date" && c.kind !== "datetime") return raw;
+    const date = resolveDate(raw, c.kind);
+    // Some databases know words such as "today+7" too, and read them as something else.
+    if (/^(?!-?infinity$)\s*[a-z]/i.test(date)) {
+      throw new AppError("invalid", `"${raw}" isn't a date for "${c.label}".`);
+    }
+    return date;
   };
   const sql = ([op, raw]: [string, unknown]) => {
     if (!isOperator(op) || !Object.hasOwn(OPERATORS_BY_KIND[c.kind], op)) {

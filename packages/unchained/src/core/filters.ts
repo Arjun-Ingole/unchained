@@ -9,6 +9,8 @@ import { AppError } from "./errors.ts";
  *   f-in.status=open&f-in.status=paid  repeat "in" for each value
  *   f-empty.note=                      no value needed
  *
+ *   f-gte.seen_at=today-90d            a date that moves with the calendar, see when.ts
+ *
  * Operators never contain a dot, so any column name can be used without escaping.
  */
 

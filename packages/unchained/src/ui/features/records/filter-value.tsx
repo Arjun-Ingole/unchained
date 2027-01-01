@@ -4,7 +4,6 @@ import {
   Checkbox,
   Chip,
   Combobox,
-  DateField,
   Icon,
   NumberField,
   Status,
@@ -12,8 +11,8 @@ import {
 } from "../../components/index.ts";
 import { optionLabel } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
+import { FilterDate } from "./filter-date.tsx";
 import type { Titles } from "./filters.ts";
-import { fromLocal, toLocal } from "./form.ts";
 import { loadChoices } from "./titles.ts";
 
 /** Several values in one text box are separated by commas. */
@@ -140,16 +139,8 @@ export function FilterValue({
     );
   }
   if (c.kind === "number") return <NumberField aria-label="Value" value={value} onChange={one} />;
-  if (c.kind === "date") return <DateField aria-label="Date" value={value} onChange={one} />;
-  if (c.kind === "datetime") {
-    return (
-      <DateField
-        aria-label="Date and time"
-        withTime
-        value={toLocal(value)}
-        onChange={(v) => one(v && fromLocal(v))}
-      />
-    );
+  if (c.kind === "date" || c.kind === "datetime") {
+    return <FilterDate withTime={c.kind === "datetime"} value={value} onChange={one} />;
   }
   return <TextField aria-label="Value" value={value} onChange={one} maxLength={1000} />;
 }

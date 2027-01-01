@@ -13,6 +13,7 @@ interface WidgetBase {
   label: string;
   /** The resource it reads. People who can't read that resource don't get the widget. */
   resource: string;
+  /** Dates can move with the calendar: { ends_on: { gte: "today", lt: "today+7d" } }. */
   filters?: Filters;
 }
 type Measured = WidgetBase & Pick<AggregateQuery, "measure" | "column">;

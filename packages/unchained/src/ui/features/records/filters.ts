@@ -4,7 +4,8 @@ import {
   OPERATORS_BY_KIND,
   type Operator,
 } from "../../../core/filters.ts";
-import { calendarDay, digits, moment, optionLabel, words } from "../../lib/format.ts";
+import { parseRelative } from "../../../core/when.ts";
+import { calendarDay, count, digits, moment, optionLabel, words } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
 
 /** One chip: a single condition on a column. */
@@ -53,6 +54,22 @@ const KEY_OPERATORS: Operator[] = ["is", "not", "in", "empty", "filled"];
 export const operatorsOf = (c: Column) =>
   c.link ? c.operators.filter((o) => KEY_OPERATORS.includes(o.op)) : c.operators;
 
+const NEAR: Record<string, string> = { "-1": "last", 0: "this", 1: "next" };
+const LONG = { d: "day", w: "week", m: "month" };
+
+/** "90 days ago" for today-90d, "the start of next week" for week+1w. Null for a real date. */
+export function relativeDay(value: string): string | null {
+  const r = parseRelative(value);
+  if (!r) return null;
+  const own = LONG[r.unit] === r.from;
+  const start = (which = "this") => `the start of ${which} ${r.from}`;
+  if (!r.by) return r.from === "today" ? "today" : start();
+  if (own && NEAR[r.by]) return start(NEAR[r.by]);
+  const much = count(Math.abs(r.by), LONG[r.unit]);
+  if (r.from === "today") return r.by < 0 ? `${much} ago` : `${much} from now`;
+  return `${much} ${r.by < 0 ? "before" : "after"} ${start()}`;
+}
+
 const or = new Intl.ListFormat(undefined, { type: "disjunction" });
 
 function shown(c: Column | undefined, value: string, titles: Titles): string {
@@ -65,9 +82,9 @@ function shown(c: Column | undefined, value: string, titles: Titles): string {
     case "number":
       return digits(value);
     case "date":
-      return calendarDay(value);
+      return relativeDay(value) ?? calendarDay(value);
     case "datetime":
-      return moment(value);
+      return relativeDay(value) ?? moment(value);
     default:
       return c?.options ? optionLabel(c, value) : `“${value}”`;
   }
