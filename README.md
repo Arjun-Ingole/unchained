@@ -34,7 +34,8 @@ It asks for the address of a Postgres, MySQL or MariaDB database or a SQLite fil
 - It only reads your database, and warns you if the database user can do more than that. The address goes into `.env` and nowhere else.
 - Nobody can change data unless you say so, and the app only runs on your computer until you set up sign-in.
 - Columns that look like secrets are left out, and personal data is for admins only. This goes by the names, so check the files.
-- Tables need a primary key of one column.
+- Keys and times that your app fills in, as Prisma and Drizzle do, are recognised. Check the guesses.
+- Tables need a primary key. Views can be read if one of their columns is called `id`.
 - In the new project, `bun run unchained add <table>` writes a file for another table. It never changes yours.
 
 `bun run new --help` lists the options for running it without questions.
@@ -71,6 +72,7 @@ Column types, options and keys come from the database. A misspelled column stops
 - `sensitive`: columns masked for everyone except some roles
 - `archive`: soft delete. There is no permanent delete.
 - `mfa: true`: an action that needs two-factor sign-in
+- `defaults`, `touch`, `choices`, `display` and `computed`: what the database doesn't say, such as who fills in `updated_at`, or what a column is called. See [Fitting your tables](docs/tables.md)
 
 [examples/ops](examples/ops) is a complete app, including a [dashboard, a custom page and its server functions](examples/ops/reconcile.ts).
 
@@ -115,7 +117,7 @@ Code you write in `run` is trusted and can execute any SQL its database user can
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the structure and [docs/UI.md](docs/UI.md) the components, which you can also see at `/_components` in development.
 
 ```sh
-bun e2e/records.ts                                      # drives the app in Chrome
+bun e2e/records.ts && bun e2e/tables.ts                 # drives the app in Chrome
 TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
 ```
 

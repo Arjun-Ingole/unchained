@@ -1,6 +1,6 @@
 # Databases
 
-Unchained works on the databases you already have. It reads their tables as they are and never changes a schema.
+How to describe keys, times, choices and views is in [Fitting your tables](tables.md). Unchained works on the databases you already have. It reads their tables as they are and never changes a schema.
 
 | Database | Versions | Tested on |
 | --- | --- | --- |
@@ -119,7 +119,7 @@ MySQL and SQLite return large whole numbers as text, and smaller ones as numbers
 - **Decimals have 15 digits.** SQLite stores them as floating point, so more digits are refused. Store larger amounts as a whole number of cents.
 - **Dates are text in UTC**, written as `2026-01-02 03:04:05`. Other common spellings are understood. If a date column holds numbers, as some libraries do, it is shown and edited as a number. What isn't a date at all is shown as empty. Before and after compare to the millisecond.
 - **Searching ignores letter case only for A to Z.** `É` doesn't find `é`.
-- **There are no enums**, so a column with a fixed set of values is an ordinary text field.
+- **There are no enums.** A check that lists the values works as one, and so does [`choices`](tables.md#choices).
 - **One change at a time.** SQLite locks the whole file. Others wait, up to five seconds for another program. Keep slow work, such as calling another service, out of actions.
 - **Queries can't be interrupted**, and the app stands still while one runs. Statements on servers stop after 10 seconds. Don't use SQLite for tables where a search takes long.
 - **The whole row is read into the app's process** to compute its version, because SQLite can't. Columns you didn't list still go no further than that.
