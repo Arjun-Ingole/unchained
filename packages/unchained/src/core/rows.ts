@@ -30,7 +30,7 @@ export function recordKey(raw: unknown): string {
 /** The form a value takes as a bound parameter. */
 const asText = (c: Column, v: unknown): string | null => {
   if (v == null) return null;
-  if (v instanceof Date) return v.toISOString();
+  if (v instanceof Date) return c.kind === "date" ? v.toISOString().slice(0, 10) : v.toISOString();
   return c.kind === "json" ? JSON.stringify(v) : String(v);
 };
 

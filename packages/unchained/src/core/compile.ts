@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Dialect } from "../db/dialect.ts";
 import type { Db } from "../db/types.ts";
 import type { AnyAction, AppDef, Database, ResourceDef } from "./define.ts";
+import { checkFillings, fills } from "./fill.ts";
 import { type Column, loadColumns } from "./schema.ts";
 
 export type { Column } from "./schema.ts";
@@ -112,6 +113,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
       fail(`column "${c}" is used for the title, search or sort, so list it in columns`);
   }
 
+  checkFillings(r, [pk.name], need, fail);
   const allActions = compileActions(r, pk, need, fail);
   const creation = r.create && compileCreate(r, r.create, all, need, fail);
   for (const [key, a] of Object.entries({ ...allActions, ...(creation && { create: creation }) })) {
@@ -136,7 +138,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
     }
   }
   if (creation || Object.keys(allActions).length) {
-    const namesKey = !r.create || r.create.fields.includes(pk.name);
+    const namesKey = !r.create || r.create.fields.includes(pk.name) || fills(r, pk.name);
     const reason = await conn.read((tx) => dialect.refuses(tx, path, pk.name, namesKey));
     if (reason) fail(reason);
   }
@@ -215,14 +217,18 @@ function compileCreate(
   const fields = create.fields.map(need);
   for (const f of fields) if (f.generated) fail(`column "${f.name}" is set by the database`);
   for (const c of all.values()) {
-    if (!c.required) continue;
-    if (!fields.includes(c)) fail(`create needs "${c.name}": it is required and has no default`);
+    if (!c.required || fields.includes(c) || fills(r, c.name)) continue;
+    fail(
+      `create needs "${c.name}": it is required and has no default. Add it to fields or defaults`,
+    );
   }
+  // Left empty, a field with a default gets that.
+  const asked = fields.map((f) => (fills(r, f.name) ? { ...f, required: false } : f));
   return {
     label: "Create",
     description: `Add a record to ${r.label}.`,
     ...create,
-    input: formSchema(fields, true),
+    input: formSchema(asked, true),
   };
 }
 

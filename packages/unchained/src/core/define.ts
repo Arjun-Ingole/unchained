@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import type { Db, Row, Sql } from "../db/types.ts";
 import type { Extensions } from "./extend.ts";
+import type { Filling } from "./fill.ts";
 
 export type Role = string;
 
@@ -96,6 +97,13 @@ export interface ResourceDef {
   scope?: (human: Human) => Record<string, string | number | boolean> | null;
   /** Columns that hold another resource's key, e.g. { vendor_id: "vendors" }. */
   links?: Record<string, string>;
+  /**
+   * What new records get in columns that nobody typed in, when your app fills them and not the
+   * database, e.g. { id: cuid, created_at: now, status: "draft" }.
+   */
+  defaults?: Record<string, Filling>;
+  /** Set on every change and on new records, e.g. { updated_at: now }. */
+  touch?: Record<string, Filling>;
   /** Adding records. New records must be inside the person's own row scope. */
   create?: Omit<BuiltIn, "bulk"> & { fields: string[] };
   edit?: BuiltIn & { fields: string[] };

@@ -2,6 +2,7 @@ export type { Anchor } from "./core/anchor.ts";
 export * from "./core/define.ts";
 export { AppError } from "./core/errors.ts";
 export * from "./core/extend.ts";
+export { cuid, type Fill, type Filling, now, ulid, uuid } from "./core/fill.ts";
 export { Kernel } from "./core/kernel.ts";
 export { database } from "./db/database.ts";
 export { type ColumnInfo, type ForeignKey, readSchema, type TableInfo } from "./db/inspect.ts";

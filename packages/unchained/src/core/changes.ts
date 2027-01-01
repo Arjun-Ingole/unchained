@@ -6,6 +6,7 @@ import { human } from "./access.ts";
 import { CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction } from "./define.ts";
 import { AppError } from "./errors.ts";
+import { filled, newValues } from "./fill.ts";
 import { maskInput } from "./input.ts";
 import type { Links } from "./links.ts";
 import { submitRequest } from "./requests.ts";
@@ -89,7 +90,7 @@ export class Changes {
   private async insert(tx: Tx, { actor, resource: r, input }: Change) {
     const scope = this.rows.scopeValues(human(actor), r);
     if (!scope) throw new AppError("forbidden", OUTSIDE);
-    const record = await this.rows.insert(tx, r, { ...scope, ...input });
+    const record = await this.rows.insert(tx, r, newValues(r, { ...scope, ...input }));
     return { record, changes: this.rows.diff(r, {}, await this.inScope(tx, actor, r, record)) };
   }
 
@@ -100,19 +101,31 @@ export class Changes {
       throw new AppError("conflict", "This record changed since the request was made.");
     }
     const { $version, ...record } = before;
+    const touch = filled(r.touch, new Date());
+    let touched = !r.touch;
     await action.run({
       record,
       input,
       reason,
       requester: human(actor),
       sql: sqlTag(tx),
-      update: (values) => this.rows.update(tx, r, id, values),
+      update: async (values) => {
+        if (!Object.keys(values).length) return;
+        touched = true;
+        await this.rows.update(tx, r, id, { ...touch, ...values });
+      },
     });
     // Plain edits stay in scope. Other actions may move a record out of it, such as a hand-over.
     if (action === r.allActions.edit) await this.inScope(tx, actor, r, id);
     const params = new Params(r.dialect);
     const key = this.rows.equals(r, r.pk.name, id, params);
-    const [after] = await this.rows.select(tx, r, key, params);
+    const read = () => this.rows.select(tx, r, key, params);
+    let [after] = await read();
+    // The action changed the record with SQL of its own.
+    if (!touched && after && after.$version !== $version) {
+      await this.rows.update(tx, r, id, touch);
+      [after] = await read();
+    }
     return { record: id, changes: this.rows.diff(r, before, after ?? {}) };
   }
 
