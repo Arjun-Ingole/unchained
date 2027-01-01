@@ -142,3 +142,44 @@ test("a role that is only named for a field can be given to people", () => {
   const made = { ...def, resources: { only: { edit } as unknown as ResourceDef } };
   expect([...knownRoles(made)]).toEqual(["b", "pricing"]);
 });
+
+test("a file that waits is refused if its author lost a field, and deleted once it is decided", async () => {
+  const s = await setup((def) =>
+    change({
+      ...def,
+      resources: {
+        ...def.resources,
+        vendors: { ...(def.resources.vendors as ResourceDef), create: undefined } as never,
+      },
+    }),
+  );
+  const approval = { by: ["finance_lead"] };
+  const vendors = s.kernel.app.resources.get("vendors") as ResourceDef;
+  vendors.import = { access: ["finance"], approval };
+  const files = async () =>
+    (await s.systemPg.query<{ n: number }>("SELECT count(*)::int AS n FROM unchained.imports"))
+      .rows[0]?.n;
+  const send = async () => {
+    const f = file(["category"], ["2", "Travel"]);
+    const [row] = (await s.kernel.imports.check(s.priya, "vendors", f)).rows;
+    const rows = f.rows.map((x) => ({ ...x, version: row?.version ?? null }));
+    const sent = await s.kernel.imports.run(s.priya, "vendors", { file: { ...f, rows }, reason });
+    if (sent.status !== "pending") throw new Error("It should wait");
+    return sent.proposal;
+  };
+  const id = await send();
+  const edit = vendors.edit as NonNullable<ResourceDef["edit"]>;
+  edit.only = { ...edit.only, category: ["finance_lead"] };
+  await expect(s.kernel.approvals.decide(s.lena, id, true)).rejects.toThrow("no longer");
+  const values = async () => (await s.kernel.records.get(s.lena, "vendors", "2")).values;
+  expect((await values()).category).not.toBe("Travel");
+  // It can still be turned down, and only then is the file gone.
+  expect(await files()).toBe(1);
+  await s.kernel.approvals.decide(s.lena, id, false, "Ask someone who may change this");
+  expect(await files()).toBe(0);
+
+  edit.only = { ...edit.only, category: ["finance"] };
+  await s.kernel.approvals.decide(s.lena, await send(), true);
+  expect((await values()).category).toBe("Travel");
+  expect(await files()).toBe(0);
+});
