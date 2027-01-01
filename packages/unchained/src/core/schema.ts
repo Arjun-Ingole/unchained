@@ -1,3 +1,4 @@
+import { type Kind, kindOf } from "../db/inspect.ts";
 import type { Db } from "../db/types.ts";
 
 export interface Column {
@@ -5,7 +6,7 @@ export interface Column {
   label: string;
   /** The type without its length or precision: a cast to varchar(3) would silently cut values. */
   pgType: string;
-  kind: "text" | "number" | "boolean" | "date" | "datetime" | "enum" | "json";
+  kind: Kind;
   nullable: boolean;
   /** NOT NULL and nothing in the database fills it in. */
   required: boolean;
@@ -21,16 +22,6 @@ export const humanize = (s: string) =>
     .replace(/_/g, " ")
     .replace(/\bid\b/g, "ID")
     .replace(/^./, (c) => c.toUpperCase());
-
-function kindOf(type: string, isEnum: boolean): Column["kind"] {
-  if (isEnum) return "enum";
-  if (type === "boolean") return "boolean";
-  if (type === "date") return "date";
-  if (type.startsWith("timestamp") && !type.endsWith("[]")) return "datetime";
-  if (/^(smallint|integer|bigint|numeric|real|double precision)$/.test(type)) return "number";
-  if (type === "json" || type === "jsonb") return "json";
-  return "text";
-}
 
 /** Reads a table's columns from the database. Empty if the table doesn't exist. */
 export async function loadColumns(

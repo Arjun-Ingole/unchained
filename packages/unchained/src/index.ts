@@ -3,6 +3,7 @@ export * from "./core/define.ts";
 export { AppError } from "./core/errors.ts";
 export * from "./core/extend.ts";
 export { Kernel } from "./core/kernel.ts";
+export { type ColumnInfo, type ForeignKey, readSchema, type TableInfo } from "./db/inspect.ts";
 export { postgres } from "./db/postgres.ts";
 export type { Db, Row, Sql, Tx } from "./db/types.ts";
 export { type Auth, createHandler, google, type ServeOptions, serve } from "./server/index.ts";
