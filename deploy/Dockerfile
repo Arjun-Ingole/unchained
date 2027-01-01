@@ -1,12 +1,12 @@
 # Runs a project made with `bun run new`. Build it in the project's folder. See docs/deploying.md.
-FROM oven/bun:1.4.3-slim@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288 AS packages
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS packages
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY vendor ./vendor
 # Without "peer", it leaves out a second copy of Bun that a build tool asks for.
 RUN bun install --frozen-lockfile --production --omit=peer
 
-FROM oven/bun:1.4.3-slim@sha256:14a223fa35747ec728bce300ef85888bc5f7958164d15bbba6a54b22b52a3288
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d
 WORKDIR /app
 ENV NODE_ENV=production
 # Everything belongs to root, so the app can't change its own code.
