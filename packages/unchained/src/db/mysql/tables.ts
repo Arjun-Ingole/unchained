@@ -1,0 +1,140 @@
+import type { ColumnInfo, ForeignKey, TableInfo } from "../inspect.ts";
+import type { Tx } from "../types.ts";
+import { kindOf } from "./types.ts";
+
+interface ColumnRow {
+  table: string;
+  schema: string;
+  name: string;
+  type: string;
+  full: string;
+  nullable: string;
+  initial: string | null;
+  extra: string;
+  expression: string | null;
+}
+interface KeyRow {
+  table: string;
+  schema: string;
+  name: string;
+  column: string;
+  toSchema: string | null;
+  toTable: string | null;
+  toColumn: string | null;
+}
+
+const OWN = "('mysql', 'sys', 'information_schema', 'performance_schema')";
+
+/** Every table of the connection's database, or only the one at this path, also if it's a view. */
+export async function mysqlTables(tx: Tx, only?: string[]): Promise<TableInfo[]> {
+  const mariadb = await checkVersion(tx);
+  const [name, schema] = only?.toReversed() ?? [];
+  if (only && only.length > 2) return [];
+  const query = <T>(columns: string, from: string, order: string) =>
+    tx.query<T>(
+      `SELECT ${columns} FROM information_schema.${from}
+       WHERE x.TABLE_SCHEMA = ${schema ? "?" : "DATABASE()"} AND x.TABLE_SCHEMA NOT IN ${OWN}
+       ${name ? "AND x.TABLE_NAME = ?" : ""} ORDER BY x.TABLE_NAME, ${order}`,
+      [schema, name].filter((v) => v !== undefined),
+    );
+  const at = "x.TABLE_SCHEMA AS `schema`, x.TABLE_NAME AS `table`";
+  const tables = await query<{ schema: string; table: string; type: string; n: unknown }>(
+    `${at}, x.TABLE_TYPE AS type, x.TABLE_ROWS AS n`,
+    "TABLES x",
+    "x.TABLE_SCHEMA",
+  );
+  const columns = await query<ColumnRow>(
+    `${at}, x.COLUMN_NAME AS name, x.DATA_TYPE AS type, x.COLUMN_TYPE AS full,
+     x.IS_NULLABLE AS nullable, x.COLUMN_DEFAULT AS initial, x.EXTRA AS extra,
+     x.GENERATION_EXPRESSION AS expression`,
+    "COLUMNS x",
+    "x.ORDINAL_POSITION",
+  );
+  const keys = await query<KeyRow>(
+    `${at}, x.CONSTRAINT_NAME AS name, x.COLUMN_NAME AS \`column\`,
+     x.REFERENCED_TABLE_SCHEMA AS toSchema, x.REFERENCED_TABLE_NAME AS toTable,
+     x.REFERENCED_COLUMN_NAME AS toColumn`,
+    "KEY_COLUMN_USAGE x",
+    "x.CONSTRAINT_NAME, x.ORDINAL_POSITION",
+  );
+  // MariaDB stores JSON as text with a check, and that check is all that tells them apart.
+  const checks = mariadb
+    ? await tx.query<{ table: string; rule: string }>(
+        `SELECT TABLE_NAME AS \`table\`, CHECK_CLAUSE AS rule FROM information_schema.CHECK_CONSTRAINTS
+         WHERE CONSTRAINT_SCHEMA = ${schema ? "?" : "DATABASE()"}`,
+        schema ? [schema] : [],
+      )
+    : [];
+  return tables
+    .filter((t) => name || t.type.endsWith("TABLE"))
+    .map((t) => {
+      const json = checks.filter((c) => c.table === t.table).map((c) => c.rule.toLowerCase());
+      const own = keys.filter((k) => k.table === t.table);
+      return {
+        schema: t.schema,
+        name: t.table,
+        columns: columns
+          .filter((c) => c.table === t.table)
+          .map((c) =>
+            describe(c, mariadb, json.includes(`json_valid(\`${c.name}\`)`.toLowerCase())),
+          ),
+        primaryKey: own.filter((k) => k.name === "PRIMARY").map((k) => k.column),
+        foreignKeys: foreignKeys(own),
+        estimatedRows: t.n === null ? null : Number(t.n),
+      };
+    })
+    .toSorted((a, b) => Number(b.name === name) - Number(a.name === name));
+}
+
+/** Older versions lack the byte by byte collation, without which scopes would match too much. */
+async function checkVersion(tx: Tx): Promise<boolean> {
+  const [row] = await tx.query<{ version: string }>("SELECT VERSION() AS version");
+  const version = row?.version ?? "";
+  // Some MariaDB versions put 5.5.5- in front of their own version.
+  const [major = 0, minor = 0, patch = 0] = version
+    .replace(/^5\.5\.5-/, "")
+    .split(/[.-]/)
+    .map(Number);
+  const mariadb = /mariadb/i.test(version);
+  const number = major * 10_000 + minor * 100 + patch;
+  if (number < (mariadb ? 100_600 : 80_019)) {
+    throw new Error(`MySQL 8.0.19 or MariaDB 10.6 is the oldest that works. This is ${version}.`);
+  }
+  return mariadb;
+}
+
+function describe(c: ColumnRow, mariadb: boolean, json: boolean): ColumnInfo {
+  const short = /^(tinyint|bit)\(1\)$/.test(c.full) ? c.full : c.type;
+  const type = json ? "json" : / unsigned/.test(c.full) ? `${short} unsigned` : short;
+  const generated = /GENERATED/.test(c.extra) && !/DEFAULT_GENERATED/.test(c.extra);
+  const initial = mariadb && c.initial === "NULL" ? null : c.initial;
+  return {
+    name: c.name,
+    type,
+    kind: kindOf(type),
+    nullable: c.nullable === "YES",
+    hasDefault: !generated && (initial !== null || /auto_increment/.test(c.extra)),
+    generated,
+    ...(type === "enum" ? { options: choices(c.full) } : {}),
+  };
+}
+
+const ESCAPES: Record<string, string> = { "0": "\0", n: "\n", r: "\r", Z: "\x1a" };
+/** Reads enum('a','it''s'). */
+const choices = (full: string) =>
+  [...full.matchAll(/'((?:[^'\\]|''|\\.)*)'/gs)].map(([, text = ""]) =>
+    text.replace(/''|\\(.)/gs, (_, escaped) => (escaped ? (ESCAPES[escaped] ?? escaped) : "'")),
+  );
+
+function foreignKeys(keys: KeyRow[]): ForeignKey[] {
+  const found = new Map<string, ForeignKey>();
+  for (const k of keys) {
+    if (!k.toTable || !k.toColumn) continue;
+    const table = k.toSchema === k.schema ? k.toTable : `${k.toSchema}.${k.toTable}`;
+    const key = found.get(k.name) ?? { columns: [], table, references: [] };
+    found.set(k.name, key);
+    key.columns.push(k.column);
+    key.references.push(k.toColumn);
+  }
+  return [...found.values()];
+}
