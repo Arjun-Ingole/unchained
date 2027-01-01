@@ -26,6 +26,8 @@ const vendors = resource({
   },
   archive: { set: { status: "inactive" }, access: ["finance", "finance_lead"], bulk: true },
   export: { access: ["finance_lead"] },
+  // New vendors in a file need the same approval as those added one by one.
+  import: { access: ["finance", "finance_lead"] },
 });
 
 const invoices = resource({
@@ -51,6 +53,7 @@ const invoices = resource({
     bulk: true,
   },
   export: { access: ["finance", "finance_lead"] },
+  import: { access: ["finance", "finance_lead"] },
   actions: {
     hold: action({
       label: "Put on hold",
