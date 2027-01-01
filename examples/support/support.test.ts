@@ -84,14 +84,19 @@ describe("a credit", () => {
   });
 
   test("can name an invoice, but only one of theirs", async () => {
-    const invoice = await first("invoices", { status: "paid" });
+    // Without credit yet, because more would need a lead.
+    const without = await mina.list("workspaces", {
+      ...{ filters: { credit_balance: "0" }, limit: 100 },
+    });
+    const invoice = await first("invoices", { workspace_id: { in: without.map((w) => w.id) } });
     const workspace = String(invoice.values.workspace_id);
     const give = (id: string, invoice_id: string) =>
       mina.run("workspaces", id, "give_credit", { amount: 5, note: "Sorry", invoice_id });
     await give(workspace, invoice.id);
     const [credit] = await mina.list("credits", { filters: { invoice_id: invoice.id } });
     expect(credit?.values).toMatchObject({ workspace_id: workspace, given_by: "Mina Sol" });
-    const other = await first("workspaces", { name: { not: credit?.links.workspace_id?.title } });
+    const name = { not: String(credit?.links.workspace_id?.title) };
+    const other = await first("workspaces", { credit_balance: "0", name });
     await expect(give(other.id, invoice.id)).rejects.toThrow("another workspace");
     await expect(give(workspace, crypto.randomUUID())).rejects.toThrow("For an invoice: not found");
   });
