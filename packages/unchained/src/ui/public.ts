@@ -4,6 +4,8 @@
  */
 export * from "./components/index.ts";
 export { PageActions } from "./features/pages/custom-page.tsx";
+export { type Command, useCommands } from "./lib/commands.ts";
 export { compact, count, day, digits, relative, time, words } from "./lib/format.ts";
 export * from "./lib/hooks.ts";
 export { guardLeaving } from "./lib/router.ts";
+export type { FullRecord, RecordView, Resource } from "./lib/types.ts";
