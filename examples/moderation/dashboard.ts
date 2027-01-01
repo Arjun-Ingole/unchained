@@ -1,0 +1,73 @@
+import type { DashboardDef } from "unchained";
+
+export const overview: DashboardDef = {
+  label: "Overview",
+  description: "How much is waiting, and what it is about.",
+  read: ["moderator"],
+  widgets: [
+    {
+      kind: "number",
+      label: "Posts to review",
+      resource: "posts",
+      measure: "count",
+      filters: { open_reports_count: { gt: "0" } },
+    },
+    {
+      kind: "number",
+      label: "Open reports",
+      resource: "reports",
+      measure: "count",
+      filters: { status: "open" },
+    },
+    {
+      kind: "number",
+      label: "Posts removed",
+      resource: "posts",
+      measure: "count",
+      filters: { status: "removed" },
+    },
+    {
+      kind: "number",
+      label: "Users banned",
+      resource: "users",
+      measure: "count",
+      filters: { status: "banned" },
+    },
+    {
+      kind: "line",
+      label: "Reports",
+      resource: "reports",
+      measure: "count",
+      groupBy: "created_at",
+      interval: "week",
+    },
+    {
+      kind: "bar",
+      label: "What open reports are about",
+      resource: "reports",
+      measure: "count",
+      groupBy: "reason",
+      filters: { status: "open" },
+    },
+    {
+      kind: "table",
+      label: "Reported by the most people",
+      resource: "posts",
+      columns: ["title", "user_id", "open_reports_count", "created_at"],
+      filters: { open_reports_count: { gt: "0" } },
+      sort: "open_reports_count",
+      dir: "desc",
+      limit: 6,
+    },
+    {
+      kind: "table",
+      label: "Warned again and again",
+      resource: "users",
+      columns: ["username", "warnings_count", "created_at"],
+      filters: { status: "active", warnings_count: { gte: "2" } },
+      sort: "warnings_count",
+      dir: "desc",
+      limit: 6,
+    },
+  ],
+};
