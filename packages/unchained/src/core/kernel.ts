@@ -77,7 +77,7 @@ export class Kernel {
     const links = new Links(this.access, rows);
     this.records = new Records(this.access, rows, links, store);
     this.calls = new ServiceCalls(store);
-    const changes = new Changes(rows, links, this.calls, store);
+    const changes = new Changes(app, rows, links, this.calls, store);
     this.actions = new Actions(this.access, rows, changes, store);
     const endpointChanges = new EndpointChanges(app, rows, this.calls, store);
     this.endpoints = new Endpoints(app, this.access, rows, endpointChanges, store);

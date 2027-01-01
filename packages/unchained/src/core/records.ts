@@ -1,6 +1,6 @@
 import { Params } from "../db/dialect.ts";
 import type { Tx } from "../db/types.ts";
-import { auditActor } from "../store/audit.ts";
+import { type AuditEntry, auditActor } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
 import type { Access } from "./access.ts";
 import { type Aggregate, type AggregateQuery, aggregate } from "./aggregate.ts";
@@ -181,11 +181,19 @@ export class Records {
     return { ...this.rows.view(actor, r, row, true), links, actions };
   }
 
-  async history(actor: Human, name: string, id: string) {
+  async history(actor: Human, name: string, id: string): Promise<AuditEntry[]> {
     const r = this.access.resource(actor, name);
     // Throws unless the person may see this record.
     const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
-    return this.store.audit.list({ resource: name, record: keyOf(r, row), limit: 50 });
+    const entries = await this.store.audit.list({
+      ...{ resource: name, record: keyOf(r, row), limit: 50 },
+    });
+    // What was added elsewhere is only for people who may read that.
+    const readable = new Set(this.access.readable(actor).map((x) => x.name));
+    return entries.map(({ added, ...e }) => {
+      const open = added?.filter((x) => readable.has(x.resource));
+      return open?.length ? { ...e, added: open } : e;
+    });
   }
 
   /** Filters on sensitive columns were refused by now, so what was asked for can be logged. */

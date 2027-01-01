@@ -40,12 +40,15 @@ export const products = resource({
         change: z.number().int().min(-1000).max(1000).describe("Change, such as 20 or -3"),
         cause: z.enum(["delivery", "count", "damaged"]),
       }),
-      run: async ({ record, input, requester, sql, update }) => {
+      run: async ({ record, input, requester, insert, update }) => {
         const stock = Number(record.stock) + input.change;
         if (stock < 0) throw new AppError("invalid", `There are only ${record.stock} in stock.`);
         await update({ stock });
-        await sql`INSERT INTO stock_movements (product_id, change, cause, made_by)
-                  VALUES (${record.id}, ${input.change}, ${input.cause}, ${requester.name})`;
+        await insert("stock_movements", {
+          ...input,
+          product_id: record.id,
+          made_by: requester.name,
+        });
       },
     }),
   },

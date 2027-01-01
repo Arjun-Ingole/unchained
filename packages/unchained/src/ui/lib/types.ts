@@ -56,6 +56,7 @@ export interface AuditEntry {
   reason?: string;
   input?: unknown;
   changes?: Record<string, { from: unknown; to: unknown }>;
+  added?: { resource: string; record: string }[];
   proposal?: string;
   approvedBy?: string;
   operation?: string;

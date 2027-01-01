@@ -21,6 +21,8 @@ export interface Done<T> {
   result: T;
   /** Added to the "succeeded" entry. */
   outcome?: Pick<AuditEvent, "record" | "changes" | "detail">;
+  /** Records the change added elsewhere. Each gets an entry of its own. */
+  added?: Required<Pick<AuditEvent, "resource" | "record" | "changes" | "detail">>[];
   /** Entries for other records that were changed too. */
   also?: AuditEvent[];
   /** What to tell the person. Kept with the outcome. */
@@ -97,9 +99,17 @@ interface Approved {
 }
 
 /** What to log, and to save with the request, about a change that worked. */
-export function succeeded(base: Event, { outcome = {}, also = [], reply }: Done<unknown>) {
+export function succeeded(base: Event, done: Done<unknown>) {
+  const { outcome = {}, added = [], also = [], reply } = done;
   const detail = reply?.message ? { detail: reply.message } : {};
-  const events: AuditEvent[] = [{ ...base, ...outcome, ...detail, kind: "succeeded" }, ...also];
+  const made = added.map(({ resource, record }) => ({ resource, record }));
+  // Only the change itself answers the request.
+  const { proposal: _, ...shared } = base;
+  const events: AuditEvent[] = [
+    { ...base, ...outcome, ...detail, ...(made.length && { added: made }), kind: "succeeded" },
+    ...added.map((a): AuditEvent => ({ ...shared, ...a, action: "create", kind: "succeeded" })),
+    ...also,
+  ];
   return { events, about: { record: outcome.record, note: reply?.message, link: reply?.link } };
 }
 

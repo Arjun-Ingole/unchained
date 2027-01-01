@@ -37,9 +37,8 @@ export const workspaces = resource({
         when: ({ record, input }) =>
           Number(record.credit_balance) + Number(input.amount) > CREDIT_LIMIT,
       },
-      run: async ({ record, input, requester, sql }) => {
-        await sql`INSERT INTO credits (workspace_id, amount, note, given_by)
-                  VALUES (${record.id}, ${input.amount}, ${input.note}, ${requester.name})`;
+      run: async ({ record, input, requester, insert, sql }) => {
+        await insert("credits", { ...input, workspace_id: record.id, given_by: requester.name });
         await sql`UPDATE workspaces SET credit_balance = credit_balance + ${input.amount}
                   WHERE id = ${record.id}`;
       },

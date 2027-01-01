@@ -38,6 +38,11 @@ export interface ActionContext<I = Record<string, unknown>, R = unknown> {
   sql: Sql;
   /** Updates the current record. Column names are checked against the table. */
   update(values: Row): Promise<void>;
+  /**
+   * Adds a record to a resource in the same database and returns its key. Unlike a row added with
+   * `sql`, it is in the history of both records, and gets the `defaults` of its resource.
+   */
+  insert(resource: string, values: Row): Promise<string>;
   /** What `call.send` returned. */
   result: R;
   /**

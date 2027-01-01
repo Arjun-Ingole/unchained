@@ -54,6 +54,8 @@ export interface AuditEvent {
   reason?: string;
   input?: unknown;
   changes?: Record<string, { from: unknown; to: unknown }>;
+  /** Records of other resources that the change added. */
+  added?: { resource: string; record: string }[];
   proposal?: string;
   approvedBy?: string;
   /** Left out of entries from before approvers were recorded by id. */

@@ -50,6 +50,7 @@ The person fills in the form and a reason, and the action runs or becomes a requ
 | `reason` | Why |
 | `requester` | Who asked: `id`, `email`, `name`, `roles`. For an agent's request, its owner |
 | `update()` | Changes this record. It can set any column of the table, listed or not |
+| `insert(resource, values)` | Adds a record to another resource in the same database, and returns its key |
 | `sql` | Runs SQL on the same database. Every `${value}` is sent as a parameter, never as text |
 | `result`, `key` | For a [call to another service](service-calls.md): its answer, and the key that was sent |
 
@@ -58,6 +59,7 @@ Large and decimal numbers are text, so no digit is lost. Write `Number(record.to
 - **All or nothing.** Everything in `run` is one transaction. If it throws, nothing is saved, and the log says it failed.
 - **Say what went wrong with `AppError`.** People see its message. For any other error they get a reference number, and the details go to the server's log.
 - **Say what was done,** if you like: return `{ message: "…" }`, and a `link` with a `label` and a `url`. Both are kept in the log, so no secrets.
+- **Add records with `insert()`, not `sql`,** if the table is a resource: `await insert("notes", { body: input.note, customer_id: record.id })`. The log can't see what `sql` adds. With `insert()`, the history of both records shows it, and the resource's [`defaults`](tables.md#keys-and-times-your-app-fills-in) apply.
 - **Be quick.** Database servers stop a statement after 10 seconds, and the record stays locked while `run` works.
 
 ## Options
@@ -130,6 +132,6 @@ Sending the money back, sending an email, changing something in your own API: a 
 
 ## The audit log
 
-Each change is logged before it starts and after it ends: who, what, why, the values before and after, and who approved it. Attempts that were refused are there too. Every record shows its own history. Auditors see everything and can filter and export it.
+Each change is logged before it starts and after it ends: who, what, why, the values before and after, and who approved it. Attempts that were refused are there too. Every record shows its own history, with what each action was given and the records it added. Auditors see everything and can filter and export it.
 
 Entries can't be changed or removed through the app or by ordinary SQL, and each is signed together with the one before it. "Verify" in the audit log finds entries that someone altered. To also notice when the newest ones were cut off, [keep checkpoints elsewhere](deploying.md#proof-that-the-audit-log-is-complete).

@@ -18,9 +18,13 @@ export const users = resource({
       access: ["moderator"],
       input: z.object({ message: z.string().min(1).max(500) }),
       available: (user) => user.status === "active",
-      run: async ({ record, input, requester, sql }) => {
-        await sql`INSERT INTO warnings (user_id, message, given_by, created_at)
-                  VALUES (${record.id}, ${input.message}, ${requester.name}, ${new Date()})`;
+      run: async ({ record, input, requester, insert, sql }) => {
+        await insert("warnings", {
+          ...input,
+          user_id: record.id,
+          given_by: requester.name,
+          created_at: new Date(),
+        });
         await sql`UPDATE users SET warnings_count = warnings_count + 1 WHERE id = ${record.id}`;
       },
     }),

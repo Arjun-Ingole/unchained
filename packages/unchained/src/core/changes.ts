@@ -5,7 +5,7 @@ import type { Sent } from "../store/calls.ts";
 import type { Store } from "../store/index.ts";
 import { human } from "./access.ts";
 import { targetOf } from "./call-target.ts";
-import { CREATE, type Resource, type Rule } from "./compile.ts";
+import { type App, CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction, Reply } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import { newValues } from "./fill.ts";
@@ -42,6 +42,7 @@ export const OUTSIDE = "This would put the record outside your own access.";
 /** Making changes, or saving them for approval. Permissions were checked by the caller. */
 export class Changes {
   constructor(
+    private app: App,
     private rows: Rows,
     private links: Links,
     private calls: ServiceCalls,
@@ -187,6 +188,7 @@ export class Changes {
     const { actor, ...given } = ctx;
     const id = keyOf(r, before);
     let touched = !r.touch;
+    const added: { to: Resource; id: string }[] = [];
     const returned = await a.run?.({
       ...given,
       record,
@@ -195,6 +197,15 @@ export class Changes {
       update: async (values) => {
         touched ||= Object.keys(values).length > 0;
         await this.rows.update(tx, r, id, values);
+      },
+      insert: async (name, values) => {
+        const to = this.app.resources.get(name);
+        if (!to || to.conn !== r.conn) {
+          throw new Error(`"${a.label}" can't add to "${name}", which isn't in the same database`);
+        }
+        const made = await this.rows.insert(tx, to, newValues(to, values));
+        added.push({ to, id: made });
+        return made;
       },
     });
     // Plain edits stay in scope. Other actions may move a record out of it, such as a hand-over.
@@ -207,7 +218,16 @@ export class Changes {
     }
     const changes = this.rows.diff(r, before, after);
     const reply = replyOf(returned);
-    return { result: { record: id, reply }, outcome: { record: id, changes }, reply };
+    const elsewhere: Done<Changed>["added"] = [];
+    for (const { to, id } of added) {
+      const about = { resource: to.name, record: id, detail: `Added by “${a.label}”` };
+      const made = await this.reread(tx, to, id);
+      elsewhere.push({ ...about, changes: this.rows.diff(to, {}, made) });
+    }
+    return {
+      ...{ result: { record: id, reply }, outcome: { record: id, changes }, reply },
+      added: elsewhere,
+    };
   }
 
   /** Reads a record just written. Throws, which undoes the change, if the actor can't see it. */

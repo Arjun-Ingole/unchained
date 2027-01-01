@@ -34,9 +34,8 @@ export const customers = resource({
         topic: z.enum(["billing", "bug", "how_to", "account"]),
         body: z.string().min(1).max(2000).describe("Note"),
       }),
-      run: async ({ record, input, requester, sql }) => {
-        await sql`INSERT INTO support_notes (user_id, topic, body, author)
-                  VALUES (${record.id}, ${input.topic}, ${input.body}, ${requester.name})`;
+      run: async ({ record, input, requester, insert }) => {
+        await insert("notes", { ...input, user_id: record.id, author: requester.name });
       },
     }),
     deactivate: action({
