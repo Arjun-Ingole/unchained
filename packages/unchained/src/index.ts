@@ -1,5 +1,6 @@
 export type { Anchor } from "./core/anchor.ts";
 export * from "./core/define.ts";
+export type { Display } from "./core/display.ts";
 export { AppError } from "./core/errors.ts";
 export * from "./core/extend.ts";
 export { cuid, type Fill, type Filling, now, ulid, uuid } from "./core/fill.ts";

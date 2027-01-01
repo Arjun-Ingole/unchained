@@ -11,7 +11,7 @@ import {
 import type { Column } from "../lib/types.ts";
 import { Address, Picture } from "./address.tsx";
 import { Badge } from "./badge.tsx";
-import { Status } from "./status.tsx";
+import { ChoiceLabel } from "./status.tsx";
 
 function amount(c: Column, text: string, record: Record<string, unknown> | undefined): string {
   const { format } = c;
@@ -51,7 +51,7 @@ export function Value({
   const s = text(value);
   switch (column?.kind) {
     case "enum":
-      return <Status value={s} label={optionLabel(column, s)} />;
+      return <ChoiceLabel of={column} value={s} />;
     case "boolean":
       return <>{value === true || s === "true" ? "Yes" : "No"}</>;
     case "date":

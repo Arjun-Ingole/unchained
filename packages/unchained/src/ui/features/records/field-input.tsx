@@ -78,7 +78,7 @@ export function FieldInput({
     const options = f.options?.map((o) => ({
       value: o,
       label: optionLabel(f, o),
-      icon: <Status value={optionLabel(f, o)} label="" />,
+      ...(f.tones ? { icon: <Status value={o} label="" tone={f.tones[o] ?? "none"} /> } : {}),
     })) ?? [
       { value: "true", label: "Yes" },
       { value: "false", label: "No" },

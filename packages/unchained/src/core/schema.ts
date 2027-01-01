@@ -2,6 +2,7 @@ import type { ColumnInfo } from "../db/inspect.ts";
 import type { Db, Row } from "../db/types.ts";
 import type { ResourceDef } from "./define.ts";
 import { describeColumn, type Format } from "./display.ts";
+import type { Tone } from "./status.ts";
 
 export interface Column extends ColumnInfo {
   label: string;
@@ -9,6 +10,8 @@ export interface Column extends ColumnInfo {
   format?: Format;
   /** What to call each of the options, where that differs from the stored value. */
   optionLabels?: Record<string, string>;
+  /** For choices that are a status: how good each one is. */
+  tones?: Record<string, Tone>;
   /** NOT NULL and nothing in the database fills it in. */
   required: boolean;
 

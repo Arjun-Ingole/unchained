@@ -1,5 +1,6 @@
 import type { ResourceDef } from "./define.ts";
 import type { Column } from "./schema.ts";
+import { type Statuses, tonesOf } from "./status.ts";
 
 /**
  * How a column looks:
@@ -25,6 +26,11 @@ export interface Display {
   /** What someone needs to know to fill it in or read it. Shown with the column and its field. */
   help?: string;
   format?: Format;
+  /**
+   * For choices: which are good, bad, done or waiting, where the guess from their names is wrong.
+   * False if they aren't a status.
+   */
+  status?: false | Statuses;
 }
 
 /** A list of choices, or what to call each stored value, e.g. { 0: "Open", 1: "Closed" }. */
@@ -46,7 +52,9 @@ export function describeColumn(c: Column, def: Def): Column {
     if (!Array.isArray(choices)) shown.optionLabels = choices;
     if (c.kind !== "list") shown.kind = "enum";
   }
-  return { ...c, ...shown };
+  const made = { ...c, ...shown };
+  const tones = made.kind === "enum" ? tonesOf(made, display?.status) : null;
+  return tones ? { ...made, tones } : made;
 }
 
 const CURRENCY = /^[A-Z]{3}$/;
@@ -62,8 +70,9 @@ export function checkDisplay(
     if (!c.options?.length) fail(`choices of "${col}" is empty`);
     if (!["enum", "list"].includes(c.kind) || c.generated) fail(`"${col}" can't have choices`);
   }
-  for (const [col, { format }] of Object.entries(r.display ?? {})) {
+  for (const [col, { format, status }] of Object.entries(r.display ?? {})) {
     const c = need(col);
+    if (status !== undefined) checkStatus(c, status || {}, fail);
     if (!format) continue;
     const numeric = typeof format === "object" || format === "percent" || format === "fraction";
     if (c.kind !== (numeric ? "number" : "text")) {
@@ -76,6 +85,14 @@ export function checkDisplay(
       fail(`the currency of "${col}" is in "${currency}", so list that in columns`);
     }
   }
+}
+
+function checkStatus(c: Column, status: Statuses, fail: (message: string) => never): void {
+  if (c.kind !== "enum") fail(`"${c.name}" has no choices, so it can't be a status`);
+  const values = Object.values(status).flat();
+  const unknown = values.find((v) => !c.options?.includes(v));
+  if (unknown !== undefined) fail(`"${unknown}" isn't one of the choices of "${c.name}"`);
+  if (new Set(values).size < values.length) fail(`a choice of "${c.name}" has two statuses`);
 }
 
 /**

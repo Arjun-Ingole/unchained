@@ -8,6 +8,7 @@ import {
   Button,
   Changes,
   Chip,
+  ChoiceLabel,
   type Direction,
   Empty,
   Kbd,
@@ -81,6 +82,7 @@ export function DisplayExamples() {
         {STATES.map((s) => (
           <Status key={s} value={s} />
         ))}
+        <ChoiceLabel of={{}} value="team_plan" />
       </Example>
       <Example name="Badges">
         <Badge>12</Badge>

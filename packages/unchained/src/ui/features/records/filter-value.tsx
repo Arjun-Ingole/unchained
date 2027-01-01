@@ -3,13 +3,12 @@ import type { Operator } from "../../../core/filters.ts";
 import {
   Checkbox,
   Chip,
+  ChoiceLabel,
   Combobox,
   Icon,
   NumberField,
-  Status,
   TextField,
 } from "../../components/index.ts";
-import { optionLabel } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
 import { FilterDate } from "./filter-date.tsx";
 import type { Titles } from "./filters.ts";
@@ -33,7 +32,7 @@ export function Options({
   const options = c.kind === "boolean" ? ["true", "false"] : (c.options ?? []);
   const label = (o: string) => {
     if (c.kind === "boolean") return o === "true" ? "Yes" : "No";
-    return <Status value={o} label={optionLabel(c, o)} />;
+    return <ChoiceLabel of={c} value={o} />;
   };
   return (
     <div className="-mx-1 max-h-64 overflow-y-auto">

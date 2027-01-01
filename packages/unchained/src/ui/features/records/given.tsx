@@ -14,6 +14,7 @@ const asColumn = (f: Field): Column => ({
   ...{ sensitive: !!f.hidden, primary: false, operators: [], sortable: false },
   ...(f.options ? { options: f.options } : {}),
   ...(f.optionLabels ? { optionLabels: f.optionLabels } : {}),
+  ...(f.tones ? { tones: f.tones } : {}),
   ...(f.format ? { format: f.format } : {}),
 });
 

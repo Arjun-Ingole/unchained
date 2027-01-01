@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { Checkbox, Chip, Field, Status, TextField } from "../../components/index.ts";
-import { optionLabel } from "../../lib/format.ts";
+import { Checkbox, Chip, ChoiceLabel, Field, TextField } from "../../components/index.ts";
 import type { Field as FieldInfo } from "../../lib/types.ts";
 import { itemsOf } from "./form.ts";
 
@@ -36,7 +35,7 @@ export function ListInput({
               key={o}
               checked={items.includes(o)}
               onChange={(on) => save(on ? [...items, o] : items.filter((x) => x !== o))}
-              label={<Status value={o} label={optionLabel(f, o)} />}
+              label={<ChoiceLabel of={f} value={o} />}
               disabled={disabled}
             />
           ))}

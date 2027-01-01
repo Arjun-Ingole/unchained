@@ -45,6 +45,19 @@ SQL in an endpoint, other than `update()`, sets neither.
 
 Enums are recognised, and so are checks that only list values: `CHECK (status IN ('open', 'closed'))`. For anything else, list them in `choices`. For numbers or codes, give what each stored value is called. Records that hold another value stay as they are and still show it.
 
+### A status
+
+Choices that say how something is going get a coloured circle: green for `active`, blue and filled for `paid`, yellow for `pending`, red for `failed`. They are recognised by their names. Others, such as roles, plans and categories, are plain text. Where the guess is wrong, say so:
+
+<!-- in: orders -->
+```ts
+display: {
+  status: { status: { waiting: ["open"], done: ["paid"], bad: ["refunded"] } },
+},
+```
+
+The groups are `good`, `done`, `waiting` and `bad`. A value in none of them gets a grey circle. `status: false` takes the circles away.
+
 ## Lists
 
 Postgres columns such as `text[]`, `integer[]` and lists of an enum can be edited, and filtered by an exact item. Other lists, such as `date[]`, are only shown. In other databases, lists are usually JSON, which is edited as JSON.

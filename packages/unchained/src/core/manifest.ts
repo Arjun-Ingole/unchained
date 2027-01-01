@@ -10,6 +10,7 @@ import type { Kernel } from "./kernel.ts";
 import { inputLinks } from "./links.ts";
 import { relatedLists } from "./related.ts";
 import { type Column, humanize } from "./schema.ts";
+import { type Tone, tonesOf } from "./status.ts";
 
 export interface Field {
   name: string;
@@ -25,6 +26,8 @@ export interface Field {
   options?: string[];
   /** What to call the choices, where that differs. */
   optionLabels?: Record<string, string>;
+  /** How good each choice is, if they are a status. */
+  tones?: Record<string, Tone>;
   /** What someone needs to know to fill it in. */
   help?: string;
   format?: Format;
@@ -101,6 +104,8 @@ export function fields(r: Resource, a: Rule): Field[] {
     const link = linked.get(name)?.name;
     const column = r.all.get(name);
     const options = s.enum ?? s.items?.enum;
+    const tones =
+      column?.kind === "enum" ? column.tones : tonesOf({ name, options: options ?? [] });
     const numeric = /^(number|integer)$/.test(String(s.items?.type ?? s.type));
     return {
       name,
@@ -112,6 +117,7 @@ export function fields(r: Resource, a: Rule): Field[] {
       ...(s.type === "array" && (numeric || column?.items === "number") ? { numbers: true } : {}),
       ...(options ? { options } : {}),
       ...(options && column?.optionLabels ? { optionLabels: column.optionLabels } : {}),
+      ...(options && tones ? { tones } : {}),
       ...(column?.help ? { help: column.help } : {}),
       ...(column?.format ? { format: column.format } : {}),
       ...(link ? { link } : {}),
@@ -216,6 +222,7 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
       sortable: !c.sensitive && !c.compute,
       ...(c.options ? { options: c.options } : {}),
       ...(c.optionLabels ? { optionLabels: c.optionLabels } : {}),
+      ...(c.tones ? { tones: c.tones } : {}),
       ...(c.help ? { help: c.help } : {}),
       ...(c.format ? { format: c.format } : {}),
       ...(c.format === "image" ? { imageHosts: kernel.app.imageHosts ?? [] } : {}),

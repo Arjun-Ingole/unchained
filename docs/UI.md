@@ -108,7 +108,7 @@ export function ExportsPage() {
 
 - `Table` `label, stale?` with `TableHead`, `Th` `sorted?, onSort?, align?`, `Tr` `current?, cursor?, selected?, onOpen?`, `Td` `align?`. Put it straight inside the scrolling element. With `onOpen`, also put a `Link` in the first cell.
 - `useSelection(ids)` with `SelectAllTh` and `SelectTd` for ticking rows; Shift-click takes a range. `set(ids)` selects exactly those.
-- `Value` `column, value, record?, exact?` for anything from a record; `exact` adds the time of day, and `record` holds its other values, such as the currency. `Status` `value, label?`, `Changes` `changes, columns?, show?`, `When` `at`, `Actor` `actor`.
+- `Value` `column, value, record?, exact?` for anything from a record; `exact` adds the time of day, and `record` holds its other values, such as the currency. `Status` `value, label?, tone?`, and `ChoiceLabel` `of, value` for a column's choices: a status gets a circle, a role or a plan doesn't. `Changes` `changes, columns?, show?`, `When` `at`, `Actor` `actor`.
 - `Data` `value` shows data of any shape, such as the input of an endpoint.
 - `Badge` `tone?`, `Chip` `label?, value, onRemove?` for filters, `Avatar` `name, agent?, size?`, `Kbd` `keys`, `Tabs` `label, value, onChange, options, children`.
 
