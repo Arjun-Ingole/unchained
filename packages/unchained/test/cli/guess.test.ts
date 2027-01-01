@@ -111,6 +111,15 @@ describe("choosing tables", () => {
   const chosen = (tables: TableInfo[]) =>
     candidates(tables).flatMap((c) => (c.selected ? [c.name] : []));
 
+  test("puts a table that joins others after them", () => {
+    const to = (name: string) => ({ columns: [name], table: name, references: ["id"] });
+    const items = table("items", {
+      ...{ primaryKey: ["orders", "products"], columns: [column("orders"), column("products")] },
+      foreignKeys: [to("orders"), to("products")],
+    });
+    expect(chosen([items, table("orders"), table("products")]).at(-1)).toBe("items");
+  });
+
   test("leaves out what frameworks keep and what can't be used, and says why", () => {
     const own = [
       "schema_migrations",

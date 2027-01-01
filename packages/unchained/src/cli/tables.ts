@@ -81,8 +81,16 @@ export function candidates(tables: TableInfo[]): Candidate[] {
     return { table, name: tableName(table), problem, note, rank: importance(table, tables) };
   });
   const group = (c: (typeof rated)[number]) => (c.problem ? 2 : c.note ? 1 : 0);
+  // A table that only joins others says little without them.
+  const joins = (c: (typeof rated)[number]) => Number(c.table.primaryKey.length > 1);
   return rated
-    .toSorted((a, b) => group(a) - group(b) || b.rank - a.rank || a.name.localeCompare(b.name))
+    .toSorted(
+      (a, b) =>
+        group(a) - group(b) ||
+        joins(a) - joins(b) ||
+        b.rank - a.rank ||
+        a.name.localeCompare(b.name),
+    )
     .map(({ rank: _, ...c }, i) => ({ ...c, selected: !c.problem && !c.note && i < PRESELECT }));
 }
 
