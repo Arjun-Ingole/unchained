@@ -12,6 +12,7 @@ import { People, peopleSchema } from "./people.ts";
 import { Proposals, proposalsSchema } from "./proposals.ts";
 import { Sessions, sessionsSchema } from "./sessions.ts";
 import { SignIns, signInsSchema } from "./signins.ts";
+import { Views, viewsSchema } from "./views.ts";
 
 /** Created in order on every start, so each statement must be safe to repeat. */
 const SCHEMA = [
@@ -29,6 +30,7 @@ const SCHEMA = [
   ...auditSchema,
   ...notificationsSchema,
   ...oauthSchema,
+  ...viewsSchema,
 ];
 
 /** Unchained's own records. Kept apart from your databases, whose schema is never changed. */
@@ -46,6 +48,7 @@ export class Store {
   readonly imports: Imports;
   readonly notifications: Notifications;
   readonly oauth: OAuthStore;
+  readonly views: Views;
 
   private readonly db: Db;
 
@@ -65,6 +68,7 @@ export class Store {
     this.calls = new Calls(db, secret);
     this.imports = new Imports(db, secret);
     this.notifications = new Notifications(db);
+    this.views = new Views(db);
     this.oauth = new OAuthStore(db, this.agents, this.people);
   }
 

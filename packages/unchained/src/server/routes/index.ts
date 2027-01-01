@@ -12,6 +12,7 @@ import { recordRoutes } from "./records.ts";
 import { requestRoutes } from "./requests.ts";
 import { sessionRoutes } from "./session.ts";
 import { signInRoutes } from "./signin.ts";
+import { viewRoutes } from "./views.ts";
 
 /** Every API route, tried in order. Paths are relative to /api. */
 export const routes: Route[] = [
@@ -23,6 +24,7 @@ export const routes: Route[] = [
   ...importRoutes,
   ...requestRoutes,
   ...callRoutes,
+  ...viewRoutes,
   ...auditRoutes,
   ...agentRoutes,
   ...extensionRoutes,

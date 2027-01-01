@@ -27,6 +27,7 @@ import { knownRoles } from "./roles.ts";
 import { Rows } from "./rows.ts";
 import { ServiceCalls } from "./service-calls.ts";
 import { Unsettled } from "./unsettled.ts";
+import { ViewsService } from "./views.ts";
 
 export interface KernelOptions {
   /** Where Unchained keeps its own data. */
@@ -53,6 +54,7 @@ export class Kernel {
   readonly endpoints: Endpoints;
   readonly dashboards: Dashboards;
   readonly pages: Pages;
+  readonly views: ViewsService;
   readonly notifier: Notifier;
   readonly anchoring: Anchoring;
   private readonly calls: ServiceCalls;
@@ -85,6 +87,7 @@ export class Kernel {
     const ends = [changes, this.endpoints, endpointChanges, this.calls] as const;
     this.unsettled = new Unsettled(app, this.access, rows, ...ends, store);
     this.dashboards = new Dashboards(app, this.access, this.records);
+    this.views = new ViewsService(this.access, rows, store);
     this.pages = new Pages(app);
     this.notifier = new Notifier(app, this.access, this.approvals, this.endpoints, store);
     this.anchoring = new Anchoring(store.audit, anchor);
