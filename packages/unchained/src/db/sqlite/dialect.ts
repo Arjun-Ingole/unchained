@@ -71,15 +71,16 @@ export const sqliteDialect: Dialect = {
   },
   // A transaction that writes keeps every other one out from its start.
   lock: async () => {},
-  async insert(tx, { table, key, values: given }) {
+  async insert(tx, { table, keys, values: given }) {
     const params = new Params(sqliteDialect);
     const names = given.map((v) => ident(v.column.name)).join(", ");
     const list = given.map((v) => values.value(v.column, v.text, params)).join(", ");
-    const [added] = await tx.query<{ id: string | null }>(
+    const key = keys.map((k, i) => `${values.text(ident(k.name), k)} AS k${i}`);
+    const [added] = await tx.query<Record<string, string>>(
       `INSERT INTO ${table} ${given.length ? `(${names}) VALUES (${list})` : "DEFAULT VALUES"}
-       RETURNING ${values.text(ident(key.name), key)} AS id`,
+       RETURNING ${key.join(", ")}`,
       params.values,
     );
-    return added?.id ?? null;
+    return added ? keys.map((_, i) => added[`k${i}`] as string) : null;
   },
 };

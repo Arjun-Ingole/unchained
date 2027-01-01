@@ -3,9 +3,11 @@ import type { Row } from "../db/types.ts";
 import type { Access } from "./access.ts";
 import type { Resource } from "./compile.ts";
 import type { Actor } from "./define.ts";
-import { AppError } from "./errors.ts";
+import { AppError, notFound } from "./errors.ts";
+import { hasAnyKey } from "./keys.ts";
 import { open } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
+import type { Column } from "./schema.ts";
 
 export interface Linked {
   resource: string;
@@ -14,6 +16,13 @@ export interface Linked {
 }
 /** By column. A link is left out if the person may not see the record it points to. */
 export type LinkMap = Record<string, Linked>;
+
+/** The column that links to this resource hold. Nothing can link to a key of several columns. */
+export function linkKey(r: Resource): Column {
+  const [key, ...more] = r.keys;
+  if (!key || more.length) throw notFound();
+  return key;
+}
 
 /** A column as the text people see. */
 export const textOf = (r: Resource, col: string) => r.dialect.text(at(r, col), open(r, col));
@@ -63,13 +72,13 @@ export class Links {
     const params = new Params(target.dialect);
     const scope = this.rows.scope(actor, target, params);
     if (scope === null) return new Map();
-    const key = textOf(target, target.pk.name);
+    const key = textOf(target, linkKey(target).name);
     const found = await this.rows.guard(() =>
       target[from].read((tx) =>
         tx.query<{ id: string; title: string }>(
           `SELECT ${key} AS id, COALESCE(${textOf(target, target.title)}, ${key}) AS title
            FROM ${target.tableSql} b
-           WHERE ${scope} AND ${this.rows.among(target, ids, params)}`,
+           WHERE ${scope} AND ${hasAnyKey(target, ids, params)}`,
           params.values,
         ),
       ),

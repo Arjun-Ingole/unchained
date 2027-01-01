@@ -32,6 +32,8 @@ export interface TableInfo {
   schema: string;
   name: string;
   columns: ColumnInfo[];
+  /** Set for a view, which has no keys and can only be read. */
+  view?: true;
   /** Empty without a primary key, and several columns for a composite one. */
   primaryKey: string[];
   foreignKeys: ForeignKey[];
@@ -41,6 +43,9 @@ export interface TableInfo {
 
 /**
  * Describes every table the connection's user can find, without needing an app definition. Leaves
- * out system tables, views and Unchained's own tables. Reads no rows of data.
+ * out system tables and Unchained's own tables, and views unless asked. Reads no rows of data.
  */
-export const readSchema = (db: Db): Promise<TableInfo[]> => db.read((tx) => tx.dialect.tables(tx));
+export async function readSchema(db: Db, options: { views?: boolean } = {}): Promise<TableInfo[]> {
+  const all = await db.read((tx) => tx.dialect.tables(tx));
+  return options.views ? all : all.filter((t) => !t.view);
+}

@@ -1,4 +1,5 @@
 import { type Inserting, Params } from "../dialect.ts";
+import type { ColumnInfo } from "../inspect.ts";
 import type { Tx } from "../types.ts";
 import { formOf } from "./types.ts";
 import { among, ident, text, value } from "./values.ts";
@@ -31,8 +32,7 @@ async function keyDefault(tx: Tx, path: string[], key: string): Promise<KeyDefau
 export async function mysqlRefuses(
   tx: Tx,
   path: string[],
-  key: string,
-  namesKey: boolean,
+  unnamed: string[],
 ): Promise<string | null> {
   const [name, schema] = path.toReversed();
   const [table] = await tx.query<{ safe: string | null }>(
@@ -44,44 +44,53 @@ export async function mysqlRefuses(
   if (table?.safe !== "YES") {
     return "only tables with transactions, such as InnoDB, can be changed. Leave out its actions, or convert it";
   }
-  if (namesKey) return null;
-  const from = await keyDefault(tx, path, key);
-  if (from?.auto || from?.expression) return null;
-  return `MySQL doesn't say which "${key}" a new record got, so add it to create.fields`;
+  for (const key of unnamed) {
+    const from = await keyDefault(tx, path, key);
+    if (from?.auto || from?.expression) continue;
+    return `MySQL doesn't say which "${key}" a new record got, so add it to create.fields or defaults`;
+  }
+  return null;
 }
 
 /** See Dialect.insert. MySQL can't return a new row, so its key has to be known another way. */
-export async function mysqlInsert(tx: Tx, row: Inserting): Promise<string | null> {
-  const { table, key } = row;
+export async function mysqlInsert(tx: Tx, row: Inserting): Promise<string[] | null> {
+  const { table, keys } = row;
   const values = [...row.values];
-  const given = values.find((v) => v.column.name === key.name)?.text;
-  let id = given ?? null;
-  if (id === null) {
-    const from = await keyDefault(tx, row.path, key.name);
+  /** The key as far as it is known. At most one column can count by itself. */
+  const key = new Map<ColumnInfo, string | null>();
+  for (const k of keys) {
+    const given = values.find((v) => v.column.name === k.name)?.text ?? null;
+    key.set(k, given);
+    if (given !== null) continue;
+    const from = await keyDefault(tx, row.path, k.name);
     if (from?.expression) {
-      const [made] = await tx.query<{ id: string }>(`SELECT ${text(from.expression, key)} AS id`);
-      id = made?.id ?? null;
-      values.push({ column: key, text: id });
+      const [made] = await tx.query<{ id: string }>(`SELECT ${text(from.expression, k)} AS id`);
+      key.set(k, made?.id ?? null);
+      values.push({ column: k, text: made?.id ?? null });
     } else if (!from?.auto) {
-      throw new Error(`Can't tell which "${key.name}" a new record in ${table} would get`);
+      throw new Error(`Can't tell which "${k.name}" a new record in ${table} would get`);
     }
   }
   const params = new Params(tx.dialect);
   const columns = values.map((v) => ident(v.column.name)).join(", ");
   const list = values.map((v) => value(v.column, v.text, params)).join(", ");
   await tx.query(`INSERT INTO ${table} (${columns}) VALUES (${list})`, params.values);
-  if (id === null) {
+  const counted = keys.find((k) => key.get(k) === null);
+  if (counted) {
     const [last] = await tx.query<{ id: string }>("SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id");
-    return last?.id ?? null;
+    if (!last) return null;
+    key.set(counted, last.id);
   }
   // The key as MySQL writes it: 01 and 1 are the same number.
   const where = new Params(tx.dialect);
-  const col = `b.${ident(key.name)}`;
-  const [added] = await tx.query<{ id: string }>(
-    `SELECT ${text(col, key)} AS id FROM ${table} b WHERE ${among(col, key, [id], where)}`,
+  const at = (k: ColumnInfo) => `b.${ident(k.name)}`;
+  const shown = keys.map((k, i) => `${text(at(k), k)} AS k${i}`).join(", ");
+  const same = keys.map((k) => among(at(k), k, [key.get(k) as string], where)).join(" AND ");
+  const [added] = await tx.query<Record<string, string>>(
+    `SELECT ${shown} FROM ${table} b WHERE ${same}`,
     where.values,
   );
-  return added?.id ?? null;
+  return added ? keys.map((_, i) => added[`k${i}`] as string) : null;
 }
 
 /** MySQL's own rule for which key types are written the same way. */

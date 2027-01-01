@@ -120,12 +120,11 @@ const readLimits = (db: Db, tables: TableInfo[]): Promise<Source["limits"]> =>
   db.read(async (tx) => {
     const limits: Source["limits"] = new Map();
     for (const t of tables) {
-      const [key, ...more] = t.primaryKey;
-      if (!key || more.length) continue;
+      if (!t.primaryKey.length) continue;
       const path = t.schema ? [t.schema, t.name] : [t.name];
-      const create = await tx.dialect.refuses(tx, path, key, false);
+      const create = await tx.dialect.refuses(tx, path, t.primaryKey);
       if (!create) continue;
-      limits.set(t, { create, change: await tx.dialect.refuses(tx, path, key, true) });
+      limits.set(t, { create, change: await tx.dialect.refuses(tx, path, []) });
     }
     return limits;
   });

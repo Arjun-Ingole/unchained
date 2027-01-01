@@ -29,7 +29,7 @@ const names = (table: string, numbers: string) =>
 
 const TABLES = `
   SELECT json_build_object(
-    'schema', n.nspname, 'name', t.relname,
+    'schema', n.nspname, 'name', t.relname, 'view', t.relkind IN ('v', 'm'),
     'estimatedRows', CASE WHEN t.reltuples >= 0 THEN t.reltuples::bigint END,
     'primaryKey', COALESCE((SELECT ${names("t.oid", "c.conkey")} FROM pg_constraint c
        WHERE c.conrelid = t.oid AND c.contype = 'p'), '[]'),
@@ -55,11 +55,12 @@ const TABLES = `
   )::text AS info
   FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
   WHERE `;
-const ALL = `t.relkind IN ('r', 'p', 'f') AND NOT t.relispartition
+const ALL = `t.relkind IN ('r', 'p', 'f', 'v', 'm') AND NOT t.relispartition
     AND n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema', 'unchained')
   ORDER BY n.nspname, t.relname`;
 
-type Found = Omit<TableInfo, "columns"> & {
+type Found = Omit<TableInfo, "columns" | "view"> & {
+  view: boolean;
   columns: (Omit<ColumnInfo, "kind" | "options"> & { options: string[] | null })[] | null;
   checks: string[];
 };
@@ -71,7 +72,7 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
     only ? [only] : [],
   );
   return rows.map(({ info }) => {
-    const { checks, ...t } = JSON.parse(info) as Found;
+    const { checks, view, ...t } = JSON.parse(info) as Found;
     const columns = (t.columns ?? []).map(({ options, ...c }) => ({
       ...c,
       kind: kindOf(c.type, !!options),
@@ -80,6 +81,7 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
     }));
     return {
       ...t,
+      ...(view ? { view } : {}),
       columns: withChoices(
         columns,
         checks.flatMap((c) => choicesIn(c)),

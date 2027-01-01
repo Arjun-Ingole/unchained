@@ -5,6 +5,7 @@ import { hasRole } from "./access.ts";
 import { type App, CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { isHidden, maskInput, needsPeer } from "./input.ts";
+import { keyOf } from "./keys.ts";
 import type { Links } from "./links.ts";
 import type { Rows } from "./rows.ts";
 
@@ -60,7 +61,7 @@ export class RecordRequests {
               r.conn.read((tx) => this.rows.findMany(tx, h, r, [...new Set(ids)])),
             )
           : [];
-        const rows = new Map(found.map((row) => [String(row[r.pk.name]), row]));
+        const rows = new Map(found.map((row) => [keyOf(r, row), row]));
         return group.flatMap((p) => this.about(h, r, p, rows.get(p.record ?? "")) ?? []);
       }),
     );

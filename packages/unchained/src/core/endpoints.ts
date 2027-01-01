@@ -11,6 +11,7 @@ import { checkOutput, forAgent } from "./endpoint-output.ts";
 import { AppError, notFound } from "./errors.ts";
 import type { AnyEndpoint, ChangeEndpoint, QueryEndpoint } from "./extend.ts";
 import { parseInput, parseReason } from "./input.ts";
+import { hasKey, keyOf } from "./keys.ts";
 import { submitRequest } from "./requests.ts";
 import { MASK, type Rows } from "./rows.ts";
 import { type Job, run } from "./run.ts";
@@ -256,7 +257,7 @@ export class Endpoints {
           throw new Error(`Endpoint "${c.name}" can't update "${name}"`);
         }
         const before = await this.rows.find(tx, c.actor, r, id, true);
-        const key = `${name}/${before[r.pk.name]}`;
+        const key = `${name}/${keyOf(r, before)}`;
         if (!touched.has(key)) touched.set(key, { r, id, before });
         await this.rows.update(tx, r, id, values);
       },
@@ -264,17 +265,12 @@ export class Endpoints {
     const records: AuditEvent[] = [];
     for (const { r, id, before } of touched.values()) {
       const params = new Params(r.dialect);
-      const [after] = await this.rows.select(
-        tx,
-        r,
-        this.rows.equals(r, r.pk.name, id, params),
-        params,
-      );
+      const [after] = await this.rows.select(tx, r, hasKey(r, id, params), params);
       records.push({
         ...base,
         kind: "succeeded",
         resource: r.name,
-        record: String(before[r.pk.name]),
+        record: keyOf(r, before),
         action: c.name,
         changes: this.rows.diff(r, before, after ?? {}),
       });

@@ -9,7 +9,8 @@ import type { Actor, Human } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type ExportFile, type ExportFormat, MAX_EXPORT, toFile } from "./export.ts";
 import { needsPeer, parseReason } from "./input.ts";
-import { type Links, textOf } from "./links.ts";
+import { keyOf } from "./keys.ts";
+import { type Links, linkKey, textOf } from "./links.ts";
 import { inOrder, type Sorting, sortOf } from "./order.ts";
 import { type Selection, whereSql } from "./query.ts";
 import type { Rows } from "./rows.ts";
@@ -106,7 +107,7 @@ export class Records {
     const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, searchable, { search }, params);
     if (where === null) return [];
-    const key = textOf(r, r.pk.name);
+    const key = textOf(r, linkKey(r).name);
     const read = (tx: Tx) => (more: string, tail: string) =>
       tx.query<{ id: string; title: string }>(
         `SELECT ${key} AS id, COALESCE(${textOf(r, r.title)}, ${key}) AS title
@@ -170,7 +171,7 @@ export class Records {
         actor: auditActor(actor),
         resource: name,
         // The key as the database writes it: " 1" and "01" also find record 1.
-        record: String(row[r.pk.name]),
+        record: keyOf(r, row),
         ...(revealed.length ? { detail: `Saw ${revealed.map((c) => c.label).join(", ")}` } : {}),
       });
     }
@@ -184,7 +185,7 @@ export class Records {
     const r = this.access.resource(actor, name);
     // Throws unless the person may see this record.
     const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
-    return this.store.audit.list({ resource: name, record: String(row[r.pk.name]), limit: 50 });
+    return this.store.audit.list({ resource: name, record: keyOf(r, row), limit: 50 });
   }
 
   /** Filters on sensitive columns were refused by now, so what was asked for can be logged. */

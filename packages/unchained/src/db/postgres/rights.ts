@@ -15,7 +15,7 @@ export async function postgresRights(tx: Tx): Promise<Rights> {
        has_table_privilege(t.oid, 'INSERT, UPDATE, DELETE, TRUNCATE') AS writes,
        (SELECT rolsuper FROM pg_roles WHERE rolname = current_user) AS "all"
      FROM pg_class t JOIN pg_namespace s ON s.oid = t.relnamespace
-     WHERE t.relkind IN ('r', 'p', 'f') AND s.nspname <> 'information_schema' AND s.nspname !~ '^pg_'`,
+     WHERE t.relkind IN ('r', 'p', 'f', 'v', 'm') AND s.nspname <> 'information_schema' AND s.nspname !~ '^pg_'`,
   );
   const readable = new Set(
     found.filter((t) => t.reads).map((t) => JSON.stringify([t.schema, t.name])),

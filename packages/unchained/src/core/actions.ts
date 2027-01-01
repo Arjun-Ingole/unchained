@@ -8,6 +8,7 @@ import { CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import { isHidden, needsPeer, parseInput, parseReason } from "./input.ts";
+import { keyOf } from "./keys.ts";
 import { type Rows, recordKey } from "./rows.ts";
 
 /** `record` is the key of the new record after creating one. */
@@ -168,7 +169,7 @@ export class Actions {
       if (e instanceof AppError) return null;
       throw e;
     });
-    return row ? String(row[r.pk.name]) : id;
+    return row ? keyOf(r, row) : id;
   }
 
   /** Changes one record, or asks for approval. The role and input were already checked. */
@@ -189,7 +190,7 @@ export class Actions {
       throw new AppError("conflict", `"${a.label}" isn't available for this record right now.`);
     }
     // The key the database uses, so "01" and "1" are the same record in the log.
-    const record = String(row[r.pk.name]);
+    const record = keyOf(r, row);
     const at = { key, action: a, record, version: String(row.$version) };
     const change = { actor, resource: r, ...at, ...checked };
     const peer = needsPeer(a, row, checked.input);

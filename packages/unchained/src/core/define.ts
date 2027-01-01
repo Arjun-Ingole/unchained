@@ -82,9 +82,13 @@ export interface ResourceDef {
   label: string;
   description?: string;
   db?: string;
-  /** Table name, optionally schema-qualified. */
+  /** A table or view, optionally with its schema in front. Views can only be read. */
   table: string;
-  primaryKey?: string;
+  /**
+   * What tells records apart, in one or more columns. Only needed for a view, or a table without a
+   * primary key. It isn't checked: records that share a key can't be told apart.
+   */
+  primaryKey?: string | string[];
   /** Columns to expose. Anything not listed is never read into the app. */
   columns: string[];
   /** Names, help and formats by column, where the ones made from the database won't do. */

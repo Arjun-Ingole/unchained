@@ -53,7 +53,9 @@ async function transaction<T>(
     if (!conn.inTransaction) throw new Error("This statement ended the transaction.");
     return rows as R[];
   };
-  const { tx, check } = failOnce({ dialect: sqliteDialect, query });
+  const own = { dialect: sqliteDialect, query };
+  // Reading leaves nothing half done, so a statement that failed doesn't spoil the rest.
+  const { tx, check } = readOnly ? { tx: own, check: () => {} } : failOnce(own);
   conn.run(`PRAGMA query_only = ${readOnly ? "ON" : "OFF"}`);
   try {
     // Taking the write lock at the start means nothing read here can change before it is used.

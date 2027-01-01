@@ -6,8 +6,9 @@ import { human } from "./access.ts";
 import { CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction } from "./define.ts";
 import { AppError } from "./errors.ts";
-import { filled, newValues } from "./fill.ts";
+import { newValues } from "./fill.ts";
 import { maskInput } from "./input.ts";
+import { hasKey } from "./keys.ts";
 import type { Links } from "./links.ts";
 import { submitRequest } from "./requests.ts";
 import type { Rows } from "./rows.ts";
@@ -101,7 +102,6 @@ export class Changes {
       throw new AppError("conflict", "This record changed since the request was made.");
     }
     const { $version, ...record } = before;
-    const touch = filled(r.touch, new Date());
     let touched = !r.touch;
     await action.run({
       record,
@@ -110,20 +110,19 @@ export class Changes {
       requester: human(actor),
       sql: sqlTag(tx),
       update: async (values) => {
-        if (!Object.keys(values).length) return;
-        touched = true;
-        await this.rows.update(tx, r, id, { ...touch, ...values });
+        touched ||= Object.keys(values).length > 0;
+        await this.rows.update(tx, r, id, values);
       },
     });
     // Plain edits stay in scope. Other actions may move a record out of it, such as a hand-over.
     if (action === r.allActions.edit) await this.inScope(tx, actor, r, id);
     const params = new Params(r.dialect);
-    const key = this.rows.equals(r, r.pk.name, id, params);
+    const key = hasKey(r, id, params);
     const read = () => this.rows.select(tx, r, key, params);
     let [after] = await read();
     // The action changed the record with SQL of its own.
     if (!touched && after && after.$version !== $version) {
-      await this.rows.update(tx, r, id, touch);
+      await this.rows.touch(tx, r, id);
       [after] = await read();
     }
     return { record: id, changes: this.rows.diff(r, before, after ?? {}) };

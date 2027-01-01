@@ -6,7 +6,7 @@ import type { AnyAction, AppDef, Database, ResourceDef } from "./define.ts";
 import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
 import { formSchema } from "./forms.ts";
-import { type Column, loadColumns } from "./schema.ts";
+import { type Column, loadTable } from "./schema.ts";
 
 export type { Column } from "./schema.ts";
 
@@ -25,7 +25,8 @@ export interface Resource extends ResourceDef {
   /** The syntax of the database this table is in. */
   dialect: Dialect;
   tableSql: string;
-  pk: Column;
+  /** The key's columns, in its order. */
+  keys: [Column, ...Column[]];
   /** Exposed columns, primary key first. */
   cols: Column[];
   /** Every column in the table, used to check updates and scopes. */
@@ -70,9 +71,9 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (reader.dialect !== dialect) fail("its replica is another kind of database");
   const path = r.table.split(".");
   const tableSql = path.map(dialect.ident).join(".");
-  const all = await loadColumns(conn, path, r);
-  if (!all.size) fail(`table ${r.table} does not exist`);
-  if (reader !== conn && !(await loadColumns(reader, path)).size) {
+  const table = (await loadTable(conn, path, r)) ?? fail(`table ${r.table} does not exist`);
+  const { columns: all, isView } = table;
+  if (reader !== conn && !(await loadTable(reader, path))) {
     fail(`table ${r.table} does not exist on the replica`);
   }
 
@@ -80,18 +81,21 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   for (const [name, c] of computed) computed.set(name, describeColumn(c, r));
   const need = (col: string) =>
     all.get(col) ?? computed.get(col) ?? fail(`column "${col}" does not exist`);
-  const pkName = r.primaryKey ?? [...all.values()].find((c) => c.primary)?.name;
-  const pk = need(pkName ?? fail("has no single-column primary key; set primaryKey"));
-  if (computed.has(pk.name)) fail("its key can't be computed");
-  const cols = [...new Set([pk.name, r.title, ...r.columns])].map(need);
+  const key = r.primaryKey === undefined ? table.primaryKey : [r.primaryKey].flat();
+  const [pk, ...others] = key.map(need);
+  if (!pk) return fail("has no primary key; set primaryKey to what tells its records apart");
+  const keys: Resource["keys"] = [pk, ...others];
+  const isKey = (col: string) => keys.some((k) => k.name === col);
+  if (key.some((k) => computed.has(k))) fail("its key can't be computed");
+  const cols = [...new Set([...key, r.title, ...r.columns])].map(need);
   for (const c of Object.keys(r.sensitive ?? {})) need(c);
-  for (const c of [r.title, pk.name, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
+  for (const c of [r.title, ...key, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching or sorting a masked column would reveal it one guess at a time.
     if (need(c).sensitive) fail(`sensitive column "${c}" can't be a title, key, search or sort`);
     if (need(c).compute) fail(`"${c}" needs sql to be a title, search or sort, not a value`);
   }
 
-  const listed = (col: string) => col === pk.name || r.columns.includes(col);
+  const listed = (col: string) => isKey(col) || r.columns.includes(col);
   for (const c of [r.title, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching an unlisted column would reveal it too, and a title is shown to everyone.
     if (!listed(c))
@@ -99,8 +103,8 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   }
 
   checkDisplay(r, need, fail);
-  checkFillings(r, [pk.name], need, fail);
-  const allActions = compileActions(r, pk, need, fail);
+  checkFillings(r, keys, need, fail);
+  const allActions = compileActions(r, isKey, need, fail);
   const creation = r.create && compileCreate(r, r.create, all, need, fail);
   for (const [key, a] of Object.entries({ ...allActions, ...(creation && { create: creation }) })) {
     if (!a.access.length) fail(`action "${key}" has no roles in access`);
@@ -124,14 +128,16 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
     }
   }
   if (creation || Object.keys(allActions).length) {
-    const namesKey = !r.create || r.create.fields.includes(pk.name) || fills(r, pk.name);
-    const reason = await conn.read((tx) => dialect.refuses(tx, path, pk.name, namesKey));
+    const named = (col: string) => !r.create || r.create.fields.includes(col) || fills(r, col);
+    const unnamed = key.filter((k) => !named(k));
+    const reason = await conn.read((tx) => dialect.refuses(tx, path, unnamed));
     if (reason) fail(reason);
+    if (isView) fail("is a view, which can only be read. Leave out its actions");
   }
   if (r.export && !r.export.access.length) fail("export has no roles in access");
   return {
     ...r,
-    ...{ name, conn, reader, dialect, tableSql, pk, cols, all, allActions, linked: new Map() },
+    ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions, linked: new Map() },
     ...(creation ? { creation } : {}),
   };
 }
@@ -163,14 +169,14 @@ function checkWritable(fields: Column[], fail: Fail): void {
 
 function compileActions(
   r: ResourceDef,
-  pk: Column,
+  isKey: (col: string) => boolean,
   need: (col: string) => Column,
   fail: Fail,
 ): Record<string, AnyAction> {
   const allActions: Record<string, AnyAction> = {};
   if (r.edit) {
     const fields = r.edit.fields.map(need);
-    if (fields.some((f) => f.name === pk.name)) fail("the primary key can't be edited");
+    if (fields.some((f) => isKey(f.name))) fail("the primary key can't be edited");
     checkWritable(fields, fail);
     allActions.edit = {
       label: "Edit",
@@ -233,8 +239,10 @@ function connectLinks(resources: Map<string, Resource>, r: Resource): void {
     // A linked title would say what the masked key is.
     if (c.sensitive) fail(`sensitive column "${col}" can't be a link`);
     const target = resources.get(to) ?? fail(`link "${col}" points to unknown resource "${to}"`);
-    if (r.dialect.keyType(c) !== target.dialect.keyType(target.pk)) {
-      fail(`link "${col}" is ${c.type}, but the key of "${to}" is ${target.pk.type}`);
+    const [key, ...more] = target.keys;
+    if (more.length) fail(`link "${col}" can't point to "${to}", whose key has several columns`);
+    if (r.dialect.keyType(c) !== target.dialect.keyType(key)) {
+      fail(`link "${col}" is ${c.type}, but the key of "${to}" is ${key.type}`);
     }
     r.linked.set(col, target);
   }

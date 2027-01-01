@@ -15,7 +15,7 @@ interface Page {
 
 /** The column a list is sorted by: what was asked for, then the definition, then the key. */
 export function sortOf(r: Resource, q: Sorting): { column: Column; direction: Direction } {
-  const column = q.sort ? open(r, q.sort) : r.sort ? open(r, r.sort.column) : r.pk;
+  const column = q.sort ? open(r, q.sort) : open(r, r.sort?.column ?? r.keys[0].name);
   const dir = q.sort ? q.dir : r.sort?.direction;
   return { column, direction: dir === "desc" ? "DESC" : "ASC" };
 }
@@ -38,9 +38,9 @@ export async function inOrder<T>(
   count: (conditions: string) => Promise<number>,
 ): Promise<T[]> {
   const col = at(r, column.name);
-  const byKey = `${at(r, r.pk.name)} ${direction}`;
+  const keys = r.keys.filter((k) => k !== column).map((k) => `${at(r, k.name)} ${direction}`);
   const page = (p: Page) => `LIMIT ${p.limit} OFFSET ${p.offset}`;
-  const order = column === r.pk ? byKey : `${col} ${direction}, ${byKey}`;
+  const order = [`${col} ${direction}`, ...keys].join(", ");
   if (!column.nullable || r.dialect.nullsLast(direction)) {
     return read("", `ORDER BY ${order} ${page({ limit, offset })}`);
   }
@@ -50,5 +50,7 @@ export async function inOrder<T>(
   // If this page started among the filled ones, the missing ones start right after them.
   const before = rows.length || !offset ? 0 : offset - (await count(filled));
   const rest = { limit: limit - rows.length, offset: before };
-  return [...rows, ...(await read(` AND ${col} IS NULL`, `ORDER BY ${byKey} ${page(rest)}`))];
+  // A key that may be missing, as in a view, leaves nothing to sort by.
+  const byKey = keys.length ? `ORDER BY ${keys.join(", ")} ` : "";
+  return [...rows, ...(await read(` AND ${col} IS NULL`, byKey + page(rest)))];
 }

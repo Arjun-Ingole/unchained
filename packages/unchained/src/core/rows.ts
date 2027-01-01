@@ -8,6 +8,8 @@ import type { Resource } from "./compile.ts";
 import { compute } from "./computed.ts";
 import type { Actor, Human } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
+import { filled } from "./fill.ts";
+import { hasAnyKey, hasKey, joinKey, keyOf } from "./keys.ts";
 import type { Column } from "./schema.ts";
 
 export const MASK = "••••••";
@@ -134,7 +136,7 @@ export class Rows {
       const show = reveal ? this.access.canSee(actor, r, c) : !c.sensitive;
       values[c.name] = show || row[c.name] == null ? row[c.name] : MASK;
     }
-    return { id: String(row[r.pk.name]), version: String(row.$version), values };
+    return { id: keyOf(r, row), version: String(row.$version), values };
   }
 
   /** Runs something that uses a database. Errors caused by what was sent become normal answers. */
@@ -150,7 +152,7 @@ export class Rows {
     const params = new Params(r.dialect);
     const scope = this.scope(actor, r, params);
     if (scope === null) throw notFound();
-    const where = `${scope} AND ${this.equals(r, r.pk.name, recordKey(id), params)}`;
+    const where = `${scope} AND ${hasKey(r, recordKey(id), params)}`;
     if (lock) await r.dialect.lock(tx, r.tableSql, where, params);
     const [row] = await this.select(tx, r, where, params);
     if (!row) throw notFound();
@@ -162,12 +164,7 @@ export class Rows {
     const params = new Params(r.dialect);
     const scope = this.scope(actor, r, params);
     if (scope === null || !ids.length) return [];
-    return this.select(tx, r, `${scope} AND ${this.among(r, ids, params)}`, params);
-  }
-
-  /** Matches any of these keys. */
-  among(r: Resource, ids: string[], params: Params): string {
-    return building(() => r.dialect.among(at(r, r.pk.name), r.pk, ids, params));
+    return this.select(tx, r, `${scope} AND ${hasAnyKey(r, ids, params)}`, params);
   }
 
   /** Adds a record and returns its key. */
@@ -178,23 +175,32 @@ export class Rows {
       return { column: c, text: asText(c, v) };
     });
     const path = r.table.split(".");
-    const id = await r.dialect.insert(tx, {
-      ...{ path, table: r.tableSql, key: r.pk, values: given },
+    const key = await r.dialect.insert(tx, {
+      ...{ path, table: r.tableSql, keys: r.keys, values: given },
     });
-    if (id === null) throw new AppError("conflict", "The database didn't add this record.");
+    if (!key) throw new AppError("conflict", "The database didn't add this record.");
+    const id = joinKey(key);
     if (id.length > MAX_KEY) throw new AppError("invalid", "The record's key is too long.");
     return id;
   }
 
+  /** Changes a record, along with what the definition sets on every change. */
   async update(tx: Tx, r: Resource, id: string, values: Row): Promise<void> {
+    if (!Object.keys(values).length) return;
+    await this.write(tx, r, id, { ...filled(r.touch, new Date()), ...values });
+  }
+
+  /** Only sets what the definition sets on every change. */
+  touch = (tx: Tx, r: Resource, id: string) => this.write(tx, r, id, filled(r.touch, new Date()));
+
+  private async write(tx: Tx, r: Resource, id: string, values: Row): Promise<void> {
     const params = new Params(r.dialect);
     const sets = Object.entries(values).map(([col, v]) => {
       const c = r.all.get(col);
-      if (!c || col === r.pk.name) throw new Error(`Can't update column "${col}"`);
+      if (!c || r.keys.includes(c)) throw new Error(`Can't update column "${col}"`);
       return `${r.dialect.ident(col)} = ${r.dialect.value(c, asText(c, v), params)}`;
     });
-    if (!sets.length) return;
-    const key = this.equals(r, r.pk.name, id, params);
+    const key = hasKey(r, id, params);
     await tx.query(`UPDATE ${r.tableSql} AS b SET ${sets.join(", ")} WHERE ${key}`, params.values);
   }
 

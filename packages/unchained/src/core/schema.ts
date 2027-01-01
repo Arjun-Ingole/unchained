@@ -11,7 +11,7 @@ export interface Column extends ColumnInfo {
   optionLabels?: Record<string, string>;
   /** NOT NULL and nothing in the database fills it in. */
   required: boolean;
-  primary: boolean;
+
   sensitive: boolean;
   /** Makes the value in code. The database doesn't know this column. */
   compute?: (record: Row) => unknown;
@@ -34,24 +34,27 @@ export function humanize(name: string): string {
 
 type Def = Partial<Pick<ResourceDef, "sensitive" | "choices" | "display">>;
 
-/** Reads a table's columns from the database. Empty if the table doesn't exist. */
-export async function loadColumns(
-  conn: Db,
-  path: string[],
-  def: Def = {},
-): Promise<Map<string, Column>> {
+interface Table {
+  columns: Map<string, Column>;
+  primaryKey: string[];
+  isView: boolean;
+}
+
+/** Reads a table's columns from the database. Null if the table doesn't exist. */
+export async function loadTable(conn: Db, path: string[], def: Def = {}): Promise<Table | null> {
   const [table] = await conn.read((tx) => tx.dialect.tables(tx, path));
-  const { columns = [], primaryKey = [] } = table ?? {};
-  return new Map(
-    columns.map((c) => {
+  if (!table) return null;
+  const columns = new Map(
+    table.columns.map((c) => {
       const column: Column = {
         ...c,
         label: humanize(c.name),
         required: !c.nullable && !c.hasDefault && !c.generated,
-        primary: primaryKey.length === 1 && primaryKey[0] === c.name,
+
         sensitive: Object.hasOwn(def.sensitive ?? {}, c.name),
       };
       return [c.name, describeColumn(column, def)];
     }),
   );
+  return { columns, primaryKey: table.primaryKey, isView: !!table.view };
 }

@@ -162,13 +162,14 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     description: r.description ?? "",
     title: r.title,
     searchable: !!r.search?.length,
-    sort: r.sort ?? { column: r.pk.name, direction: "asc" as const },
+    sort: r.sort ?? { column: r.keys[0].name, direction: "asc" as const },
     columns: r.cols.map((c) => ({
       name: c.name,
       label: c.label,
       kind: c.kind,
       sensitive: c.sensitive,
-      primary: c.name === r.pk.name,
+      // The parts of a longer key are what the record is about, such as who is in which team.
+      primary: r.keys.length === 1 && c === r.keys[0],
       operators: operators(c),
       sortable: !c.sensitive && !c.compute,
       ...(c.options ? { options: c.options } : {}),

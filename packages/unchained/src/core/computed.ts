@@ -35,7 +35,7 @@ export async function computedColumns(
     const kind = def.type ?? "text";
     const base = {
       ...{ name, kind, label: humanize(name), nullable: true, hasDefault: false, generated: true },
-      ...{ required: false, primary: false, sensitive: Object.hasOwn(r.sensitive ?? {}, name) },
+      ...{ required: false, sensitive: Object.hasOwn(r.sensitive ?? {}, name) },
     };
     if ("value" in def) {
       found.set(name, { ...base, type: kind, compute: def.value });

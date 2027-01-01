@@ -60,7 +60,7 @@ export async function mysqlTables(tx: Tx, only?: string[]): Promise<TableInfo[]>
   );
   const checks = await readChecks(tx, mariadb, schema);
   return tables
-    .filter((t) => name || t.type.endsWith("TABLE"))
+    .filter((t) => name || /(TABLE|VIEW)$/.test(t.type))
     .map((t) => {
       const rules = checks.filter((c) => c.table === t.table).map((c) => c.rule);
       // MariaDB stores JSON as text with a check, and that check is all that tells them apart.
@@ -73,6 +73,7 @@ export async function mysqlTables(tx: Tx, only?: string[]): Promise<TableInfo[]>
       return {
         schema: t.schema,
         name: t.table,
+        ...(t.type.endsWith("VIEW") ? { view: true as const } : {}),
         columns: withChoices(
           described,
           rules.flatMap((rule) => choicesIn(rule, true)),

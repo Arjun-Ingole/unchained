@@ -30,12 +30,18 @@ export async function sqliteTables(tx: Tx, only?: string[]): Promise<TableInfo[]
   if (schema !== "main" || (only && only.length > 2)) return [];
   const list = await tx.query<ListRow>(
     `SELECT name, type, wr AS withoutRowid FROM pragma_table_list WHERE schema = 'main'
-     AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND ${name ? "name = ? COLLATE NOCASE" : "type = 'table'"}
+     AND name NOT LIKE 'sqlite!_%' ESCAPE '!' AND ${name ? "name = ? COLLATE NOCASE" : "type IN ('table', 'view')"}
      ORDER BY name`,
     name ? [name] : [],
   );
   const tables: TableInfo[] = [];
-  for (const t of list) tables.push(await describe(tx, t));
+  for (const t of list) {
+    const view = t.type === "view" || undefined;
+    const found = describe(tx, t).then((x) => (view ? { ...x, view } : x));
+    // A view of something that was dropped stays in the file, and can't even be described.
+    const table = await (view && !name ? found.catch(() => null) : found);
+    if (table) tables.push(table);
+  }
   return tables;
 }
 

@@ -25,7 +25,7 @@ export const columnSql = (d: Pick<Dialect, "ident">, c: ColumnInfo) =>
 export interface Inserting {
   path: string[];
   table: string;
-  key: ColumnInfo;
+  keys: ColumnInfo[];
   values: { column: ColumnInfo; text: string | null }[];
 }
 
@@ -49,13 +49,13 @@ export interface Dialect {
   /** Where the nth bound value goes, counting from 1. */
   placeholder(n: number): string;
 
-  /** Describes the tables in this database, or only the one at this path. */
+  /** Describes the tables and views in this database, or only the one at this path. */
   tables(tx: Tx, only?: string[]): Promise<TableInfo[]>;
   /**
    * Why changes to this table can't be made safely, or null if they can. Checked when the app
-   * starts. `namesKey` is false if records are added without saying what their key is.
+   * starts. `unnamed` are the key columns that new records don't get a value for from us.
    */
-  refuses(tx: Tx, path: string[], key: string, namesKey: boolean): Promise<string | null>;
+  refuses(tx: Tx, path: string[], unnamed: string[]): Promise<string | null>;
   /** What the connection's user may do in this database. */
   rights(tx: Tx): Promise<Rights>;
   /** What two columns must have in common to hold the same key, also across databases. */
@@ -92,8 +92,8 @@ export interface Dialect {
   select(tx: Tx, q: Selecting): Promise<Row[]>;
   /** Keeps others from changing these rows until the transaction ends. */
   lock(tx: Tx, table: string, where: string, params: Params): Promise<void>;
-  /** Adds a row and returns its key as text, or null if nothing was added. */
-  insert(tx: Tx, row: Inserting): Promise<string | null>;
+  /** Adds a row and returns its key columns as text, or null if nothing was added. */
+  insert(tx: Tx, row: Inserting): Promise<string[] | null>;
 }
 
 /** Collects bound values while a statement is put together, in the order they appear in it. */

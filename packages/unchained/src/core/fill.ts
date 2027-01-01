@@ -58,7 +58,7 @@ export const fills = (r: Pick<ResourceDef, "defaults" | "touch">, col: string): 
 /** Checks `defaults` and `touch` when the app starts. */
 export function checkFillings(
   r: ResourceDef,
-  key: string[],
+  keys: Column[],
   need: (col: string) => Column,
   fail: (message: string) => never,
 ): void {
@@ -73,7 +73,7 @@ export function checkFillings(
     }
   }
   for (const col of Object.keys(r.touch ?? {})) {
-    if (key.includes(col)) fail(`touch can't change the key "${col}"`);
+    if (keys.some((k) => k.name === col)) fail(`touch can't change the key "${col}"`);
     for (const form of ["create", "edit"] as const) {
       if (r[form]?.fields.includes(col))
         fail(`"${col}" is set by touch, so it can't be in ${form}`);
