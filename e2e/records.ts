@@ -22,11 +22,14 @@ const CHROME =
     : "/usr/bin/google-chrome");
 
 const folder = await mkdtemp(join(tmpdir(), "unchained-e2e-"));
-const server = Bun.spawn(["bun", join(import.meta.dir, "../examples/ops/main.ts")], {
-  env: { ...process.env, PORT: String(PORT), DATA_DIR: join(folder, "data") },
-  stdout: "ignore",
-  stderr: "inherit",
-});
+const server = Bun.spawn(
+  ["bun", join(import.meta.dir, "../packages/unchained/test/fixtures/ops/main.ts")],
+  {
+    env: { ...process.env, PORT: String(PORT), DATA_DIR: join(folder, "data") },
+    stdout: "ignore",
+    stderr: "inherit",
+  },
+);
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
 const problems: string[] = [];
 

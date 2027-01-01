@@ -267,8 +267,8 @@ test("known or weak secrets only work with development sign-in", async () => {
   );
 });
 
-test("the example refuses to run with real sign-in and no secret", async () => {
-  const main = new URL("../../../examples/ops/main.ts", import.meta.url).pathname;
+test("an app refuses to run with real sign-in and no secret", async () => {
+  const main = new URL("./fixtures/ops/main.ts", import.meta.url).pathname;
   const { UNCHAINED_SECRET: _, ...env } = process.env;
   const run = Bun.spawn([process.execPath, main], {
     env: { ...env, GOOGLE_CLIENT_ID: "x", GOOGLE_CLIENT_SECRET: "y", DATA_DIR: "memory://" },

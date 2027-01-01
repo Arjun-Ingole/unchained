@@ -144,7 +144,7 @@ Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` t
 
 **Files.** `download(path, method, body)` in `lib/api.ts` saves what the server answers, with the same errors as `api()`. `saveFile(blob, name)` saves something made in the browser.
 
-**Custom pages** come from the app's definition and import from `unchained/ui`. They get a header with their title; `<PageActions>` puts buttons in it. See `examples/ops/pages`.
+**Custom pages** come from the app's definition and import from `unchained/ui`. They get a header with their title; `<PageActions>` puts buttons in it. See `packages/unchained/test/fixtures/ops/pages`.
 
 **Format.** `lib/format.ts` has `relative`, `day`, `time`, `digits` (exact values), `compact` (figures and charts), `count(2, "entry", "entries")`, `list` and `words`.
 

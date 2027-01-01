@@ -13,7 +13,9 @@ packages/unchained/src
     features/    One folder per feature: its pages, dialogs and hooks
     app/         Shell, menu and command palette
     lib/         API client, router, formatting, types
-examples/ops     A complete app, used by the tests
+packages/unchained/test/fixtures/ops
+                 The app the tests run against
+examples/        Complete apps to copy from
 ```
 
 Imports point one way: `ui → server types → core → store → db`. `core` never imports `server`, `mcp` or `ui`. The only thing `store` takes from `core` is types. `cli` only uses `db`, and nothing imports it.

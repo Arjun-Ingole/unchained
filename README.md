@@ -21,7 +21,7 @@ Development mode lets you pick who to be:
 | Lena, finance lead | Also approve and read the audit log |
 | Ana, admin | Manage people and their roles |
 
-A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve it and find it in the audit log. Delete `examples/ops/.data` to start over.
+A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve it and find it in the audit log. Delete `packages/unchained/test/fixtures/ops/.data` to start over.
 
 ## Start with your own database
 
@@ -81,7 +81,7 @@ Column types, options and keys come from the database. A misspelled column stops
 
 **Saved views.** Anyone can name the filters, sorting and columns they are looking at, keep that to themselves or share it. A view never gives access to anything.
 
-[examples/ops](examples/ops) is a complete app, including a [dashboard, a custom page and its server functions](examples/ops/reconcile.ts).
+[packages/unchained/test/fixtures/ops](packages/unchained/test/fixtures/ops) is a complete app, including a [dashboard, a custom page and its server functions](packages/unchained/test/fixtures/ops/reconcile.ts).
 
 ## Run it
 

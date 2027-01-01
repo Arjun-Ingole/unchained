@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { opsApp } from "../../../examples/ops/app.ts";
 import type { Human } from "../src/core/define.ts";
 import { type Db, Kernel, postgres } from "../src/index.ts";
+import { opsApp } from "./fixtures/ops/app.ts";
 import { SERVERS, temporaryDatabase } from "./servers.ts";
 import { SECRET, setup } from "./setup.ts";
 

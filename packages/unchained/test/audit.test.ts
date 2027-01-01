@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { opsApp } from "../../../examples/ops/app.ts";
 import { Kernel } from "../src/index.ts";
 import { createHandler } from "../src/server/index.ts";
 import type { AuditEvent, Checkpoint } from "../src/store/audit.ts";
+import { opsApp } from "./fixtures/ops/app.ts";
 import { ORIGIN, SECRET, setup } from "./setup.ts";
 
 test("the audit log can't be changed, and tampering around that is detected", async () => {

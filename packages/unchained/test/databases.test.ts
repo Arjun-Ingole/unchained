@@ -82,7 +82,7 @@ test("Unchained's own records only go where every one of its guarantees holds", 
 describe("a read replica", () => {
   /** A copy that lags behind: same tables, but one vendor has an old name and status. */
   const open = async () => {
-    const { seed } = await import("../../../examples/ops/seed.ts");
+    const { seed } = await import("./fixtures/ops/seed.ts");
     const replica = pglite(await emptyDatabase());
     await seed(replica);
     await replica.write((tx) => tx.query("UPDATE vendors SET name = 'Old name' WHERE id = 1"));

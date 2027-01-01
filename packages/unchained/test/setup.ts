@@ -1,10 +1,10 @@
 import type { PGlite } from "@electric-sql/pglite";
-import { opsApp, people } from "../../../examples/ops/app.ts";
-import { seed } from "../../../examples/ops/seed.ts";
 import type { AppDef, Human } from "../src/core/define.ts";
 import { pglite } from "../src/db/pglite.ts";
 import { type Anchor, type Db, Kernel } from "../src/index.ts";
 import { emptyDatabase } from "./empty-database.ts";
+import { opsApp, people } from "./fixtures/ops/app.ts";
+import { seed } from "./fixtures/ops/seed.ts";
 
 export const SECRET = "test-secret-test-secret-test-secret";
 export const ORIGIN = "http://localhost:3000";

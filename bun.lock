@@ -15,13 +15,6 @@
         "typescript": "^7.1.2",
       },
     },
-    "examples/ops": {
-      "name": "ops-example",
-      "dependencies": {
-        "unchained": "workspace:*",
-        "zod": "^4.6.7",
-      },
-    },
     "packages/unchained": {
       "name": "unchained",
       "version": "0.0.0",
@@ -228,8 +221,6 @@
     "mitt": ["mitt@3.0.1", "", {}, "sha512-vKivATfr97l2/QBCYAkXYDbrIWPM2IIKEl7YPhjCvKlG3kE2gm+uBo6nEXK3M5/Ffh/FLpKExzOQ3JJoJGFKBw=="],
 
     "modern-tar": ["modern-tar@0.8.7", "", {}, "sha512-q17gyzLiCw2wf/Rcl5c3EA5ynB2hOHb5+qMpbaILOQBaTiBx9bumfXC5sMk0wQrVoLtlBhW77dJTnLArlczsGg=="],
-
-    "ops-example": ["ops-example@workspace:examples/ops"],
 
     "path-key": ["path-key@3.1.1", "", {}, "sha512-ojmeN0qd+y0jszEtoY48r0Peq5dwMEkIlCOu6Q5f41lfkswXuKtYrhgoTpLnyIcHm24Uhqx+5Tqm2InSwLhE6Q=="],
 
