@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { AppDef, Human, ResourceDef } from "../src/core/define.ts";
 import { manifest } from "../src/core/manifest.ts";
 import type { Db } from "../src/db/types.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";
 
 // Starting a database takes a second or more, and some tests start several.
@@ -60,7 +61,7 @@ describe("linked records", () => {
 
   test("take one query however long the list is", async () => {
     const { pglite } = await import("../src/db/pglite.ts");
-    const { db, counter } = counted(pglite());
+    const { db, counter } = counted(pglite(await emptyDatabase()));
     const s = await setup(undefined, db);
     const cost = async (limit: number) => {
       counter.queries = 0;

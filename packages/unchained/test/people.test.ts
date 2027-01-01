@@ -3,11 +3,12 @@ import type { Human } from "../src/core/define.ts";
 import { pglite } from "../src/db/pglite.ts";
 import { createHandler } from "../src/server/index.ts";
 import { browser } from "./browser.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { ORIGIN, setup } from "./setup.ts";
 
 const REASON = "Moved to the finance team";
 /** Shared, because these tests are about people, not the company's data. */
-const company = pglite();
+const company = pglite(await emptyDatabase());
 let t: Awaited<ReturnType<typeof setup>>;
 let ana: Human;
 beforeEach(async () => {

@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { Human } from "../src/core/define.ts";
 import { pglite } from "../src/db/pglite.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";
 
 const REASON = "Covering for Priya this week";
 /** Shared, because these tests are about people, not the company's data. */
-const company = pglite();
+const company = pglite(await emptyDatabase());
 let t: Awaited<ReturnType<typeof setup>>;
 let ana: Human;
 beforeEach(async () => {

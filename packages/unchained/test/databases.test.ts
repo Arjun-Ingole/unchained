@@ -2,6 +2,7 @@ import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { AppDef, ResourceDef } from "../src/core/define.ts";
 import { pglite } from "../src/db/pglite.ts";
 import type { Db } from "../src/db/types.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";
 
 // Starting a database takes a second or more, and some tests start several.
@@ -29,7 +30,7 @@ describe("several databases", () => {
     },
   });
   const open = async () => {
-    const db = pglite();
+    const db = pglite(await emptyDatabase());
     await db.write(async (tx) => {
       await tx.query("CREATE SCHEMA desk");
       await tx.query(`CREATE TABLE desk.tickets (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -74,7 +75,7 @@ describe("a read replica", () => {
   /** A copy that lags behind: same tables, but one vendor has an old name and status. */
   const open = async () => {
     const { seed } = await import("../../../examples/ops/seed.ts");
-    const replica = pglite();
+    const replica = pglite(await emptyDatabase());
     await seed(replica);
     await replica.write((tx) => tx.query("UPDATE vendors SET name = 'Old name' WHERE id = 1"));
     const readOnly: Db = {
@@ -135,9 +136,10 @@ describe("a read replica", () => {
   });
 
   test("that lacks the table stops the app from starting", async () => {
+    const replica = pglite(await emptyDatabase());
     const run = setup((def) => ({
       ...def,
-      databases: { main: { primary: def.databases.main as Db, replica: pglite() } },
+      databases: { main: { primary: def.databases.main as Db, replica } },
     }));
     await expect(run).rejects.toThrow("on the replica");
   });
