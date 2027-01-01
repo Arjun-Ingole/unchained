@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { cp, rm } from "node:fs/promises";
 import { join } from "node:path";
+import { Glob } from "bun";
 import { command, linkPackages, tempFolder, typecheck, unusedPort } from "../cli/project.ts";
 import { SERVERS, temporaryDatabase } from "../servers.ts";
 import { ROOT } from "./markdown.ts";
@@ -42,10 +43,24 @@ test("every setting is explained, and the image has the tested version of Bun", 
 });
 
 test("files with secrets or local data don't get into the image", async () => {
-  const ignored = (await file(".dockerignore")).split("\n");
-  for (const name of [".env", ".env.*", ".data", ".git", "node_modules"]) {
-    expect(ignored).toContain(name);
+  const patterns = (await file(".dockerignore")).split("\n").filter((l) => l && l[0] !== "#");
+  const ignored = (path: string) => patterns.some((p) => new Glob(p).match(path));
+  for (const name of [
+    ...[".env", ".env.production", ".data", ".git", "node_modules", ".npmrc"],
+    ...["records.db", "records.db-wal", "data.sqlite", "data.sqlite3", "records.dump"],
+  ]) {
+    expect([name, ignored(name), ignored(`tools/old/${name}`)]).toEqual([name, true, true]);
   }
+  for (const needed of ["app.ts", "server.ts", "package.json", "bun.lock", "resources/keys.ts"]) {
+    expect([needed, ignored(needed)]).toEqual([needed, false]);
+  }
+});
+
+test("images can't change without a change here", async () => {
+  const text = `${await file("Dockerfile")}\n${await file("compose.yaml")}`;
+  const images = [...text.matchAll(/^(?:FROM|\s+image:) (\S+)/gm)].map((m) => m[1]);
+  expect(images).toHaveLength(4);
+  for (const image of images) expect(image).toMatch(/:[\w.-]+@sha256:[0-9a-f]{64}$/);
 });
 
 test.skipIf(!SERVERS.Postgres)("starts on a server, answers and stops cleanly", async () => {

@@ -1,8 +1,19 @@
-.git
-.data
-.env
-.env.*
-node_modules
+# Secrets and local data, in any folder, never get into the image.
+**/.env*
+**/*.env
+**/.npmrc
+**/*.pem
+**/*.key
+**/.data
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/*.dump
+**/*.log
+
+# What the app doesn't need.
+**/.git
+**/node_modules
 compose.yaml
 Caddyfile
 Dockerfile
