@@ -9,7 +9,7 @@ The app is also an MCP server. People can connect a program such as Claude, Chat
 
 ## Connecting one
 
-In the app, press ⌘K, open **Agents** and choose **Connect agent**. Once there is an agent, the page is in the menu too. It shows the address, `<origin>/mcp`, and the steps for common programs. The program opens your browser, where you choose what it may read, whether it may ask for changes, and when its access ends: after 90 days at most.
+In the app, open **Agents** and choose **Connect agent**. If the menu doesn't show the page, press ⌘K and type its name: it appears there once an agent is connected or your definition lets agents ask for something. It shows the address, `<origin>/mcp`, and the steps for common programs. The program opens your browser, where you choose what it may read, whether it may ask for changes, and when its access ends: after 90 days at most.
 
 Programs in the cloud, such as Claude and ChatGPT on the web, must be able to reach the address over the internet. Programs on your own computer, such as Claude Code, can use one that only your network can reach.
 

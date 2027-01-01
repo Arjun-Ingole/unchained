@@ -3,7 +3,7 @@ import { z } from "zod";
 
 export const customers = resource({
   label: "Customers",
-  group: "People",
+  group: "Accounts",
   description: "Everyone with an account in our product.",
   table: "users",
   title: "name",
@@ -59,7 +59,7 @@ export const customers = resource({
 
 export const notes = resource({
   label: "Notes",
-  group: "People",
+  group: "Accounts",
   description: "What we talked about with customers.",
   table: "support_notes",
   title: "body",

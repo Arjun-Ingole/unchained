@@ -6,7 +6,7 @@ const CREDIT_LIMIT = 100;
 
 export const workspaces = resource({
   label: "Workspaces",
-  group: "People",
+  group: "Accounts",
   description: "A company or team, with its own members and subscription.",
   table: "workspaces",
   title: "name",
@@ -54,7 +54,7 @@ export const workspaces = resource({
 
 export const features = resource({
   label: "Features",
-  group: "People",
+  group: "Accounts",
   description: "Features that were switched on or off for one workspace.",
   table: "workspace_features",
   title: "feature",
