@@ -44,6 +44,9 @@ function aggregateQuery(p: URLSearchParams): AggregateQuery {
 
 /* Only paths under /r/:resource/:id name a record, so a key like "export" can't hide a feature. */
 export const recordRoutes = [
+  route("GET", "/search", async ({ kernel, user, url }) =>
+    kernel.search.all(user, url.searchParams.get("q") ?? ""),
+  ),
   route("GET", "/count/:resource", async ({ kernel, user, params: p, url }) =>
     kernel.records.count(user, p.resource as string, listQuery(url.searchParams)),
   ),

@@ -175,6 +175,14 @@ export class Agents {
 
   byId = (id: string) => this.where("id = $1", [id]);
 
+  /** Whether this person ever connected one. */
+  async anyOf(ownerId: string): Promise<boolean> {
+    const found = await this.db.read((tx) =>
+      tx.query("SELECT 1 FROM unchained.agents WHERE owner_id = $1 LIMIT 1", [ownerId]),
+    );
+    return found.length > 0;
+  }
+
   async ownedBy(owner: Human) {
     const rows = await this.db.read((tx) =>
       tx.query<{

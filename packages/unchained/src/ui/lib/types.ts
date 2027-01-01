@@ -34,6 +34,8 @@ export interface Me {
   dashboards: { name: string; label: string; description: string }[];
   pages: { name: string; label: string; description: string }[];
   endpoints: EndpointInfo[];
+  /** What this person has a use for. The menu leaves out the rest. */
+  uses: { requests: boolean; agents: boolean; access: boolean };
 }
 export interface RecordView {
   id: string;

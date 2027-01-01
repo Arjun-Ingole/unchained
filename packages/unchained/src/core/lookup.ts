@@ -54,6 +54,7 @@ export async function lookup(
   r: Resource,
   c: Column,
   values: string[],
+  from: "conn" | "reader" = "conn",
 ): Promise<Map<string, Row[]>> {
   const found = new Map<string, Row[]>();
   const select = async (texts: string[], limit: number) => {
@@ -62,7 +63,7 @@ export async function lookup(
     if (scope === null) return [];
     const match = building(() => r.dialect.among(at(r, c.name), c, texts, params));
     const tail = `${scope} AND ${match} LIMIT ${limit}`;
-    return rows.guard(() => r.conn.read((tx) => rows.select(tx, r, tail, params)));
+    return rows.guard(() => r[from].read((tx) => rows.select(tx, r, tail, params)));
   };
   /** Null if the answer can't be told apart by value. */
   const together = async (texts: string[]): Promise<boolean> => {

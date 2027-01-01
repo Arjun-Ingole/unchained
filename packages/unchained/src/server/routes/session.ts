@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { AppError, notFound } from "../../core/errors.ts";
 import { manifest } from "../../core/manifest.ts";
+import { usesOf } from "../../core/uses.ts";
 import { auditActor } from "../../store/audit.ts";
 import { startSession } from "../auth/start-session.ts";
 import {
@@ -80,6 +81,7 @@ export const sessionRoutes = [
     dashboards: kernel.dashboards.list(user),
     pages: kernel.pages.list(user),
     endpoints: kernel.endpoints.list(user),
+    uses: await usesOf(kernel, user),
   })),
 
   route("GET", "/sessions", async (c) => {

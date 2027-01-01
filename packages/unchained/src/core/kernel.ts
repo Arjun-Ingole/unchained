@@ -25,6 +25,7 @@ import { RecordRequests } from "./record-requests.ts";
 import { Records } from "./records.ts";
 import { knownRoles } from "./roles.ts";
 import { Rows } from "./rows.ts";
+import { Search } from "./search.ts";
 import { ServiceCalls } from "./service-calls.ts";
 import { Unsettled } from "./unsettled.ts";
 import { ViewsService } from "./views.ts";
@@ -54,6 +55,7 @@ export class Kernel {
   readonly endpoints: Endpoints;
   readonly dashboards: Dashboards;
   readonly pages: Pages;
+  readonly search: Search;
   readonly views: ViewsService;
   readonly notifier: Notifier;
   readonly anchoring: Anchoring;
@@ -87,6 +89,7 @@ export class Kernel {
     const ends = [changes, this.endpoints, endpointChanges, this.calls] as const;
     this.unsettled = new Unsettled(app, this.access, rows, ...ends, store);
     this.dashboards = new Dashboards(app, this.access, this.records);
+    this.search = new Search(this.access, rows);
     this.views = new ViewsService(this.access, rows, store);
     this.pages = new Pages(app);
     this.notifier = new Notifier(app, this.access, this.approvals, this.endpoints, store);

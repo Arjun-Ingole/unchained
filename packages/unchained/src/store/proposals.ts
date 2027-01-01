@@ -144,6 +144,14 @@ export class Proposals {
     return { id };
   }
 
+  /** Whether this person, or an agent of theirs, ever asked for anything. */
+  async anyOf(userId: string): Promise<boolean> {
+    const found = await this.db.read((tx) =>
+      tx.query("SELECT 1 FROM unchained.proposals WHERE requester_id = $1 LIMIT 1", [userId]),
+    );
+    return found.length > 0;
+  }
+
   /** One request by id, an agent's latest ones, or without a filter everything still waiting. */
   async list(filter: { id?: string; ids?: string[]; agent?: string } = {}): Promise<Proposal[]> {
     if (filter.id) return this.select("p.id = $1", [filter.id]);
