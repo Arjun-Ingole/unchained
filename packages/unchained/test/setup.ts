@@ -1,3 +1,4 @@
+import type { PGlite } from "@electric-sql/pglite";
 import { opsApp, people } from "../../../examples/ops/app.ts";
 import { seed } from "../../../examples/ops/seed.ts";
 import type { AppDef, Human } from "../src/core/define.ts";
@@ -15,12 +16,17 @@ export async function setup(
 ) {
   const systemPg = await emptyDatabase();
   const system = options.system ?? pglite(systemPg);
-  const company = companyDb ?? pglite(await emptyDatabase());
+  const companyPg = companyDb ? null : await emptyDatabase();
+  const company = companyDb ?? pglite(companyPg as PGlite);
   await seed(company);
   const kernel = await Kernel.create(change(opsApp(company)), {
     ...options,
     system,
     secret: SECRET,
+  }).catch(async (e) => {
+    // Some tests try many definitions that must be refused. Don't keep a database open for each.
+    await Promise.all([systemPg.close(), companyPg?.close()]);
+    throw e;
   });
   for (const p of people) await kernel.store.people.upsert(p);
   const user = async (name: string) =>

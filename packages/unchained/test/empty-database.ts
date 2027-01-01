@@ -34,7 +34,7 @@ export async function emptyDatabase(): Promise<PGlite> {
   return pg;
 }
 
-const close = (list: PGlite[]) => Promise.all(list.splice(0).map((pg) => pg.close()));
+const close = (list: PGlite[]) => Promise.all(list.splice(0).map((pg) => pg.closed || pg.close()));
 beforeEach(() => {
   opened = [];
 });
