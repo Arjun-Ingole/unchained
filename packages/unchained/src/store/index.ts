@@ -67,6 +67,11 @@ export class Store {
 
   static async open(db: Db, secret: string): Promise<Store> {
     if (secret.length < 32) throw new Error("The audit secret must be at least 32 characters.");
+    if (db.dialect.name !== "postgres") {
+      throw new Error(
+        "Unchained keeps its own records in Postgres. Use postgres(), or pglite() to run without a server. Your own data can be in any supported database.",
+      );
+    }
     await db.write(async (tx) => {
       for (const statement of SCHEMA) await tx.query(statement);
     });

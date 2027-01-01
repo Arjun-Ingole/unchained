@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
-import type { Db, Tx } from "../types.ts";
-import { postgresDialect } from "./dialect.ts";
-import { type Query, transaction } from "./transaction.ts";
+import { postgresDialect } from "./postgres/dialect.ts";
+import { type Query, transaction } from "./postgres/transaction.ts";
+import type { Db, Tx } from "./types.ts";
 
 /** Embedded Postgres for development and tests. Pass a directory to persist data. */
 export function pglite(source?: string | PGlite): Db {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { Human } from "../src/core/define.ts";
-import { pglite } from "../src/db/postgres/pglite.ts";
+import { pglite } from "../src/db/pglite.ts";
 import { createHandler } from "../src/server/index.ts";
 import { browser } from "./browser.ts";
 import { emptyDatabase } from "./empty-database.ts";

@@ -1,6 +1,6 @@
-import { mysql } from "./mysql/connect.ts";
-import { postgres } from "./postgres/connect.ts";
-import { sqlite } from "./sqlite/connect.ts";
+import { mysql } from "./mysql.ts";
+import { postgres } from "./postgres.ts";
+import { sqlite } from "./sqlite.ts";
 import type { Db } from "./types.ts";
 
 /** Connects to the kind of database an address names, such as postgres://, mysql:// or sqlite:. */

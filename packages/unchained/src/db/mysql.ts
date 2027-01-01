@@ -1,9 +1,9 @@
 import { SQL } from "bun";
-import { failOnce } from "../once.ts";
-import type { Db, Tx } from "../types.ts";
-import { mysqlDialect } from "./dialect.ts";
-import { databaseError } from "./errors.ts";
-import { limited } from "./limit.ts";
+import { mysqlDialect } from "./mysql/dialect.ts";
+import { databaseError } from "./mysql/errors.ts";
+import { limited } from "./mysql/limit.ts";
+import { failOnce } from "./once.ts";
+import type { Db, Tx } from "./types.ts";
 
 /**
  * Set for every transaction, because the server's own settings could weaken what we rely on:

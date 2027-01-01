@@ -1,7 +1,7 @@
 import { SQL } from "bun";
-import type { Db, Tx } from "../types.ts";
-import { postgresDialect } from "./dialect.ts";
-import { type Query, transaction } from "./transaction.ts";
+import { postgresDialect } from "./postgres/dialect.ts";
+import { type Query, transaction } from "./postgres/transaction.ts";
+import type { Db, Tx } from "./types.ts";
 
 /** Connects to Postgres with Bun's built-in client. */
 export function postgres(url: string, options: { max?: number } = {}): Db {

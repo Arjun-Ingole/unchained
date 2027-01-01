@@ -9,7 +9,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./pglite": "./src/db/postgres/pglite.ts",
+    "./pglite": "./src/db/pglite.ts",
     "./ui": "./src/ui/public.ts"
   },
   "dependencies": {

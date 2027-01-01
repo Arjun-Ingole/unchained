@@ -1,9 +1,10 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { AppDef, ResourceDef } from "../src/core/define.ts";
-import { pglite } from "../src/db/postgres/pglite.ts";
+import { pglite } from "../src/db/pglite.ts";
 import type { Db } from "../src/db/types.ts";
+import { Kernel, sqlite } from "../src/index.ts";
 import { emptyDatabase } from "./empty-database.ts";
-import { setup } from "./setup.ts";
+import { SECRET, setup } from "./setup.ts";
 
 // Starting a database takes a second or more, and some tests start several.
 setDefaultTimeout(30_000);
@@ -71,6 +72,13 @@ describe("several databases", () => {
   });
 });
 
+test("Unchained's own records only go where every one of its guarantees holds", async () => {
+  const system = sqlite(":memory:");
+  const def = { name: "x", databases: {}, resources: {}, auditors: [] };
+  await expect(Kernel.create(def, { system, secret: SECRET })).rejects.toThrow("in Postgres");
+  await system.close();
+});
+
 describe("a read replica", () => {
   /** A copy that lags behind: same tables, but one vendor has an old name and status. */
   const open = async () => {
@@ -133,6 +141,16 @@ describe("a read replica", () => {
       current: { name: "Northwind Paper" },
     });
     expect(await edit(real.version)).toEqual({ status: "done" });
+  });
+
+  test("of another kind of database stops the app from starting", async () => {
+    const replica = sqlite(":memory:");
+    const run = setup((def) => ({
+      ...def,
+      databases: { main: { primary: def.databases.main as Db, replica } },
+    }));
+    await expect(run).rejects.toThrow("another kind of database");
+    await replica.close();
   });
 
   test("that lacks the table stops the app from starting", async () => {

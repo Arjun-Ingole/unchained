@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { SQL } from "bun";
-import { pglite } from "../../src/db/postgres/pglite.ts";
+import { pglite } from "../../src/db/pglite.ts";
 import { type Db, mysql, postgres, sqlite, type TableInfo } from "../../src/index.ts";
 
 /**

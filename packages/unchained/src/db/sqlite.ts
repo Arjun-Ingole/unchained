@@ -1,10 +1,10 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
-import { failOnce } from "../once.ts";
-import type { Db, Tx } from "../types.ts";
-import { sqliteDialect } from "./dialect.ts";
-import { databaseError, isBusy } from "./errors.ts";
-import { Turns } from "./turns.ts";
+import { failOnce } from "./once.ts";
+import { sqliteDialect } from "./sqlite/dialect.ts";
+import { databaseError, isBusy } from "./sqlite/errors.ts";
+import { Turns } from "./sqlite/turns.ts";
+import type { Db, Tx } from "./types.ts";
 
 const READERS = 4;
 /** How long to wait for another program that is using the file. */

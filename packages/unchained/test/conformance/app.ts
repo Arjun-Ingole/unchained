@@ -1,4 +1,4 @@
-import { pglite } from "../../src/db/postgres/pglite.ts";
+import { pglite } from "../../src/db/pglite.ts";
 import {
   type AppDef,
   action,
