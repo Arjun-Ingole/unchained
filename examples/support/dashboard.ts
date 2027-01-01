@@ -41,6 +41,8 @@ export const today: DashboardDef = {
       measure: "count",
       groupBy: "created_at",
       interval: "week",
+      // From the Monday half a year ago, so that the first week is a whole one.
+      filters: { created_at: { gte: "week-26w" } },
     },
     {
       kind: "bar",
@@ -51,10 +53,10 @@ export const today: DashboardDef = {
     },
     {
       kind: "table",
-      label: "Trials ending next",
+      label: "Trials ending within a week",
       resource: "subscriptions",
       columns: ["reference", "workspace_id", "plan", "seats", "trial_ends_on"],
-      filters: { status: "trialing" },
+      filters: { status: "trialing", trial_ends_on: { gte: "today", lt: "today+7d" } },
       sort: "trial_ends_on",
       limit: 6,
     },
