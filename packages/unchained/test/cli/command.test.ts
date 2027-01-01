@@ -3,6 +3,7 @@ import { readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { parseAddress, redact } from "../../src/cli/address.ts";
 import { clean, Problem } from "../../src/cli/terminal.ts";
+import { sqlitePath } from "../../src/db/database.ts";
 import {
   CLI,
   command,
@@ -14,7 +15,7 @@ import {
   typecheck,
   unusedPort,
 } from "./project.ts";
-import { legacy, saas, shop } from "./schemas.ts";
+import { legacy, library, saas, shop } from "./schemas.ts";
 
 const folder = await tempFolder();
 afterAll(stopAll);
@@ -28,7 +29,8 @@ describe("the address of a database", () => {
     expect(redact("x hunter2%40 y hunter2@ z", a)).toBe("x ••• y ••• z");
     for (const wrong of [
       "hunter2",
-      "mysql://me:hunter2@x/y",
+      "mongodb://me:hunter2@x/y",
+      "mysql://me:hunter2@x",
       "postgres://",
       "postgres://me:hunter2#@x/y",
     ]) {
@@ -44,15 +46,28 @@ describe("the address of a database", () => {
     }
   });
 
+  test("of a file is found from any folder, and keeps its name", () => {
+    const a = parseAddress("sqlite:data/shop.db");
+    expect(a).toMatchObject({ shown: "shop.db", live: null });
+    expect(sqlitePath(a.url)).toBe(join(process.cwd(), "data/shop.db"));
+  });
+
   test("can't put anything else into .env", async () => {
+    /** What a program reads back after the address went through a file. */
+    const through = async (url: string) => {
+      await writeFile(join(folder, ".env"), `DATABASE_URL=${url}\n`);
+      const back = await exec([process.execPath, "-e", "console.log(process.env.DATABASE_URL)"], {
+        cwd: folder,
+      });
+      await rm(join(folder, ".env"));
+      return back.out.trim();
+    };
+    const odd = "/a$HOME/`x` '\"\\b#c%20\u2028é/100%.db";
+    const file = parseAddress(`sqlite:${odd.replaceAll("%", "%25")}`).url;
+    expect(sqlitePath(await through(file))).toBe(odd);
     const tricky = "postgres://me:a$HOME`x`'\"\\b@127.0.0.1/d b";
     const { url } = parseAddress(tricky);
-    await writeFile(join(folder, ".env"), `DATABASE_URL=${url}\n`);
-    const back = await exec([process.execPath, "-e", "console.log(process.env.DATABASE_URL)"], {
-      cwd: folder,
-    });
-    await rm(join(folder, ".env"));
-    expect(back.out.trim()).toBe(url);
+    expect(await through(url)).toBe(url);
     expect(decodeURIComponent(new URL(url).password)).toBe("a$HOME`x`'\"\\b");
     expect(() => parseAddress("postgres://a:b@c/d\nUNCHAINED_SECRET=x")).not.toThrow();
     expect(parseAddress("postgres://a:b@c/d\nUNCHAINED_SECRET=x").url).not.toContain("\n");
@@ -112,6 +127,17 @@ describe("says what is wrong, and leaves nothing behind", () => {
     const out = await fails("c", { url: keyless.url });
     expect(out).toContain("None of these tables can be used yet");
     expect(out).toContain("log: it has no primary key");
+  });
+
+  test("when a SQLite file isn't there, isn't one or is empty", async () => {
+    expect(await fails("e", { url: "sqlite:nothing.db" })).toContain("There is no file at");
+    expect(await exists("nothing.db")).toBe(false);
+    await writeFile(join(folder, "notes.txt"), "secret-password ".repeat(100));
+    expect(await fails("e", { url: "sqlite:notes.txt" })).toContain("isn't a SQLite database");
+    await writeFile(join(folder, "empty.db"), "");
+    expect(await fails("e", { url: "sqlite:empty.db" })).toContain("no tables in this file");
+    const db = await database(library, "SQLite");
+    expect(await fails("e", { url: db.url, args: ["--schema", "x"] })).toContain("Only Postgres");
   });
 
   test("when a table or schema isn't what was meant", async () => {

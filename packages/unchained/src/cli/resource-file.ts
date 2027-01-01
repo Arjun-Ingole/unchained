@@ -72,11 +72,12 @@ export function resourceFile(d: Draft, framework: string, readers: string[]): st
     out.push(entry("sensitive", Object.fromEntries(d.personal.map((c) => [c, PRIVATE]))));
   }
   if (d.write) {
-    const { create, blocked, edit, archive: gone } = d.write;
+    const { refused, create, notCreated, blocked, edit, archive: gone } = d.write;
+    if (refused) out.push(comment(`Records can't be changed here: ${refused}.`));
     if (create) out.push(entry("create", { fields: create, access: WRITERS }));
     else if (blocked.length) {
       out.push(comment(`Records can't be added here: nothing fills in ${some(blocked)}.`));
-    }
+    } else if (notCreated) out.push(comment(`Records can't be added here: ${notCreated}.`));
     add("edit", { fields: edit, access: WRITERS }, edit.length > 0);
     if (gone) out.push(archive(gone, WRITERS));
   }

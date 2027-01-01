@@ -1,4 +1,5 @@
 import type { ColumnInfo, TableInfo } from "../db/inspect.ts";
+import type { Limits, Source } from "./connect.ts";
 import { type Names, words } from "./names.ts";
 import { sensitivityIn } from "./sensitive.ts";
 import { pointsTo, unusable } from "./tables.ts";
@@ -31,7 +32,11 @@ export interface Draft {
   write: Write | null;
 }
 export interface Write {
+  /** Why the database can't change this table safely. Then there is nothing else here. */
+  refused: string | null;
   create: string[] | null;
+  /** Why records can't be added, when the database is the reason. */
+  notCreated: string | null;
   /** Required columns that stop records from being added, because a person can't fill them in. */
   blocked: string[];
   edit: string[];
@@ -42,8 +47,11 @@ export interface Target {
   table: TableInfo;
 }
 
-const BINARY = /bytea|blob|binary|tsvector|tsquery|vector|geometry|geography|raster|image/i;
-const isText = (c: ColumnInfo) => /char|text|string|clob/i.test(c.type) && !c.type.endsWith("[]");
+const BINARY =
+  /bytea|blob|binary|tsvector|tsquery|vector|^geo|^point|^(multi)?(line|point|polygon)|raster|image/i;
+/** In SQLite a column doesn't need a type. */
+const isText = (c: ColumnInfo) =>
+  /char|text|string|clob|^$/i.test(c.type) && !c.type.endsWith("[]");
 const named = (c: ColumnInfo) => words(c.name).join(" ");
 const isLong = (c: ColumnInfo) =>
   /(^| )(description|body|content|notes?|comments?|message|url|address|bio|html|markdown|path)$/.test(
@@ -93,23 +101,18 @@ function place(c: ColumnInfo, d: { title: string; links: object; personal: strin
   return CREATED.test(named(c)) ? 3 : 2;
 }
 
-const sameType = (a: string, b: string) => {
-  const family = (type: string) =>
-    /^(smallint|integer|bigint)$/.test(type)
-      ? "integer"
-      : /^(text|character varying)$/.test(type)
-        ? "text"
-        : type;
-  return family(a) === family(b);
-};
-
-function findLinks(t: TableInfo, usable: ColumnInfo[], targets: Target[]): Record<string, string> {
+function findLinks(
+  t: TableInfo,
+  usable: ColumnInfo[],
+  targets: Target[],
+  keyType: Source["keyType"],
+): Record<string, string> {
   const links = usable.flatMap((c) => {
     for (const f of t.foreignKeys) {
       if (f.columns.length !== 1 || f.columns[0] !== c.name) continue;
       const to = targets.find((x) => pointsTo(f, t, x.table));
       const key = to?.table.columns.find((x) => x.name === to.table.primaryKey[0]);
-      if (!to || !key || f.references[0] !== key.name || !sameType(c.type, key.type)) continue;
+      if (!to || !key || f.references[0] !== key.name || keyType(c) !== keyType(key)) continue;
       return [[c.name, to.key]];
     }
     return [];
@@ -147,7 +150,14 @@ const automatic = (c: ColumnInfo, pk: string) =>
   ((c.kind === "datetime" || c.kind === "date") &&
     (CREATED.test(named(c)) || TOUCHED.test(named(c))));
 
-function findWrites(d: Omit<Draft, "write">, listed: ColumnInfo[], pk: string): Write {
+function findWrites(
+  d: Omit<Draft, "write">,
+  listed: ColumnInfo[],
+  pk: string,
+  limits: Limits | undefined,
+): Write {
+  const none = { refused: null, create: null, notCreated: null, blocked: [], edit: [] };
+  if (limits?.change) return { ...none, refused: limits.change, archive: null };
   const required = d.table.columns.filter((c) => !c.nullable && !c.hasDefault && !c.generated);
   const byHand = (c: ColumnInfo) =>
     !c.generated &&
@@ -160,8 +170,11 @@ function findWrites(d: Omit<Draft, "write">, listed: ColumnInfo[], pk: string): 
   const edit = fields.filter((c) => !d.personal.includes(c.name));
   // Nobody adds a record that is archived from the start.
   const create = fields.filter((c) => c.kind !== "boolean" || c.name !== archive?.column);
+  const notCreated = limits?.create ?? null;
   return {
-    create: blocked.length || !create.length ? null : create.map((c) => c.name),
+    refused: null,
+    create: blocked.length || notCreated || !create.length ? null : create.map((c) => c.name),
+    notCreated,
     blocked,
     edit: edit.map((c) => c.name),
     archive,
@@ -169,16 +182,27 @@ function findWrites(d: Omit<Draft, "write">, listed: ColumnInfo[], pk: string): 
 }
 
 /** Decides what a table's definition should say. `targets` are the tables it may link to. */
-export function describe(table: TableInfo, names: Names, targets: Target[], write: boolean): Draft {
+export function describe(
+  table: TableInfo,
+  names: Names,
+  targets: Target[],
+  source: Pick<Source, "keyType" | "limits">,
+  write: boolean,
+): Draft {
   const pk = table.primaryKey[0] as string;
   const secrets = table.columns.filter((c) => sensitivityIn(table, c) === "secret");
-  const binary = table.columns.filter((c) => BINARY.test(c.type) && !secrets.includes(c));
-  const shown = table.columns.filter(
-    (c) => !secrets.includes(c) && !binary.includes(c) && !unusable(c),
+  const readable = table.columns.filter((c) => !secrets.includes(c) && !unusable(c));
+  const personal = readable
+    .filter((c) => sensitivityIn(table, c) === "personal")
+    .map((c) => c.name);
+  const isOpen = (c: ColumnInfo) => !personal.includes(c.name);
+  const links = findLinks(table, readable.filter(isOpen), targets, source.keyType);
+  // Keys can be binary, as UUIDs often are in MySQL. People see the title of what they link to.
+  const binary = readable.filter(
+    (c) => BINARY.test(c.type) && c.name !== pk && !Object.hasOwn(links, c.name),
   );
-  const personal = shown.filter((c) => sensitivityIn(table, c) === "personal").map((c) => c.name);
-  const open = shown.filter((c) => !personal.includes(c.name));
-  const links = findLinks(table, open, targets);
+  const shown = readable.filter((c) => !binary.includes(c));
+  const open = shown.filter(isOpen);
   const unlinked = open.filter((c) => !Object.hasOwn(links, c.name));
   const title = chooseTitle(table, unlinked, pk);
   const ordered = shown
@@ -189,7 +213,6 @@ export function describe(table: TableInfo, names: Names, targets: Target[], writ
   const listed = ordered.slice(0, MAX_COLUMNS);
   const has = (name: string) => listed.some((c) => c.name === name);
   const large = (table.estimatedRows ?? 0) > MANY_ROWS;
-  const isOpen = (c: ColumnInfo) => !personal.includes(c.name);
 
   const created = listed.find((c) => c.kind === "datetime" && CREATED.test(named(c)) && isOpen(c));
   const recent =
@@ -221,5 +244,5 @@ export function describe(table: TableInfo, names: Names, targets: Target[], writ
     personal: personal.filter(has),
   };
   const all = table.columns.filter((c) => has(c.name));
-  return { ...draft, write: write ? findWrites(draft, all, pk) : null };
+  return { ...draft, write: write ? findWrites(draft, all, pk, source.limits.get(table)) : null };
 }

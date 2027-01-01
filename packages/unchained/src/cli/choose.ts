@@ -23,13 +23,11 @@ export async function chooseTables(found: TableInfo[], wishes: Wishes): Promise<
   const tables = schema ? found.filter((t) => t.schema === schema) : found;
   const schemas = [...new Set(found.map((t) => t.schema))];
   if (!tables.length) {
-    throw schema && found.length
+    throw schemas.some(Boolean)
       ? new Problem(`There are no tables in the schema "${schema}".`, [
           `There are in: ${some(schemas)}`,
         ])
-      : new Problem("There are no tables here that this database user can read.", [
-          "Is it the right database? If it is, the user may need: GRANT SELECT ON ALL TABLES IN SCHEMA …",
-        ]);
+      : new Problem("Only Postgres databases have schemas.", ["Leave out --schema."]);
   }
   const all = candidates(tables);
   if (wishes.tables.length) {
@@ -83,7 +81,7 @@ function one(all: Candidate[], name: string): Candidate {
   }
   if (second) {
     throw new Problem(`More than one table is called ${name}.`, [
-      `Say which: ${some([found, second].map((c) => `${c.table.schema}.${c.table.name}`))}`,
+      `Say which: ${some([found, second].map((c) => (c.table.schema ? `${c.table.schema}.` : "") + c.table.name))}`,
     ]);
   }
   if (found.problem) {

@@ -75,8 +75,6 @@ export const legacy = `
   INSERT INTO "class" VALUES (1, 'x'); INSERT INTO "2023 imports" VALUES (1, 'a;b');
   INSERT INTO "заказы" VALUES (1, 'Лампа'); INSERT INTO only_key VALUES (5);`;
 
-const q = (name: string) => `"${name.replaceAll('"', '""')}"`;
-
 /** What a name would look like if someone wanted it to run as code or to fool a terminal. */
 export const ATTACKS = [
   '"});globalThis[`pwned`]=1;({"',
@@ -96,14 +94,62 @@ export const ATTACKS = [
 ];
 
 /** Every attack as a table, a column, a secret column, an enum's choice and a link. */
-export const hostile = [
-  `CREATE TYPE "status" AS ENUM (${ATTACKS.map((a) => `'${a.replaceAll("'", "''").slice(0, 60)}'`).join(", ")}, 'archived')`,
-  `CREATE TABLE "parent" (id int PRIMARY KEY, name text)`,
-  "INSERT INTO \"parent\" VALUES (1, 'Parent')",
-  ...ATTACKS.flatMap((a) => [
-    `CREATE TABLE ${q(a)} (id int PRIMARY KEY, ${q(`${a} name`)} text NOT NULL, ${q(a)} int REFERENCES "parent",
-       ${q(`${a} password`)} text, ${q(`${a} dob`)} date, status "status", deleted_at timestamptz)`,
-    `INSERT INTO ${q(a)} (id, ${q(`${a} name`)}, ${q(a)}) VALUES (1, 'one', 1)`,
-  ]),
-  ...ATTACKS.map((a) => `COMMENT ON TABLE ${q(a)} IS '${a.replaceAll("'", "''")}'`),
-].join(";\n");
+export function hostile(kind: "postgres" | "mysql" | "sqlite"): string {
+  const mysql = kind === "mysql";
+  const q = (name: string) =>
+    mysql ? `\`${name.replaceAll("`", "``")}\`` : `"${name.replaceAll('"', '""')}"`;
+  const quoted = (s: string) =>
+    `'${(mysql ? s.replaceAll("\\", "\\\\") : s).replaceAll("'", "''")}'`;
+  const choices = `ENUM (${ATTACKS.map((a) => quoted(a.slice(0, 60))).join(", ")}, 'archived')`;
+  const status = { postgres: "status", mysql: choices, sqlite: "text" }[kind];
+  return [
+    ...(kind === "postgres" ? [`CREATE TYPE status AS ${choices}`] : []),
+    `CREATE TABLE parent (id int PRIMARY KEY, name varchar(40))`,
+    "INSERT INTO parent VALUES (1, 'Parent')",
+    ...ATTACKS.flatMap((a) => [
+      `CREATE TABLE ${q(a)} (id int PRIMARY KEY, ${q(`${a} name`)} varchar(40) NOT NULL, ${q(a)} int,
+         ${q(`${a} password`)} text, ${q(`${a} dob`)} date, status ${status}, deleted_at ${kind === "postgres" ? "timestamptz" : "datetime"},
+         FOREIGN KEY (${q(a)}) REFERENCES parent (id))`,
+      `INSERT INTO ${q(a)} (id, ${q(`${a} name`)}, ${q(a)}) VALUES (1, 'one', 1)`,
+    ]),
+    ...(kind === "postgres" ? ATTACKS.map((a) => `COMMENT ON TABLE ${q(a)} IS ${quoted(a)}`) : []),
+  ].join(";\n");
+}
+
+/** For MySQL and MariaDB, with binary keys, no zones, and tables that can't be changed safely. */
+export const school = `
+  CREATE TABLE teachers (id int unsigned PRIMARY KEY AUTO_INCREMENT, first_name varchar(60) NOT NULL,
+    last_name varchar(60) NOT NULL, api_token varchar(80), hired_on date, is_active tinyint(1) NOT NULL DEFAULT 1);
+  CREATE TABLE courses (id binary(16) PRIMARY KEY, title varchar(120) NOT NULL,
+    teacher_id int unsigned, level enum('beginner','it''s hard') NOT NULL DEFAULT 'beginner', cover blob,
+    place point, price decimal(8,2), deleted_at datetime, FOREIGN KEY (teacher_id) REFERENCES teachers(id));
+  CREATE TABLE enrolments (id bigint unsigned PRIMARY KEY AUTO_INCREMENT, course_id binary(16) NOT NULL,
+    student varchar(80) NOT NULL, score double, seats smallint NOT NULL DEFAULT 1, answers json,
+    joined_at timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (course_id) REFERENCES courses(id));
+  CREATE TABLE badges (id varchar(60) PRIMARY KEY DEFAULT (concat('b-', uuid())), name varchar(40) NOT NULL);
+  CREATE TABLE door_log (id int PRIMARY KEY, label varchar(40) NOT NULL) ENGINE=MyISAM;
+  CREATE TABLE \`order\` (\`se\`\`lect\` int PRIMARY KEY, \`gro up\` varchar(20) NOT NULL);
+  CREATE TABLE schema_migrations (version varchar(20) PRIMARY KEY);
+  CREATE VIEW everyone AS SELECT id, last_name FROM teachers;
+  INSERT INTO teachers (first_name, last_name, api_token) VALUES ('Aiko', 'Mori', 'never-show-this');
+  INSERT INTO courses (id, title, teacher_id, price) VALUES (unhex('0102030405060708090a0b0c0d0e0f10'), 'Pottery', 1, 12.5);
+  INSERT INTO enrolments (course_id, student, answers) SELECT id, 'Omar Haddad', '{"a": 1}' FROM courses;
+  INSERT INTO badges VALUES ('b-1', 'Gold'); INSERT INTO door_log VALUES (1, 'North door');
+  INSERT INTO \`order\` VALUES (1, 'first');`;
+
+/** For SQLite, where types are only a suggestion and a key can point to another type. */
+export const library = `
+  CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  CREATE TABLE books (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+    author_id INTEGER REFERENCES authors, isbn VARCHAR(20), pages INT, price DECIMAL(8,2), cover BLOB,
+    shelf, added_at DATETIME DEFAULT CURRENT_TIMESTAMP, deleted_at DATETIME);
+  CREATE TABLE members (id TEXT PRIMARY KEY, full_name TEXT NOT NULL, password_hash TEXT, active BOOLEAN NOT NULL DEFAULT 1);
+  CREATE TABLE loans (id INTEGER PRIMARY KEY, book_id INTEGER NOT NULL REFERENCES books(id),
+    member_id TEXT REFERENCES members(id), branch TEXT REFERENCES branches(id), due DATE NOT NULL);
+  CREATE TABLE branches (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+  CREATE TABLE tags (book_id INTEGER, tag TEXT, PRIMARY KEY (book_id, tag)) WITHOUT ROWID;
+  CREATE VIEW late AS SELECT * FROM loans;
+  INSERT INTO authors VALUES (1, 'Tove Lind'); INSERT INTO branches VALUES (1, 'Harbour');
+  INSERT INTO books (title, author_id, price, shelf) VALUES ('The Lamp', 1, 9.5, 'B2');
+  INSERT INTO members VALUES ('m-1', 'Freya Jensen', 'never-show-this', 1);
+  INSERT INTO loans VALUES (1, 1, 'm-1', '1', '2027-02-01');`;

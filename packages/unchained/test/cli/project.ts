@@ -1,10 +1,12 @@
-import { mkdir, mkdtemp, readdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { Database } from "bun:sqlite";
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { SQL } from "bun";
+import { copyEmpty } from "../empty-database.ts";
+import { SERVERS, type Server, temporaryDatabase } from "../servers.ts";
 
 const PACKAGE = join(import.meta.dir, "../..");
 const ROOT = join(PACKAGE, "../..");
@@ -26,16 +28,27 @@ export async function stopAll(): Promise<void> {
   for (const stop of started.splice(0).reverse()) await stop();
 }
 
-const SERVER = process.env.TEST_POSTGRES_URL;
-
 /**
- * A database that can be reached by address, like someone's own: on a full server if there is
- * one, otherwise embedded.
+ * A database that can be reached by address, like someone's own. Postgres is on a full server if
+ * there is one, otherwise embedded.
  */
-export const database = (sql: string) => (SERVER ? onServer(SERVER, sql) : embedded(sql));
+export function database(sql: string, kind: Server | "SQLite" = "Postgres") {
+  if (kind === "SQLite") return inFile(sql);
+  return SERVERS[kind] ? onServer(kind, sql) : embedded(sql);
+}
+
+async function inFile(sql: string) {
+  const folder = await tempFolder();
+  const path = join(folder, "my company.db");
+  const db = new Database(path, { create: true });
+  db.run(sql);
+  db.close();
+  started.push(() => rm(folder, { recursive: true }));
+  return { url: `sqlite:${path}`, reset: async () => {} };
+}
 
 async function embedded(sql: string) {
-  const db = await PGlite.create();
+  const db = await copyEmpty();
   await db.exec(sql);
   const port = await unusedPort();
   const server = new PGLiteSocketServer({ db, port, host: "127.0.0.1" });
@@ -51,20 +64,13 @@ async function embedded(sql: string) {
   };
 }
 
-async function onServer(server: string, sql: string) {
-  const name = `unchained_cli_${crypto.randomUUID().slice(0, 8)}`;
-  const admin = new SQL(server, { max: 1 });
-  await admin.unsafe(`CREATE DATABASE ${name}`);
-  const url = new URL(server);
-  url.pathname = `/${name}`;
-  const db = new SQL(url.href, { max: 1 });
+async function onServer(server: Server, sql: string) {
+  const { url, drop } = await temporaryDatabase(server);
+  started.push(drop);
+  const db = new SQL(url, { max: 1 });
   await db.unsafe(sql).simple();
   await db.close();
-  started.push(async () => {
-    await admin.unsafe(`DROP DATABASE ${name} WITH (FORCE)`);
-    await admin.close();
-  });
-  return { url: url.href, reset: async () => {} };
+  return { url, reset: async () => {} };
 }
 
 export interface Ran {
@@ -116,7 +122,7 @@ export const lint = async (project: string) => {
 
 /** The embedded database only takes one connection at a time. A real one is used as it is. */
 async function oneConnection(project: string): Promise<void> {
-  if (SERVER) return;
+  if (SERVERS.Postgres) return;
   const file = join(project, "main.ts");
   const code = await readFile(file, "utf8");
   await writeFile(file, code.replace("(DATABASE_URL)", "(DATABASE_URL, { max: 1 })"));
@@ -148,8 +154,11 @@ export async function start(project: string) {
       body: JSON.stringify({ email: `${who}@example.test` }),
     });
     const cookie = login.headers.getSetCookie()[0]?.split(";")[0] ?? "";
-    return async (path: string) => {
-      const res = await fetch(origin + path, { headers: { cookie } });
+    /** Reads, or with a body sends something. */
+    return async (path: string, body?: object) => {
+      const headers = { cookie, Origin: origin, "Content-Type": "application/json" };
+      const post = { method: "POST", body: JSON.stringify(body) };
+      const res = await fetch(origin + path, { headers, ...(body && post) });
       return { status: res.status, text: await res.text() };
     };
   };

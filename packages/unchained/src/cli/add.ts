@@ -56,14 +56,15 @@ export async function addTables(o: AddOptions): Promise<number> {
   if (!o.url) throw new Problem("There is no DATABASE_URL in this project's .env.");
   const address = parseAddress(o.url);
   say`  ${dim(`Reading ${address.shown}`)}`;
-  const { tables: all } = await inspect(address);
+  const source = await inspect(address);
+  const all = source.tables;
   const isNew = (t: TableInfo) => !has.tables.some((x) => x.table === tableName(t));
   for (const name of o.tables) {
     if (has.tables.some((x) => x.table === name))
       throw new Problem(`${name} is already in this project.`);
   }
   const others = all.filter(isNew);
-  if (all.length && !others.length) throw new Problem("Every table is already in this project.");
+  if (!others.length) throw new Problem("Every table is already in this project.");
   const chosen = await chooseTables(others, o);
 
   const used = new Set(has.tables.map((t) => t.key));
@@ -77,7 +78,7 @@ export async function addTables(o: AddOptions): Promise<number> {
   const readers = has.editors || o.write ? ["staff", "editor", "admin"] : READERS;
   const files = named.map(({ table, names }) => [
     `resources/${names.file}`,
-    { content: resourceFile(describe(table, names, targets, o.write), NAME, readers) },
+    { content: resourceFile(describe(table, names, targets, source, o.write), NAME, readers) },
   ]);
   await writeFiles(o.folder, Object.fromEntries(files));
   for (const { names } of named) say`${green("✓")} Wrote resources/${names.file}`;

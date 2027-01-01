@@ -1,14 +1,13 @@
 import { basename, relative, resolve } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
-import { readSchema, type TableInfo } from "../db/inspect.ts";
+import type { TableInfo } from "../db/inspect.ts";
 import { pglite } from "../db/pglite.ts";
 import { type Address, parseAddress } from "./address.ts";
 import { chooseTables } from "./choose.ts";
-import { inspect } from "./connect.ts";
+import { inspect, readSource, type Source } from "./connect.ts";
 import { describe, type Target } from "./describe.ts";
 import { NAME } from "./framework.ts";
 import { type Names, nameTable } from "./names.ts";
-import { type Files, projectFiles } from "./project-files.ts";
+import { type Files, type Project, projectFiles } from "./project-files.ts";
 import { ask, confirm } from "./prompt.ts";
 import { READERS, resourceFile } from "./resource-file.ts";
 import { freePort, install, run } from "./start.ts";
@@ -41,12 +40,8 @@ export async function newProject(o: NewOptions): Promise<number> {
   const found = address ? await readDatabase(address, o) : await readSample();
   const write = o.write || !address || (!o.quiet && (await askWrite()));
   const port = await freePort();
-  const files = project(found, {
-    folder: basename(folder),
-    port,
-    write,
-    url: address?.url ?? null,
-  });
+  const database = address && { kind: address.kind, url: address.url };
+  const files = project(found, { folder: basename(folder), port, write, database });
   await writeFiles(folder, files);
   const shown = relative(process.cwd(), folder) || ".";
   say`${green("✓")} Wrote ${Object.keys(files).length} files to ${shown}`;
@@ -86,47 +81,49 @@ async function findAddress(o: NewOptions): Promise<Address | null> {
 const askWrite = () =>
   confirm("Let some people add and change records? You can do this later", false);
 
-async function readDatabase(address: Address, o: NewOptions): Promise<TableInfo[]> {
+/** What was found, and the tables that were chosen from it. */
+type Found = { source: Source; tables: TableInfo[] };
+
+async function readDatabase(address: Address, o: NewOptions): Promise<Found> {
   say`  ${dim(`Reading ${address.shown}`)}`;
-  const { tables, level } = await inspect(address);
+  const source = await inspect(address);
+  const { tables, level } = source;
   if (address.live) say`${yellow("!")} ${address.live} This command only reads.`;
   if (level === "everything") {
     say`${yellow("!")} This database user can do anything. Give the app a user of its own.`;
   } else if (level === "write" && !o.write) {
     say`${yellow("!")} This database user can change data. One that can only read is enough.`;
   }
-  return chooseTables(tables, o);
+  return { source, tables: await chooseTables(tables, o) };
 }
 
 /** Builds the made-up database in memory and treats it like any other. */
-async function readSample(): Promise<TableInfo[]> {
-  const db = pglite(new PGlite());
+async function readSample(): Promise<Found> {
+  const db = pglite();
   try {
     await fill(db);
-    return await chooseTables(await readSchema(db), { tables: [], quiet: true });
+    const source = await readSource(db);
+    return { source, tables: await chooseTables(source.tables, { tables: [], quiet: true }) };
   } finally {
     await db.close();
   }
 }
 
 /** All files of a project for these tables. */
-export function project(
-  tables: TableInfo[],
-  p: { folder: string; port: number; write: boolean; url: string | null },
-): Files {
+export function project({ source, tables }: Found, p: Omit<Project, "resources">): Files {
   const used = new Set<string>();
   const named = tables.map((table) => ({ table, names: nameTable(table, used) }));
   const targets: Target[] = named.map((n) => ({ key: n.names.key, table: n.table }));
   const readers = p.write ? ["staff", "editor", "admin"] : READERS;
   const resources = named.map(({ table, names }): [string, { content: string }] => {
-    const draft = describe(table, names, targets, p.write);
+    const draft = describe(table, names, targets, source, p.write);
     return [`resources/${names.file}`, { content: resourceFile(draft, NAME, readers) }];
   });
   const names: Names[] = named.map((n) => n.names);
   return {
     ...projectFiles({ ...p, resources: names }),
     ...Object.fromEntries(resources),
-    ...(p.url ? {} : { "sample.ts": { content: sample } }),
+    ...(p.database ? {} : { "sample.ts": { content: sample } }),
   };
 }
 

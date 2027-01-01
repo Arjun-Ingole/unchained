@@ -2,6 +2,7 @@ import { afterAll, afterEach, describe, expect, test } from "bun:test";
 import { readFile, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { Glob } from "bun";
+import { SERVERS, type Server } from "../servers.ts";
 import {
   command,
   database,
@@ -13,19 +14,20 @@ import {
   tempFolder,
   typecheck,
 } from "./project.ts";
-import { ATTACKS, clinic, hostile, legacy, saas, shop } from "./schemas.ts";
+import { ATTACKS, clinic, hostile, legacy, library, saas, school, shop } from "./schemas.ts";
 
 const folder = await tempFolder();
 afterEach(stopAll);
 afterAll(() => rm(folder, { recursive: true, force: true }));
 
+type Kind = Server | "SQLite";
 interface Me {
   resources: { name: string; label: string; columns: { name: string; sensitive: boolean }[] }[];
 }
 
 /** Makes a project with the command itself and checks its code. */
-async function generate(name: string, sql: string, args: string[] = []) {
-  const db = await database(sql);
+async function generate(name: string, sql: string, args: string[] = [], kind?: Kind) {
+  const db = await database(sql, kind);
   const project = join(folder, name);
   const made = await command(["new", name, "--yes", "--no-install", ...args], {
     cwd: folder,
@@ -36,14 +38,14 @@ async function generate(name: string, sql: string, args: string[] = []) {
   const [types, style] = await Promise.all([typecheck(project), lint(project)]);
   expect(types).toEqual({ code: 0, out: "" });
   // A formatter would quote names full of quotes differently. That is the least of their problems.
-  if (sql !== hostile) expect(style).toMatchObject({ code: 0 });
+  if (!name.startsWith("hostile")) expect(style).toMatchObject({ code: 0 });
   const file = (path: string) => readFile(join(project, path), "utf8");
   return { db, project, made, file };
 }
 
 /** Also runs it, and opens every list and record. */
-async function build(name: string, sql: string, args: string[] = []) {
-  const { db, project, ...made } = await generate(name, sql, args);
+async function build(name: string, sql: string, args: string[] = [], kind?: Kind) {
+  const { db, project, ...made } = await generate(name, sql, args, kind);
   await db.reset();
   const app = await start(project);
   const admin = await app.signIn("admin");
@@ -62,8 +64,20 @@ async function build(name: string, sql: string, args: string[] = []) {
     expect([r.name, search.status]).toEqual([r.name, 200]);
   }
   const staff = await app.signIn("staff");
-  return { ...made, project, me, pages, staff };
+  return { ...made, project, me, pages, staff, editor: () => app.signIn("editor") };
 }
+
+/** Changes the first record of a list, and returns it as it is afterwards. */
+async function change(p: Built, resource: string, action: string, input: object = {}) {
+  const editor = await p.editor();
+  const [{ id }] = JSON.parse(p.pages[resource] ?? "").rows;
+  const at = `/api/r/${resource}/${id}`;
+  const { version } = JSON.parse((await editor(at)).text);
+  const done = await editor(`${at}/${action}`, { input, version, reason: "Agreed by phone" });
+  expect(done).toMatchObject({ status: 200 });
+  return JSON.parse((await editor(at)).text).values;
+}
+type Built = Awaited<ReturnType<typeof build>>;
 
 const names = (me: Me) => me.resources.map((r) => r.name).sort();
 
@@ -113,27 +127,83 @@ describe("a generated project type-checks, starts and shows", () => {
     expect(p.pages.order).toContain("Kestrel");
   });
 
-  test("names that try to run as code are only ever names", async () => {
-    const p = await build("hostile", hostile, ["--write"]);
-    // A table with a dot in its name can't be used, but its columns could be anywhere.
-    const usable = ATTACKS.filter((a) => !a.includes("."));
-    expect(p.me.resources).toHaveLength(usable.length + 1);
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: that is what must not be there
-    expect(p.made.out).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e\u2066]/);
-    for (const r of p.me.resources) expect(p.pages[r.name]).toContain('"id":"1"');
-    const check = 'await import("./app.ts"); process.exit("pwned" in globalThis ? 3 : 0)';
-    expect(await exec([process.execPath, "-e", check], { cwd: p.project })).toMatchObject({
-      code: 0,
+  for (const kind of ["MySQL", "MariaDB"] as const) {
+    test.skipIf(!SERVERS[kind])(`a school on ${kind}`, async () => {
+      const p = await build(`school-${kind}`.toLowerCase(), school, ["--write"], kind);
+      expect(names(p.me)).toEqual([
+        ...["badges", "courses", "door_log", "enrolments", "order", "teachers"],
+      ]);
+      expect(p.made.out).toContain("can do anything");
+      expect(p.pages.teachers).not.toContain("never-show-this");
+      // Keys that are bytes still link to a record with a name.
+      expect(p.pages.enrolments).toContain("Pottery");
+      const courses = await p.file("resources/courses.ts");
+      expect(courses).toContain('table: "courses"');
+      expect(courses).toContain('links: { teacher_id: "teachers" }');
+      expect(courses).toContain("isn't text or a number: cover, place");
+      expect(await p.file("resources/badges.ts")).toContain(
+        "can't be added here: MySQL doesn't say",
+      );
+      const log = await p.file("resources/door-log.ts");
+      expect(log).toContain("can't be changed here: only tables with transactions");
+      expect(log).not.toMatch(/\b(create|edit):/);
+      expect(await change(p, "courses", "edit", { level: "it's hard" })).toMatchObject({
+        level: "it's hard",
+      });
+      expect((await change(p, "courses", "archive_record")).deleted_at).toMatch(/^20/);
+      expect((await change(p, "courses", "restore")).deleted_at).toBeNull();
+      expect((await change(p, "teachers", "archive")).is_active).toBe(false);
     });
-    const code = (await Array.fromAsync(new Glob("**/*").scan({ cwd: p.project }))).filter(
-      (f) => !f.startsWith("node_modules"),
+  }
+
+  test("a library in a SQLite file", async () => {
+    const p = await build("library", library, ["--write"], "SQLite");
+    expect(names(p.me)).toEqual(["authors", "books", "branches", "loans", "members"]);
+    expect(p.made.out).not.toContain("database user");
+    expect(p.pages.members).not.toContain("never-show-this");
+    expect(p.pages.books).toContain("Tove Lind");
+    // A text column can't link to a number, although SQLite accepts the foreign key.
+    expect(await p.file("resources/loans.ts")).toContain(
+      'links: { book_id: "books", member_id: "members" }',
     );
-    for (const f of code) expect(f).toMatch(/^(resources\/)?[a-z0-9-]+\.(ts|json)$|^README\.md$/);
-    for (const f of code) {
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: nor here, where it hides code
-      expect(await p.file(f)).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e\u2066]/);
-    }
+    expect(await change(p, "books", "edit", { shelf: "C7" })).toMatchObject({ shelf: "C7" });
+    expect((await change(p, "books", "archive_record")).deleted_at).toMatch(/^20/);
+    expect((await change(p, "books", "restore")).deleted_at).toBeNull();
+    expect((await change(p, "members", "archive")).active).toBe(false);
+    expect(await p.file("README.md")).toContain("SQLite has none");
   });
+
+  for (const kind of ["Postgres", "MySQL", "MariaDB", "SQLite"] as const) {
+    const missing = (kind === "MySQL" || kind === "MariaDB") && !SERVERS[kind];
+    test.skipIf(missing)(
+      `names in ${kind} that try to run as code are only ever names`,
+      async () => {
+        const sql = hostile(
+          kind === "Postgres" ? "postgres" : kind === "SQLite" ? "sqlite" : "mysql",
+        );
+        const p = await build(`hostile-${kind}`.toLowerCase(), sql, ["--write"], kind);
+        // A table with a dot in its name can't be used, but its columns could be anywhere.
+        const usable = ATTACKS.filter((a) => !a.includes("."));
+        expect(p.me.resources).toHaveLength(usable.length + 1);
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: that is what must not be there
+        expect(p.made.out).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e\u2066]/);
+        for (const r of p.me.resources) expect(p.pages[r.name]).toContain('"id":"1"');
+        const check = 'await import("./app.ts"); process.exit("pwned" in globalThis ? 3 : 0)';
+        expect(await exec([process.execPath, "-e", check], { cwd: p.project })).toMatchObject({
+          code: 0,
+        });
+        const code = (await Array.fromAsync(new Glob("**/*").scan({ cwd: p.project }))).filter(
+          (f) => !f.startsWith("node_modules"),
+        );
+        for (const f of code)
+          expect(f).toMatch(/^(resources\/)?[a-z0-9-]+\.(ts|json)$|^README\.md$/);
+        for (const f of code) {
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: nor here, where it hides code
+          expect(await p.file(f)).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u202e\u2066]/);
+        }
+      },
+    );
+  }
 });
 
 describe("a new project is safe from the start", () => {

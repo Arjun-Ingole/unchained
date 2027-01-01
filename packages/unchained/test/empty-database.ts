@@ -25,11 +25,16 @@ async function createBlank() {
 const shared: PGlite[] = [];
 let opened = shared;
 
+/** An empty database for a test that closes it itself, such as after the server in front of it. */
+export async function copyEmpty(): Promise<PGlite> {
+  if (!(await Bun.file(blank).exists())) await createBlank();
+  return PGlite.create({ loadDataDir: Bun.file(blank) });
+}
+
 /** An empty database that closes by itself: an open one holds over 100 MB. */
 export async function emptyDatabase(): Promise<PGlite> {
   const owner = opened;
-  if (!(await Bun.file(blank).exists())) await createBlank();
-  const pg = await PGlite.create({ loadDataDir: Bun.file(blank) });
+  const pg = await copyEmpty();
   owner.push(pg);
   return pg;
 }

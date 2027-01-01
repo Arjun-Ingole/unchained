@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import type { Address } from "./address.ts";
 import { COMMAND, NAME, VERSION } from "./framework.ts";
 import type { Names } from "./names.ts";
 import { appName, words } from "./names.ts";
@@ -9,8 +10,8 @@ export interface Project {
   resources: Names[];
   write: boolean;
   port: number;
-  /** The database's address, or null for the sample. */
-  url: string | null;
+  /** Null for the sample. */
+  database: Pick<Address, "kind" | "url"> | null;
 }
 /** By path. `secret` files can only be read by their owner. */
 export type Files = Record<string, { content: string; secret?: boolean }>;
@@ -84,25 +85,25 @@ ${p.write ? `  { email: "editor@example.test", name: "Eli Editor", roles: ["edit
 }
 
 function mainFile(p: Project): string {
-  const imports = p.url
-    ? `import { postgres, serve } from ${text(NAME)};
+  const imports = p.database
+    ? `import { database, postgres, serve } from ${text(NAME)};
 import { pglite } from ${text(`${NAME}/pglite`)};
 import { app, people } from "./app.ts";`
     : `import { postgres, serve } from ${text(NAME)};
 import { pglite } from ${text(`${NAME}/pglite`)};
 import { app, people } from "./app.ts";
 import { fill } from "./sample.ts";`;
-  const needs = p.url ? "!DATABASE_URL || !UNCHAINED_SECRET" : "!UNCHAINED_SECRET";
-  const database = p.url
-    ? "const database = postgres(DATABASE_URL);"
-    : `// A made-up database in a folder. Use postgres(DATABASE_URL) for a real one.
-const database = pglite(join(data, "sample"));
-await fill(database);`;
+  const needs = p.database ? "!DATABASE_URL || !UNCHAINED_SECRET" : "!UNCHAINED_SECRET";
+  const main = p.database
+    ? "const main = database(DATABASE_URL);"
+    : `// A made-up database in a folder. Use database(DATABASE_URL) for a real one.
+const main = pglite(join(data, "sample"));
+await fill(main);`;
   return `import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 ${imports}
 
-const { ${p.url ? "DATABASE_URL, " : ""}SYSTEM_DATABASE_URL, UNCHAINED_SECRET, PORT } = process.env;
+const { ${p.database ? "DATABASE_URL, " : ""}SYSTEM_DATABASE_URL, UNCHAINED_SECRET, PORT } = process.env;
 if (${needs}) {
   throw new Error("Copy .env.example to .env and fill it in.");
 }
@@ -110,11 +111,11 @@ if (${needs}) {
 const data = join(import.meta.dir, ".data");
 mkdirSync(data, { recursive: true });
 
-${database}
+${main}
 // People, requests and the audit log are kept apart from your data: in a folder, until you set this.
 const system = SYSTEM_DATABASE_URL ? postgres(SYSTEM_DATABASE_URL) : pglite(join(data, "system"));
 
-const { kernel, origin } = await serve(app(database), {
+const { kernel, origin } = await serve(app(main), {
   system,
   secret: UNCHAINED_SECRET,
   // Whoever opens the app picks who to be, so this only starts on your own computer.
@@ -127,9 +128,9 @@ console.log(\`Running at \${origin}\`);
 }
 
 const env = (p: Project, filled: boolean) => `${
-  p.url
-    ? `# The database the app shows. Use a user that can't do more than the app needs.
-DATABASE_URL=${filled ? p.url : ""}
+  p.database
+    ? `# The database the app shows.${p.database.kind === "sqlite" ? "" : " Use a user that can't do more than the app needs."}
+DATABASE_URL=${filled ? p.database.url : ""}
 `
     : ""
 }# Signs the audit log. Keep it: without it, the log can't be checked. From: openssl rand -hex 32
@@ -143,7 +144,7 @@ function readme(p: Project): string {
   const changing = p.write
     ? "People with the role `editor` can add and change records. Each change needs a reason and is logged."
     : 'Nobody can change anything yet. To allow it for some fields, add this to a resource: `edit: { fields: ["name"], access: ["admin"] }`.';
-  const add = p.url
+  const add = p.database
     ? `- **Another table:** run \`${COMMAND} add <table>\`. It writes a new file and never touches yours.\n`
     : "";
   return `# ${appName(p.folder)}
@@ -185,9 +186,11 @@ ${add}- **Columns:** secrets were left out and personal data is hidden from ever
 `;
 }
 const databaseUser = (p: Project) =>
-  p.write
-    ? "Give it SELECT, and INSERT or UPDATE only on the tables people change. It never needs DELETE."
-    : "Give it nothing but SELECT, so that even a mistake can't change your data.";
+  p.database?.kind === "sqlite"
+    ? "SQLite has none. Whoever can open the file can do everything, so let only the app open it."
+    : p.write
+      ? "Give it SELECT, and INSERT or UPDATE only on the tables people change. It never needs DELETE."
+      : "Give it nothing but SELECT, so that even a mistake can't change your data.";
 
 /** Every file of a new project except the resources. */
 export const projectFiles = (p: Project): Files => ({

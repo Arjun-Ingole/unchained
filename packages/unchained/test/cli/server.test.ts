@@ -1,13 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { rm } from "node:fs/promises";
 import { SQL } from "bun";
+import { SERVERS } from "../servers.ts";
 import { command, database, stopAll, tempFolder } from "./project.ts";
-import { shop } from "./schemas.ts";
-
-const SERVER = process.env.TEST_POSTGRES_URL;
+import { school, shop } from "./schemas.ts";
 
 /** Passwords and rights only exist on a full Postgres server. */
-describe.skipIf(!SERVER)("on a full server", () => {
+describe.skipIf(!SERVERS.Postgres)("on a full server", () => {
   let folder = "";
   let db: Awaited<ReturnType<typeof database>>;
   let admin: SQL;
@@ -60,5 +59,72 @@ describe.skipIf(!SERVER)("on a full server", () => {
     const files = Bun.file(`${folder}/reader/app.ts`);
     expect(await files.text()).toContain("orders");
     expect(await files.text()).not.toContain("products");
+  });
+});
+
+for (const kind of ["MySQL", "MariaDB"] as const) {
+  describe.skipIf(!SERVERS[kind])(`on ${kind}`, () => {
+    test("what is wrong is explained, and only what the user can read is used", async () => {
+      const folder = await tempFolder();
+      const db = await database(school, kind);
+      const admin = new SQL(db.url, { max: 1 });
+      const user = `reader_${crypto.randomUUID().slice(0, 8)}`;
+      const at = (change: Partial<URL>) => {
+        const url = Object.assign(new URL(db.url), { username: user, password: "only-reading" });
+        return Object.assign(url, { search: "?sslmode=prefer", ...change }).href;
+      };
+      const make = (name: string, url: string) =>
+        command(["new", name, "--yes", "--no-install"], {
+          cwd: folder,
+          env: { DATABASE_URL: url },
+        });
+      try {
+        await admin.unsafe(`CREATE USER ${user} IDENTIFIED BY 'only-reading'`);
+        await admin.unsafe(`GRANT SELECT ON teachers TO ${user}`);
+        const wrong = await make("a", at({ password: "not-the-password" }));
+        expect(wrong).toMatchObject({ code: 1 });
+        expect(wrong.out).toContain("refused this user name or password");
+        expect(wrong.out).not.toContain("not-the-password");
+        expect((await make("a", at({ pathname: "/not_there" }))).out).toContain(
+          "isn't allowed to open this database",
+        );
+        const missing = Object.assign(new URL(db.url), { pathname: "/not_there" }).href;
+        expect((await make("a", missing)).out).toContain("no database with this name");
+        const reader = await make("reader", at({}));
+        expect(reader).toMatchObject({ code: 0 });
+        expect(reader.out).not.toContain("This database user can");
+        const app = await Bun.file(`${folder}/reader/app.ts`).text();
+        expect(app).toContain("teachers");
+        expect(app).not.toContain("courses");
+        await admin.unsafe(`GRANT UPDATE ON teachers TO ${user}`);
+        expect((await make("writer", at({}))).out).toContain("can change data");
+      } finally {
+        await admin.unsafe(`DROP USER IF EXISTS ${user}`);
+        await admin.close();
+        await stopAll();
+        await rm(folder, { recursive: true, force: true });
+      }
+    });
+  });
+}
+
+describe.skipIf(!SERVERS.MySQL)("on MySQL", () => {
+  test("a password that needs encryption is explained", async () => {
+    const folder = await tempFolder();
+    const db = await database(school, "MySQL");
+    const admin = new SQL(db.url, { max: 1 });
+    const user = `secure_${crypto.randomUUID().slice(0, 8)}`;
+    await admin.unsafe(`CREATE USER ${user} IDENTIFIED BY 'made-up'`);
+    try {
+      const url = Object.assign(new URL(db.url), { username: user, password: "made-up" });
+      const args = ["new", "a", "--yes", "--no-install"];
+      const ran = await command(args, { cwd: folder, env: { DATABASE_URL: url.href } });
+      expect(ran.out).toContain("only takes this password over an encrypted connection");
+    } finally {
+      await admin.unsafe(`DROP USER ${user}`);
+      await admin.close();
+      await stopAll();
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

@@ -11,12 +11,13 @@ Creates an app for internal work over a database you already have.
   ${BIN} new [folder]      a new project
   ${BIN} add [table ...]   more tables, in an existing project
 
-The address of the database is asked for, or taken from DATABASE_URL.
+The address of the database is asked for, or taken from DATABASE_URL:
+  postgres://…, mysql://…, mariadb://… or sqlite:path/to/file.db
 
   --sample          use made-up data instead of a database
   --url-stdin       read the address from standard input
   --tables a,b      only these tables
-  --schema name     only tables in this schema
+  --schema name     only tables in this schema, for Postgres
   --write           let editors add and change records
   --yes             ask nothing, and choose what is usual
   --no-install      only write the files
