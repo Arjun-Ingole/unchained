@@ -1,3 +1,4 @@
+import { afterEach, beforeEach } from "bun:test";
 import { PGlite } from "@electric-sql/pglite";
 import { opsApp, people } from "../../../examples/ops/app.ts";
 import { seed } from "../../../examples/ops/seed.ts";
@@ -16,8 +17,24 @@ async function emptyDatabase(): Promise<PGlite> {
     await pg.close();
     return copy;
   });
-  return PGlite.create({ loadDataDir: await blank });
+  const pg = await PGlite.create({ loadDataDir: await blank });
+  opened?.push(pg);
+  return pg;
 }
+
+/**
+ * Databases opened by the running test, closed when it ends: each holds a lot of memory. Those a
+ * whole file shares are opened in beforeAll, while this is null, and end with the process.
+ */
+let opened: PGlite[] | null = null;
+beforeEach(() => {
+  opened = [];
+});
+afterEach(async () => {
+  const done = opened ?? [];
+  opened = null;
+  await Promise.all(done.map((pg) => pg.close()));
+});
 
 export async function setup(
   change: (def: AppDef) => AppDef = (d) => d,
