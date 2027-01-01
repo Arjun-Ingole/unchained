@@ -26,7 +26,7 @@ const TABLES = [
 ];
 
 /** A small shop whose refunds, letters and vouchers go through the payment provider. */
-export function shopApp(company: Db, payments: Payments): AppDef {
+export function shopApp(company: Db, payments: Pick<Payments, "url">): AppDef {
   const pay = service({
     name: "The payment provider",
     url: payments.url,

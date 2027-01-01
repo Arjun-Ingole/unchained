@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { join } from "node:path";
 import { type Db, database, Kernel } from "../../src/index.ts";
 import { SERVERS, type Server, temporaryDatabase } from "../servers.ts";
 import { SECRET } from "../setup.ts";
@@ -118,6 +119,37 @@ for (const server of Object.keys(SERVERS) as Server[]) {
       await running;
       const { values } = await t.get(4);
       expect([values.status, Number(values.total)]).toEqual(["refunded", 12]);
+    });
+
+    test("a server killed during a call leaves it for someone on the other one", async () => {
+      const arrived = Promise.withResolvers<void>();
+      const go = Promise.withResolvers<void>();
+      pay.arrived = async () => {
+        arrived.resolve();
+        await go.promise;
+      };
+      const urls = [made[0]?.url ?? "", made[1]?.url ?? "", pay.url];
+      const script = join(import.meta.dir, "killed.ts");
+      const child = Bun.spawn(["bun", script, ...urls, SECRET, "7"], { stdio: ["ignore", 2, 2] });
+      await arrived.promise;
+      child.kill("SIGKILL");
+      await child.exited;
+      go.resolve();
+      pay.arrived = async () => {};
+      await expect(t.act(t.mia, 7)).rejects.toMatchObject({ code: "conflict" });
+      await other.tidy();
+      expect((await t.waiting(7))?.status).toBe("running");
+      await other.store.transaction((tx) =>
+        tx.query("UPDATE unchained.calls SET started_at = now() - interval '6 minutes'"),
+      );
+      await Promise.all([t.kernel.tidy(), other.tidy()]);
+      const open = await t.waiting(7);
+      expect(open).toMatchObject({ status: "unknown", canRetry: true });
+      const reply = await other.unsettled.retry(t.sam, open?.id ?? "");
+      const made7 = pay.refunds.filter((r) => r.body.payment === "pay_7");
+      expect(made7).toHaveLength(1);
+      expect(reply?.message).toBe(`Refund ${made7[0]?.id} is on its way`);
+      expect(await t.kinds(7)).toEqual(["started", "unknown", "started", "succeeded"]);
     });
 
     test("an answer that comes after someone else took over isn't saved twice", async () => {
