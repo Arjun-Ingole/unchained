@@ -33,6 +33,7 @@ import type {
   Resource,
   RecordView as Row,
 } from "../../lib/types.ts";
+import { Unsettled } from "../calls/unsettled.tsx";
 import { ActionDialog } from "./action-dialog.tsx";
 import { recordPath, titleOf } from "./cell.tsx";
 import { copy } from "./copy.ts";
@@ -230,6 +231,10 @@ export function RecordView({
                   </Menu>
                 </div>
                 <Waiting resource={r.name} id={id} />
+                <Unsettled
+                  className="mt-4"
+                  of={(c) => c.resource === r.name && c.record === record.id}
+                />
               </div>
               <RecordFields resource={r} record={record} roomy={page} />
               {settled && <Related resource={r} id={id} />}

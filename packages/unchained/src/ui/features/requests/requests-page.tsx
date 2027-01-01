@@ -17,6 +17,7 @@ import { useCommands } from "../../lib/commands.ts";
 import { useAddress } from "../../lib/hooks.ts";
 import { go } from "../../lib/router.ts";
 import type { ChangeRequest, Me } from "../../lib/types.ts";
+import { Unsettled } from "../calls/unsettled.tsx";
 import { prepare } from "../records/prepare.ts";
 import { RequestView, STATUS } from "./request-view.tsx";
 import { nextAfter, TABS, type Tab, tabOf, titleOf } from "./requests.ts";
@@ -128,6 +129,12 @@ export function RequestsPage({ me: given }: { me: Me }) {
   return (
     <>
       <PageHeader title="Requests" />
+      {/* Not limited to requests: without this, one that nobody follows up would go unnoticed. */}
+      <Unsettled
+        named
+        className="max-h-[40vh] shrink-0 overflow-y-auto border-b border-line px-4 py-3"
+        of={(c) => c.status === "unknown" && (!c.request || c.request !== open?.id)}
+      />
       {q.error ? (
         <Problem error={q.error} retry={() => q.refetch()} />
       ) : decided.error ? (

@@ -11,6 +11,7 @@ const KINDS: Record<string, Look> = {
   started: { label: "Started", like: "started" },
   succeeded: { label: "Changed", like: "succeeded" },
   failed: { label: "Failed", like: "failed" },
+  unknown: { label: "Unknown", like: "unknown" },
   proposed: { label: "Requested", like: "proposed" },
   rejected: { label: "Rejected", like: "rejected" },
   denied: { label: "Refused", like: "denied" },
@@ -44,7 +45,7 @@ export const lookOf = (e: AuditEntry, unfinished: boolean): Look =>
 
 /** The choices in the filter. Each stands for several kinds of entry. */
 export const GROUPS = {
-  changes: { label: "Changes", kinds: ["started", "succeeded", "failed"] },
+  changes: { label: "Changes", kinds: ["started", "succeeded", "failed", "unknown"] },
   requests: { label: "Requests", kinds: ["proposed", "rejected"] },
   refused: { label: "Refused", kinds: ["denied", "login_refused", "mfa_failed"] },
   reads: { label: "Views and exports", kinds: ["read", "exported"] },

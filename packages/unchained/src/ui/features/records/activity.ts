@@ -54,6 +54,8 @@ export function sentence(e: AuditEntry, r: Resource): string {
       return `rejected ${name}`;
     case "failed":
       return `tried ${name}, but it failed`;
+    case "unknown":
+      return `tried ${name}, and the outcome is unknown`;
     case "denied":
       return `wasn't allowed to use ${name}`;
     case "started":

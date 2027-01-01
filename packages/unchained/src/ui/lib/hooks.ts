@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { AggregateQuery } from "../../core/aggregate.ts";
+import type { Reply } from "../../core/define.ts";
 import { type Filters, filterParams } from "../../core/filters.ts";
 import { ApiError, api } from "./api.ts";
 import { go, useUrl } from "./router.ts";
@@ -21,8 +22,11 @@ export interface RecordsQuery {
   dir?: "asc" | "desc";
   offset?: number;
 }
-/** The result of a change: done, or waiting for someone to approve it. */
-export type ActionResult = { status: "done" } | { status: "pending"; proposal: string };
+/**
+ * The result of a change: done, perhaps with a message and a link, or waiting for someone to
+ * approve it. If nobody knows whether it was done, you get an ApiError with the code "unknown".
+ */
+export type ActionResult = ({ status: "done" } & Reply) | { status: "pending"; proposal: string };
 export type EndpointResult<T> =
   { status: "done"; result: T } | { status: "pending"; proposal: string };
 

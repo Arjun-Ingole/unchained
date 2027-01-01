@@ -1,4 +1,5 @@
 import type { DashboardResult, WidgetResult } from "../../core/dashboards.ts";
+import type { Link } from "../../core/define.ts";
 import type { Endpoints } from "../../core/endpoints.ts";
 import type { Manifest } from "../../core/manifest.ts";
 import type { Notification } from "../../store/notifications.ts";
@@ -75,6 +76,7 @@ export interface ChangeRequest {
   status: "pending" | "executing" | "done" | "failed" | "rejected" | "withdrawn" | "unknown";
   decidedBy: string | null;
   note: string | null;
+  link: Link | null;
   createdAt: string;
   actionLabel: string;
   resourceLabel: string;

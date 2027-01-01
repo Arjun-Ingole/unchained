@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import type { Reply } from "../../../core/define.ts";
 import {
   Actor,
   ask,
@@ -21,13 +22,14 @@ import {
   IconButton,
   PageBody,
   Status,
-  toast,
   When,
 } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { useCommands } from "../../lib/commands.ts";
 import { words } from "../../lib/format.ts";
 import type { ChangeRequest, Me } from "../../lib/types.ts";
+import { follow, toastDone } from "../calls/reply.ts";
+import { Unsettled } from "../calls/unsettled.tsx";
 import { refresh } from "../records/use-form.ts";
 import { RejectDialog } from "./reject-dialog.tsx";
 import { RequestDetails } from "./request-details.tsx";
@@ -68,7 +70,17 @@ function Outcome({ request: r, me }: { request: ChangeRequest; me: Me }) {
   const by = r.decidedBy ? ` by ${r.decidedBy}` : "";
   switch (r.status) {
     case "done":
-      return <Note icon={Check}>Approved{by}, and done.</Note>;
+      return (
+        <Note icon={Check}>
+          <p>Approved{by}, and done.</p>
+          {r.note && <p className="text-ink-2">{r.note}</p>}
+          {r.link && (
+            <Button size="sm" className="mt-1.5" onClick={() => r.link && follow(r.link)}>
+              {r.link.label}
+            </Button>
+          )}
+        </Note>
+      );
     case "executing":
       return (
         <Note icon={TriangleAlert} tone="warn">
@@ -137,9 +149,9 @@ export function RequestView({
   const [rejecting, setRejecting] = useState(false);
   const title = titleOf(r);
   const approve = useMutation({
-    mutationFn: () => api(`requests/${r.id}/approve`, "POST"),
-    onSuccess: () => {
-      toast({ title: "Approved and done", description: title, tone: "good" });
+    mutationFn: () => api<Reply>(`requests/${r.id}/approve`, "POST"),
+    onSuccess: (reply) => {
+      toastDone("Approved and done", title, reply);
       onDecided();
     },
     onError: onFailed,
@@ -176,7 +188,7 @@ export function RequestView({
     },
   ]);
   // Failing to run shows up as the request's own state. Other errors need saying here.
-  const error = r.status === "failed" ? null : approve.error;
+  const error = r.status === "failed" || r.status === "unknown" ? null : approve.error;
   return (
     <article aria-label={title} className="flex min-h-0 flex-1 flex-col">
       <PageBody>
@@ -210,6 +222,7 @@ export function RequestView({
             </blockquote>
           </div>
           <Outcome request={r} me={me} />
+          <Unsettled of={(c) => c.request === r.id} />
           <RequestDetails request={r} me={me} />
         </div>
       </PageBody>

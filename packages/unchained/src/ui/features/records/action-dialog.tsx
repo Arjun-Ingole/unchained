@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { toast } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import type { ActionResult } from "../../lib/hooks.ts";
 import type { Action, FullRecord, Resource } from "../../lib/types.ts";
+import { toastDone, toastUnknown } from "../calls/reply.ts";
 import { titleOf } from "./cell.tsx";
 import { type Clash, ConflictNotice } from "./conflict.tsx";
 import { toastPending } from "./create-dialog.tsx";
@@ -56,15 +56,17 @@ export function ActionDialog({
       onClose();
       if (result.status === "pending") toastPending(result.proposal);
       else {
-        toast({
-          title: editing ? `${title} saved` : `${a.label}: done`,
-          ...(editing ? {} : { description: title }),
-          tone: "good",
-        });
+        if (editing) toastDone(`${title} saved`, undefined, result);
+        else toastDone(`${a.label}: done`, title, result);
       }
     },
     onRefused: (e) => {
       if (e.code === "conflict") void compare();
+      if (e.code === "unknown") {
+        // Sending this form again isn't the way on. The record now shows what is.
+        onClose();
+        toastUnknown(a.label, e.message);
+      }
     },
   });
 
