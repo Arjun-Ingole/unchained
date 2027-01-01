@@ -1,0 +1,4 @@
+# Gets a certificate by itself and sends everything to the app.
+{$ORIGIN} {
+	reverse_proxy app:3000
+}

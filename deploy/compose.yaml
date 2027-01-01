@@ -1,0 +1,51 @@
+# docker compose --env-file .env.production up --build --detach
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      SYSTEM_DATABASE_URL: postgres://unchained:${RECORDS_PASSWORD:?}@records:5432/unchained
+    depends_on:
+      records:
+        condition: service_healthy
+    networks: [outside, records]
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # People, requests and the audit log. Back this up, or use a managed Postgres instead.
+  records:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: unchained
+      POSTGRES_PASSWORD: ${RECORDS_PASSWORD:?}
+    volumes: ["records:/var/lib/postgresql"]
+    networks: [records]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "unchained"]
+      interval: 2s
+      retries: 30
+
+  proxy:
+    image: caddy:2.11.2-alpine
+    restart: unless-stopped
+    environment:
+      ORIGIN: ${ORIGIN:?}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "certificates:/data"]
+    networks: [outside]
+    depends_on: [app]
+
+networks:
+  outside:
+  # Nothing outside this file can reach it.
+  records:
+    internal: true
+
+volumes:
+  records:
+  certificates:
