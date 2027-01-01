@@ -28,7 +28,7 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 6. **Values are bound parameters.** Identifiers come from the compiled definition and go through the dialect's `ident()`.
 7. **Secrets are stored hashed**, or encrypted if they must be read back. They never appear in logs, audit entries or errors.
 8. **Errors people see are `AppError`s.** Anything else becomes a generic message with a reference.
-9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` may write Postgres.
+9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` and the made-up data in `cli/templates` may write Postgres, because they always run on it.
 10. **The content security policy stays strict:** no inline scripts or styles, no third-party hosts.
 
 ## Locks
@@ -51,7 +51,7 @@ Checks that must still be true when something is saved run in the same transacti
 ## The setup command
 
 - **Names, comments and choices in a database are untrusted.** In generated files they are only written by `cli/print.ts`, as string literals and comments. In the terminal they only appear through `` say`` ``, which takes out control characters.
-- **It only reads**, and never prints or repeats the database's address.
+- **It only reads**, and never prints or repeats the database's address. What differs between databases, such as what their user may do, comes from their `Dialect`.
 - **It never replaces a file.** Everything is written with a flag that fails if the file exists.
 - **Guesses fail on the careful side.** What looks like a secret is left out, and what isn't known is said in a comment.
 - Publishing under another name only takes a change to `package.json`: generated projects use the name, version and command from there.
@@ -62,7 +62,7 @@ Checks that must still be true when something is saved run in the same transacti
 - **API:** `server/routes/<feature>.ts`, registered in `server/routes/index.ts`. Use `route()`; `publicRoute()` is only for signing in.
 - **Screen:** `ui/features/<feature>/`, added to `ui/app/pages.tsx`.
 - **Server function for a custom page:** an `endpoint()` in the app's definition. Its `sql` isn't limited by roles or row scope, so it may return only what everyone in `access` may see. `agent` says which agent called it, or is null for a person. To let agents read it, set `agents: "read"` and list what they get in `output`: anything else is left out, and a sensitive column's name stops the app from starting. A column renamed in SQL can't be recognised.
-- **Tests:** `test/<feature>.test.ts`, including what must be refused.
+- **Tests:** `test/<feature>.test.ts`, including what must be refused. Get an embedded database with `pglite(await emptyDatabase())`: a bare `pglite()` is slow to start, takes 1 GB and isn't closed for you.
 
 ## Style
 

@@ -1,18 +1,14 @@
 import { basename, resolve } from "node:path";
-import { sqlitePath } from "../db/database.ts";
+import { databaseKind, sqlitePath } from "../db/database.ts";
+import type { Dialect } from "../db/dialect.ts";
 import { Problem } from "./terminal.ts";
 
-type Kind = "postgres" | "mysql" | "sqlite";
-const KINDS: Record<string, Kind> = {
-  ...{ "postgres:": "postgres", "postgresql:": "postgres" },
-  ...{ "mysql:": "mysql", "mariadb:": "mysql", "sqlite:": "sqlite" },
-};
 const LOCAL = /^(localhost|127(\.\d+){3}|\[?::1\]?|0\.0\.0\.0|.*\.local|host\.docker\.internal)$/;
 /** Names people give to the database their customers use. */
 const LIVE = /(^|[^a-z])(prod|production|live|master|primary|main-db|prd)([^a-z]|$)/i;
 
 export interface Address {
-  kind: Kind;
+  kind: Dialect["name"];
   /** The whole address, with the password. Never print it. */
   url: string;
   /** Safe to print: no user name or password. */
@@ -26,9 +22,9 @@ export interface Address {
 /** Reads a database address. Errors never repeat it, because it holds a password. */
 export function parseAddress(raw: string): Address {
   const trimmed = raw.trim().replace(/^(["'])(.*)\1$/, "$2");
-  if (/^sqlite:./i.test(trimmed)) return fileAddress(trimmed);
+  const kind = databaseKind(trimmed);
+  if (kind === "sqlite") return fileAddress(trimmed);
   const url = URL.canParse(trimmed) ? new URL(trimmed) : null;
-  const kind = KINDS[url?.protocol ?? ""];
   if (!url?.hostname || !kind) {
     throw new Problem("That doesn't look like the address of a database.", [
       "It should look like postgres://user:password@host:5432/database",

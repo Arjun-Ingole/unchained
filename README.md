@@ -29,9 +29,9 @@ A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve
 bun run new ../my-tools
 ```
 
-It asks for the address of a Postgres database, or takes it from `DATABASE_URL`, lets you choose tables and starts an app over them. Without a database it makes one up. You get a small project of your own, with one readable file per table.
+It asks for the address of a Postgres, MySQL or MariaDB database or a SQLite file, or takes it from `DATABASE_URL`, lets you choose tables and starts an app over them. Without a database it makes one up. You get a small project of your own, with one readable file per table.
 
-- It only reads your database. The address goes into `.env` and nowhere else.
+- It only reads your database, and warns you if the database user can do more than that. The address goes into `.env` and nowhere else.
 - Nobody can change data unless you say so, and the app only runs on your computer until you set up sign-in.
 - Columns that look like secrets are left out, and personal data is for admins only. This goes by the names, so check the files.
 - Tables need a primary key of one column.
@@ -119,7 +119,7 @@ bun e2e/records.ts                                      # drives the app in Chro
 TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
 ```
 
-`TEST_MYSQL_URL` and `TEST_MARIADB_URL` do the same for those servers.
+`TEST_MYSQL_URL` and `TEST_MARIADB_URL` [do the same](docs/databases.md#testing-another-server) for those servers.
 
 ## Licence
 

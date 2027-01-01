@@ -1,20 +1,27 @@
+import type { Dialect } from "./dialect.ts";
 import { mysql } from "./mysql.ts";
 import { postgres } from "./postgres.ts";
 import { sqlite } from "./sqlite.ts";
 import type { Db } from "./types.ts";
+
+const KINDS: Record<string, Dialect["name"]> = {
+  ...{ postgres: "postgres", postgresql: "postgres" },
+  ...{ mysql: "mysql", mariadb: "mysql", sqlite: "sqlite" },
+};
+
+/** Which kind of database an address names, or undefined for one we don't know. */
+export const databaseKind = (url: string): Dialect["name"] | undefined =>
+  KINDS[/^([a-z]+):/i.exec(url)?.[1]?.toLowerCase() ?? ""];
 
 /**
  * Connects to the kind of database an address names, such as postgres://, mysql:// or sqlite:.
  * `max` is the number of connections to a server. A file has its own.
  */
 export function database(url: string, options: { max?: number } = {}): Db {
-  const scheme = /^([a-z]+):/i.exec(url)?.[1]?.toLowerCase();
-  switch (scheme) {
+  switch (databaseKind(url)) {
     case "postgres":
-    case "postgresql":
       return postgres(url, options);
     case "mysql":
-    case "mariadb":
       return mysql(url, options);
     case "sqlite":
       return sqlite(sqlitePath(url));

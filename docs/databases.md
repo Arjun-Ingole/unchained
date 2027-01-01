@@ -13,6 +13,8 @@ Older MySQL and MariaDB versions are refused when the app starts.
 
 ## Connect
 
+`bun run new` takes the address of any of these and [makes a project over it](../README.md#start-with-your-own-database). In code:
+
 ```ts
 import { database, mysql, postgres, sqlite } from "unchained";
 
@@ -23,7 +25,7 @@ const local = sqlite("./tickets.db");
 const main = database(process.env.DATABASE_URL); // picks one by how the address starts
 ```
 
-`database()` takes `postgres://`, `mysql://`, `mariadb://` and `sqlite:path/to/file.db`. An app can use several at once, and links work between them.
+`database()` takes `postgres://`, `mysql://`, `mariadb://` and `sqlite:path/to/file.db`. Write special characters as codes, for example `%40` for `@` in a password or `%25` for `%` in a file's name. An app can use several databases at once, and links work between them.
 
 Connections aren't encrypted unless the address asks for it. Use `sslmode=verify-full` for any server that isn't on the same machine. MySQL 8 accounts usually can't sign in without encryption at all.
 
@@ -136,4 +138,4 @@ Each variable adds the tests for that server. The user must be allowed to create
 TEST_POSTGRES_URL=postgres://… TEST_MYSQL_URL=mysql://… TEST_MARIADB_URL=mariadb://… bun run test
 ```
 
-A new database needs a `Dialect` in `src/db`, its tables in `test/conformance/databases.ts`, and to pass the same tests without changing what they expect.
+A new database needs a `Dialect` in `src/db`, its server in `test/servers.ts` if it has one, its tables in `test/conformance/databases.ts`, and to pass the same tests without changing what they expect.
