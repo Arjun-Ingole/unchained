@@ -24,6 +24,9 @@ export interface ListQuery extends Selection, Sorting {
 const MAX_COUNT = 1000;
 const MAX_CHOICES = 20;
 
+/** Shown as "–", so there was nothing to see. */
+const isBlank = (v: unknown) => v == null || v === "" || (Array.isArray(v) && !v.length);
+
 /** Reading records. Lists, counts, charts and exports may come from a replica. */
 export class Records {
   constructor(
@@ -164,7 +167,10 @@ export class Records {
     const r = this.access.resource(actor, name);
     const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
     const [links = {}] = await this.links.of(actor, r, [row]);
-    const revealed = r.cols.filter((c) => c.sensitive && this.access.canSee(actor, r, c));
+    const view = this.rows.view(actor, r, row, true);
+    const revealed = r.cols.filter(
+      (c) => c.sensitive && this.access.canSee(actor, r, c) && !isBlank(view.values[c.name]),
+    );
     for (const c of revealed) this.access.used(actor, r.sensitive?.[c.name] ?? []);
     if (actor.kind === "agent" || revealed.length) {
       await this.store.audit.write({
@@ -183,7 +189,7 @@ export class Records {
         ...{ key, needsApproval: needsPeer(a, row, {}, true) },
         ...(a.start ? { start: startOf(r, a, open) } : {}),
       }));
-    return { ...this.rows.view(actor, r, row, true), links, actions };
+    return { ...view, links, actions };
   }
 
   /** How to get each of the record's lists in `related`. Null for those this person can't get. */

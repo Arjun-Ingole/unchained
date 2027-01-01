@@ -54,7 +54,7 @@ columns: ["name", "email", "phone", "date_of_birth"],
 sensitive: { date_of_birth: ["lead"], phone: ["support", "lead"] },
 ```
 
-- Lists, exports, requests and the audit log show `••••••` to everyone. Those roles see the value when they open the record, and that is logged.
+- Lists, exports, requests and the audit log show `••••••` to everyone. Those roles see the value when they open the record, and that is logged, unless there is no value.
 - Agents never see it, whoever owns them.
 - Nobody can search, sort or filter by it, and it can't be a title or a link. Any of those would give the value away bit by bit.
 - Whoever may edit it must also be allowed to see it, for the same reason. The app doesn't start otherwise.

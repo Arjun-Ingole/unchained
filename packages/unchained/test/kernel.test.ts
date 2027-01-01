@@ -31,6 +31,25 @@ describe("reading", () => {
     await t.kernel.records.history(t.priya, "vendors", "1");
     expect(await t.audit()).toHaveLength(before.length); // One view is one entry.
   });
+  test("isn't logged when a sensitive value is missing, because nothing was seen", async () => {
+    const empty = async (value: string) => {
+      const [row] = await t.company.write((tx) =>
+        tx.query<{ id: string }>(
+          `INSERT INTO vendors (name, bank_account) VALUES ('Empty', ${value}) RETURNING id::text`,
+        ),
+      );
+      return row?.id as string;
+    };
+    const before = (await t.audit()).length;
+    for (const value of ["NULL", "''"]) {
+      await t.kernel.records.get(t.priya, "vendors", await empty(value));
+    }
+    expect(await t.audit()).toHaveLength(before);
+    // Whoever may not see it still can't tell an empty text from any other.
+    const { values } = await t.kernel.records.get(t.sam, "vendors", await empty("''"));
+    expect(values.bank_account).toBe("••••••");
+    await t.company.write((tx) => tx.query("DELETE FROM vendors WHERE name = 'Empty'"));
+  });
 
   test("refuses to filter or sort by sensitive or unknown columns", async () => {
     const queries: ListQuery[] = [
