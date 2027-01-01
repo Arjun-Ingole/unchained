@@ -3,6 +3,7 @@ import {
   Bot,
   ChartNoAxesColumn,
   Component,
+  FileUp,
   Inbox,
   KeyRound,
   type LucideIcon,
@@ -47,6 +48,7 @@ export interface Page {
   useCount?: () => number;
 }
 
+const Import = lazy(() => import("../features/import/import-page.tsx"));
 const Gallery = lazy(() => import("./gallery.tsx"));
 
 export const pages: Page[] = [
@@ -90,6 +92,13 @@ export const pages: Page[] = [
     component: AuditPage,
     keys: "g l",
     show: (me) => me.auditor,
+  },
+  {
+    path: "import",
+    label: "Import",
+    icon: FileUp,
+    component: (props) => <Import {...props} />,
+    place: "hidden",
   },
   {
     path: "oauth",

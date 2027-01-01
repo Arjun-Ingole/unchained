@@ -1,5 +1,6 @@
 import { Table2 } from "lucide-react";
 import { Button, Empty } from "../../components/index.ts";
+import { go } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
 import type { List } from "./use-list.ts";
 
@@ -35,7 +36,14 @@ export const Nothing = ({
     <Empty
       icon={Table2}
       title={`No ${r.label.toLowerCase()} yet`}
-      action={r.create && <Button onClick={onCreate}>New record</Button>}
+      action={
+        (r.create || r.import) && (
+          <>
+            {r.create && <Button onClick={onCreate}>New record</Button>}
+            {r.import && <Button onClick={() => go(`/import/${r.name}`)}>Import a file</Button>}
+          </>
+        )
+      }
     >
       {r.description}
     </Empty>

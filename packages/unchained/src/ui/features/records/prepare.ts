@@ -16,5 +16,6 @@ export const prepare = (r: Resource): Resource => ({
     ...r.create,
     fields: r.create.fields.map(named),
   },
+  import: r.import && { ...r.import, fields: r.import.fields.map(named) },
   related: r.related.map((x) => ({ ...x, columnLabel: x.columnLabel.replace(/ ID$/, "") })),
 });

@@ -1,4 +1,4 @@
-import { Download, Plus } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Button,
@@ -124,6 +124,16 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
           },
         ]
       : []),
+    ...(r.import
+      ? [
+          {
+            label: `Import ${r.label.toLowerCase()}`,
+            group: r.label,
+            icon: Upload,
+            run: () => go(`/import/${r.name}`),
+          },
+        ]
+      : []),
     here("Search", "/", () => searchRef.current?.focus(), { disabled: !r.searchable }),
     here("Next", "j", () => void step(1)),
     here("Previous", "k", () => void step(-1)),
@@ -164,6 +174,9 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
             <>
               {r.searchable && (
                 <SearchBox {...search} inputRef={searchRef} className="!w-56 max-sm:!hidden" />
+              )}
+              {r.import && (
+                <IconButton label="Import" icon={Upload} onClick={() => go(`/import/${r.name}`)} />
               )}
               {r.export && (
                 <IconButton label="Export" icon={Download} onClick={() => setDialog("export")} />

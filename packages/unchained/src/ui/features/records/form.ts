@@ -106,7 +106,7 @@ export const reasonProblem = (reason: string) =>
     : null;
 
 /** The validator's wording is for programmers. These are the cases people run into. */
-function plain(message: string): string {
+export function plain(message: string): string {
   const short = /^Too small: expected string to have >=(\d+) char/.exec(message);
   if (short) return short[1] === "1" ? "Fill this in." : `Use at least ${short[1]} characters.`;
   const long = /^Too big: expected string to have <=(\d+) char/.exec(message);
