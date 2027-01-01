@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { type Dialect, Params } from "../dialect.ts";
+import { columnSql, type Dialect, Params } from "../dialect.ts";
 import type { Row } from "../types.ts";
 import { approximate } from "../values.ts";
 import { sqliteTables } from "./tables.ts";
@@ -39,6 +39,7 @@ export const sqliteDialect: Dialect = {
   rights: async () => ({ level: null, canRead: () => true }),
   keyType: (c) => formOf(c),
 
+  computed: values.computed,
   value: values.value,
   equals: (col, c, text, params) => values.among(col, c, [text], params),
   among: values.among,
@@ -55,9 +56,10 @@ export const sqliteDialect: Dialect = {
   cast: (expression) => `CAST(${expression} AS TEXT)`,
 
   async select(tx, { table, columns, all, tail, params }) {
-    const list = all.map((c, i) => `b.${ident(c.name)} AS c${i}`).join(", ");
+    const read = [...all, ...columns.filter((c) => c.expression)];
+    const list = read.map((c, i) => `${columnSql(sqliteDialect, c)} AS c${i}`).join(", ");
     const rows = await tx.query(`SELECT ${list} FROM ${table} b WHERE ${tail}`, params.values);
-    const wanted = columns.map((c) => ({ c, i: all.findIndex((x) => x.name === c.name) }));
+    const wanted = columns.map((c) => ({ c, i: read.findIndex((x) => x.name === c.name) }));
     return rows.map((raw) => {
       // SQLite runs in this process and can't hash, so the whole row is read here. Only the
       // wanted columns and the digest go any further.

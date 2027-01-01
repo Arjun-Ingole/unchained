@@ -26,7 +26,7 @@ export function FilterEditor({
   onDone: () => void;
   onBack?: (() => void) | undefined;
 }) {
-  const choosing = c.kind === "enum" || c.kind === "boolean";
+  const choosing = c.kind === "boolean" || !!c.options;
   // Ticking several options says "is one of" by itself, so it isn't offered as well.
   const operators = operatorsOf(c).filter((o) => !(choosing && o.op === "in"));
   const first = operators[0]?.op ?? "is";

@@ -10,7 +10,7 @@ import {
   Status,
   TextField,
 } from "../../components/index.ts";
-import { words } from "../../lib/format.ts";
+import { optionLabel } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
 import type { Titles } from "./filters.ts";
 import { fromLocal, toLocal } from "./form.ts";
@@ -32,8 +32,10 @@ export function Options({
   onChange: (chosen: string[]) => void;
 }) {
   const options = c.kind === "boolean" ? ["true", "false"] : (c.options ?? []);
-  const label = (o: string) =>
-    c.kind === "boolean" ? o === "true" ? "Yes" : "No" : <Status value={o} label={words(o)} />;
+  const label = (o: string) => {
+    if (c.kind === "boolean") return o === "true" ? "Yes" : "No";
+    return <Status value={o} label={optionLabel(c, o)} />;
+  };
   return (
     <div className="-mx-1 max-h-64 overflow-y-auto">
       {options.map((o) => {

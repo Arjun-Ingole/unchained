@@ -1,8 +1,11 @@
-import { z } from "zod";
+import type { z } from "zod";
 import type { Dialect } from "../db/dialect.ts";
 import type { Db } from "../db/types.ts";
+import { computedColumns } from "./computed.ts";
 import type { AnyAction, AppDef, Database, ResourceDef } from "./define.ts";
+import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
+import { formSchema } from "./forms.ts";
 import { type Column, loadColumns } from "./schema.ts";
 
 export type { Column } from "./schema.ts";
@@ -38,35 +41,12 @@ export interface App extends Omit<AppDef, "resources"> {
 
 type Fail = (message: string) => never;
 
-function formSchema(cols: Column[], creating: boolean): z.ZodObject {
-  const shape: Record<string, z.ZodType> = {};
-  for (const c of cols) {
-    let t: z.ZodType;
-    if (c.kind === "enum") t = z.enum(c.options as [string, ...string[]]);
-    else if (c.kind === "boolean") t = z.boolean();
-    else if (c.kind === "date") t = z.iso.date();
-    else if (c.kind === "datetime") t = z.iso.datetime({ offset: true, local: true });
-    // Numbers stay strings so bigint and numeric keep their full precision.
-    else if (c.kind === "number") t = z.string().regex(/^-?\d+(\.\d+)?$/, "Enter a number");
-    else if (c.kind === "json") t = z.json();
-    else if (creating && c.required) t = z.string().min(1, "Required").max(10_000);
-    else t = z.string().max(10_000);
-    if (c.nullable) t = t.nullable();
-    shape[c.name] = (creating && c.required ? t : t.optional()).describe(c.label);
-  }
-  const schema = z.strictObject(shape);
-  if (creating) return schema;
-  return schema.refine(
-    (v) => Object.keys(v).length > 0,
-    "Change at least one field",
-  ) as z.ZodObject;
-}
-
 const connections = (db: Database) =>
   "primary" in db ? { conn: db.primary, reader: db.replica } : { conn: db, reader: db };
 
 /** Checks the definition against the real database, so mistakes fail at startup, not in use. */
 export async function compile(def: AppDef): Promise<App> {
+  checkImageHosts(def.imageHosts);
   const list = await Promise.all(
     Object.entries(def.resources).map(([name, r]) => compileResource(def, name, r)),
   );
@@ -90,20 +70,25 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (reader.dialect !== dialect) fail("its replica is another kind of database");
   const path = r.table.split(".");
   const tableSql = path.map(dialect.ident).join(".");
-  const all = await loadColumns(conn, path, r.sensitive);
+  const all = await loadColumns(conn, path, r);
   if (!all.size) fail(`table ${r.table} does not exist`);
   if (reader !== conn && !(await loadColumns(reader, path)).size) {
     fail(`table ${r.table} does not exist on the replica`);
   }
 
-  const need = (col: string) => all.get(col) ?? fail(`column "${col}" does not exist`);
+  const computed = await computedColumns(r, conn, tableSql, all, fail);
+  for (const [name, c] of computed) computed.set(name, describeColumn(c, r));
+  const need = (col: string) =>
+    all.get(col) ?? computed.get(col) ?? fail(`column "${col}" does not exist`);
   const pkName = r.primaryKey ?? [...all.values()].find((c) => c.primary)?.name;
   const pk = need(pkName ?? fail("has no single-column primary key; set primaryKey"));
+  if (computed.has(pk.name)) fail("its key can't be computed");
   const cols = [...new Set([pk.name, r.title, ...r.columns])].map(need);
   for (const c of Object.keys(r.sensitive ?? {})) need(c);
   for (const c of [r.title, pk.name, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching or sorting a masked column would reveal it one guess at a time.
     if (need(c).sensitive) fail(`sensitive column "${c}" can't be a title, key, search or sort`);
+    if (need(c).compute) fail(`"${c}" needs sql to be a title, search or sort, not a value`);
   }
 
   const listed = (col: string) => col === pk.name || r.columns.includes(col);
@@ -113,6 +98,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
       fail(`column "${c}" is used for the title, search or sort, so list it in columns`);
   }
 
+  checkDisplay(r, need, fail);
   checkFillings(r, [pk.name], need, fail);
   const allActions = compileActions(r, pk, need, fail);
   const creation = r.create && compileCreate(r, r.create, all, need, fail);
@@ -167,6 +153,14 @@ function checkBlindEdits(r: ResourceDef, key: string, a: Rule, fail: Fail): void
   }
 }
 
+function checkWritable(fields: Column[], fail: Fail): void {
+  for (const f of fields) {
+    if (f.compute || f.expression) fail(`"${f.name}" is computed, so it can't be changed`);
+    if (f.generated) fail(`column "${f.name}" is set by the database`);
+    if (f.kind === "list" && !f.items) fail(`"${f.name}" is a ${f.type}, which can only be shown`);
+  }
+}
+
 function compileActions(
   r: ResourceDef,
   pk: Column,
@@ -177,7 +171,7 @@ function compileActions(
   if (r.edit) {
     const fields = r.edit.fields.map(need);
     if (fields.some((f) => f.name === pk.name)) fail("the primary key can't be edited");
-    for (const f of fields) if (f.generated) fail(`column "${f.name}" is set by the database`);
+    checkWritable(fields, fail);
     allActions.edit = {
       label: "Edit",
       description: `Edit ${fields.map((f) => f.label.toLowerCase()).join(", ")}.`,
@@ -215,7 +209,7 @@ function compileCreate(
   fail: Fail,
 ): Rule {
   const fields = create.fields.map(need);
-  for (const f of fields) if (f.generated) fail(`column "${f.name}" is set by the database`);
+  checkWritable(fields, fail);
   for (const c of all.values()) {
     if (!c.required || fields.includes(c) || fills(r, c.name)) continue;
     fail(

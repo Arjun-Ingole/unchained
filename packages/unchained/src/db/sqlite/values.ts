@@ -1,5 +1,5 @@
 import { likePattern, type Operator, type Params } from "../dialect.ts";
-import type { ColumnInfo } from "../inspect.ts";
+import type { ColumnInfo, Kind } from "../inspect.ts";
 import * as check from "../values.ts";
 import { formOf, makesNumbers, sizes } from "./types.ts";
 
@@ -160,6 +160,13 @@ export const isEmpty = (col: string, c: ColumnInfo) =>
     : c.kind === "text"
       ? `(${col} IS NULL OR length(${text(col, c)}) = 0)`
       : `${col} IS NULL`;
+
+/** SQLite converts as it compares, so only how the value is read and written out matters. */
+export const computed = (sql: string, kind: Kind) => ({
+  type: kind === "number" ? "decimal" : kind,
+  // On a line of its own, so a comment at the end can't hide the bracket.
+  expression: `(${sql}\n)`,
+});
 
 /** The date of a column that may hold something else. */
 export const dateOf = (col: string) => `CASE WHEN ${isDate(col)} THEN ${col} END`;

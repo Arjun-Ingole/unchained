@@ -1,4 +1,4 @@
-import type { ColumnInfo, TableInfo } from "./inspect.ts";
+import type { ColumnInfo, Kind, TableInfo } from "./inspect.ts";
 import type { Rights } from "./rights.ts";
 import type { Row, Tx } from "./types.ts";
 
@@ -18,6 +18,10 @@ export interface Selecting {
   tail: string;
   params: Params;
 }
+/** A column of the table that is called `b`, or the expression that stands for it. */
+export const columnSql = (d: Pick<Dialect, "ident">, c: ColumnInfo) =>
+  c.expression ?? `b.${d.ident(c.name)}`;
+
 export interface Inserting {
   path: string[];
   table: string;
@@ -57,13 +61,15 @@ export interface Dialect {
   /** What two columns must have in common to hold the same key, also across databases. */
   keyType(c: ColumnInfo): string;
 
-  /** Binds a value given as text and turns it into the column's type. */
+  /** What makes an SQL expression work like a column that holds this kind of value. */
+  computed(sql: string, kind: Kind): { type: string; expression: string };
+  /** Binds a value given as text, or a list given as JSON, and turns it into the column's type. */
   value(c: ColumnInfo, text: string | null, params: Params): string;
   equals(col: string, c: ColumnInfo, text: string, params: Params): string;
   /** Equal to any of these. */
   among(col: string, c: ColumnInfo, texts: string[], params: Params): string;
   compare(col: string, c: ColumnInfo, operator: Operator, text: string, params: Params): string;
-  /** Contains this text, in any letter case. */
+  /** Contains this text, in any letter case. For a list: has an item that is exactly this. */
   contains(col: string, c: ColumnInfo, term: string, params: Params): string;
   isEmpty(col: string, c: ColumnInfo): string;
   /** The value as the text people see and links use. */

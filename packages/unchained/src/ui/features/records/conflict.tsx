@@ -2,10 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
 import { Changes, Icon, Segmented } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
-import { relative, words } from "../../lib/format.ts";
+import { optionLabel, relative } from "../../lib/format.ts";
 import type { AuditEntry, Field, FullRecord, Resource } from "../../lib/types.ts";
 import { Cell } from "./cell.tsx";
-import { changesBetween, type Values } from "./form.ts";
+import { changesBetween, itemsOf, type Values } from "./form.ts";
 
 /** What happened to a record between opening a form and sending it. */
 export interface Clash {
@@ -33,7 +33,8 @@ const SHORT = 24;
 function shown(f: Field, values: Values): string {
   const value = values[f.name] ?? "";
   if (f.link || value.length > SHORT || value.includes("\n")) return "";
-  return `: ${value === "" ? "empty" : f.options ? words(value) : value}`;
+  if (f.type === "list") return `: ${itemsOf(value).join(", ") || "empty"}`;
+  return `: ${value === "" ? "empty" : f.options ? optionLabel(f, value) : value}`;
 }
 
 /** Shows what someone else changed, and asks whose value to keep where both did. */

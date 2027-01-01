@@ -1,4 +1,5 @@
 export * from "./actor.tsx";
+export * from "./address.tsx";
 export * from "./ask.tsx";
 export * from "./avatar.tsx";
 export * from "./badge.tsx";

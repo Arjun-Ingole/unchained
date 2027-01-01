@@ -1,4 +1,4 @@
-import type { Dialect } from "../dialect.ts";
+import { columnSql, type Dialect } from "../dialect.ts";
 import type { Row } from "../types.ts";
 import { approximate } from "../values.ts";
 import { keyType, mysqlInsert, mysqlRefuses } from "./insert.ts";
@@ -25,6 +25,7 @@ export const mysqlDialect: Dialect = {
   rights: mysqlRights,
   keyType,
 
+  computed: values.computed,
   value: values.value,
   equals: (col, c, text, params) => values.among(col, c, [text], params),
   among: values.among,
@@ -50,7 +51,9 @@ export const mysqlDialect: Dialect = {
     const at = (name: string) => `b.${ident(name)}`;
     // Joined with CONCAT, which gives null if any part is: better no version than a wrong one.
     const version = all.map((c) => values.digest(at(c.name), c)).join(", '/', ");
-    const list = columns.map((c, i) => `${values.selected(at(c.name), c)} AS c${i}`);
+    const list = columns.map(
+      (c, i) => `${values.selected(columnSql(mysqlDialect, c), c)} AS c${i}`,
+    );
     const rows = await tx.query(
       `SELECT SHA2(CONCAT(${version}), 256) AS v, ${list.join(", ")} FROM ${table} b WHERE ${tail}`,
       params.values,

@@ -86,7 +86,8 @@ export function RecordTable({
               align={align(c)}
               sorted={list.sort === c.name ? list.dir : undefined}
               className={cx(c === title ? cx(PINNED, "z-[1] !bg-panel") : wide(c))}
-              {...(c.sensitive ? {} : { onSort: (dir) => list.setSort(c.name, dir) })}
+              title={c.help}
+              {...(c.sortable ? { onSort: (dir) => list.setSort(c.name, dir) } : {})}
             >
               {c.label}
               {c.sensitive && (
@@ -133,7 +134,7 @@ export function RecordTable({
                       title={long ? value : undefined}
                       className={cx("text-ink-2", wide(c))}
                     >
-                      <Cell column={c} value={value} link={row.links[c.name]} />
+                      <Cell column={c} value={value} link={row.links[c.name]} record={row.values} />
                     </Td>
                   );
                 })}

@@ -50,7 +50,8 @@ function groupSql(r: Resource, q: AggregateQuery): string {
   const c = open(r, q.groupBy);
   const col = at(r, c.name);
   const isDate = c.kind === "date" || c.kind === "datetime";
-  if (c.kind === "json") throw new AppError("invalid", `Can't group by "${c.label}".`);
+  if (c.kind === "json" || c.kind === "list")
+    throw new AppError("invalid", `Can't group by "${c.label}".`);
   if (isDate !== !!q.interval || (q.interval && !INTERVALS.includes(q.interval))) {
     throw new AppError("invalid", "Group date columns, and only those, by day, week or month.");
   }
@@ -86,7 +87,7 @@ export async function aggregate(
       ),
     ),
   );
-  const c = q.measure === "count" ? undefined : r.all.get(q.column ?? "");
+  const c = q.measure === "count" ? undefined : open(r, q.column ?? "");
   const number = (v: string) => {
     const shown = c ? d.number(c, v) : v;
     return q.measure === "avg" ? shown.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : shown;

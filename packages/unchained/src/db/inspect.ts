@@ -1,6 +1,9 @@
 import type { Db } from "./types.ts";
 
-export type Kind = "text" | "number" | "boolean" | "date" | "datetime" | "enum" | "json";
+export type Kind = "text" | "number" | "boolean" | "date" | "datetime" | "enum" | "json" | "list";
+
+/** What the items of a list are, or null for a kind of list that can only be read. */
+type Items = "text" | "number" | "enum" | null;
 
 export interface ColumnInfo {
   name: string;
@@ -14,6 +17,10 @@ export interface ColumnInfo {
   generated: boolean;
   /** The choices of an enum, in the order the database sorts them, or of a check on the column. */
   options?: string[];
+  /** Only for a list. */
+  items?: Items;
+  /** What to select instead of a column with this name. */
+  expression?: string;
 }
 export interface ForeignKey {
   columns: string[];

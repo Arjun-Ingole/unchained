@@ -1,5 +1,5 @@
 import { likePattern, type Params } from "../dialect.ts";
-import type { ColumnInfo } from "../inspect.ts";
+import type { ColumnInfo, Kind } from "../inspect.ts";
 import * as check from "../values.ts";
 import { type Form, formOf, limits } from "./types.ts";
 
@@ -122,6 +122,13 @@ export function selected(col: string, c: ColumnInfo): string {
   const asIs = form === "text" || form === "float" || (form === "integer" && !isLarge(c));
   return asIs ? col : form === "boolean" ? `(${col} <> 0)` : shown(col, form);
 }
+const TYPES: Partial<Record<Kind, string>> = { number: "decimal", boolean: "tinyint(1)" };
+/** MySQL converts as it compares, so only how the value is read and written out matters. */
+export const computed = (sql: string, kind: Kind) => ({
+  type: TYPES[kind] ?? kind,
+  // On a line of its own, so a comment at the end can't hide the bracket.
+  expression: `(${sql}\n)`,
+});
 const isLarge = (c: ColumnInfo) => c.type.startsWith("bigint");
 
 /** FLOAT holds 0.1 as 0.10000000149011612. This is the shortest number that is held that way. */

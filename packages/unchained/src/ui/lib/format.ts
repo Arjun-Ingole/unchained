@@ -34,6 +34,44 @@ export function digits(value: string): string {
   return int.replace(/\B(?=(\d{3})+$)/g, ",") + (fraction ? `.${fraction}` : "");
 }
 
+/** Moves the decimal point of a number written as text, so nothing is rounded. */
+function shift(value: string, places: number): string {
+  const [, sign = "", int = "", fraction = ""] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value) ?? [];
+  if (!int) return value;
+  const all = int.padStart(1 - places, "0") + fraction.padEnd(places, "0");
+  const point = Math.max(int.length, 1 - places) + places;
+  const whole = all.slice(0, point).replace(/^0+(?=\d)/, "");
+  const rest = all.slice(point).replace(/0+$/, "");
+  return `${sign}${whole}${rest && `.${rest}`}`;
+}
+
+/** An amount with its currency. `cents` counts in the smallest unit: 1250 is €12.50, or ¥1,250. */
+export function money(value: string, currency: string, cents = false): string {
+  const style = { style: "currency", currency } as const;
+  try {
+    const places =
+      new Intl.NumberFormat(undefined, style).resolvedOptions().maximumFractionDigits ?? 2;
+    const amount = shift(value, cents ? -places : 0);
+    // Never hide digits that are there.
+    const most = Math.max(places, amount.split(".")[1]?.length ?? 0);
+    const format = new Intl.NumberFormat(undefined, { ...style, maximumFractionDigits: most });
+    return format.format(amount as `${number}`);
+  } catch {
+    // Not a currency, which a column can hold.
+    return `${digits(value)} ${currency}`;
+  }
+}
+export const percent = (value: string, fraction = false) =>
+  `${digits(shift(value, fraction ? 2 : 0))}%`;
+
+/** What to call one of a column's choices. */
+export const optionLabel = (
+  of: { optionLabels?: Record<string, string> } | undefined,
+  value: string,
+) =>
+  (of?.optionLabels && Object.hasOwn(of.optionLabels, value) && of.optionLabels[value]) ||
+  words(value);
+
 const plain = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 const short = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 /** 1,284 in full, and 12.9K from ten thousand. For figures and charts, not for records. */

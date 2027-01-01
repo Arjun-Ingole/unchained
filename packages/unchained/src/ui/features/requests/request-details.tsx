@@ -94,6 +94,7 @@ export function RequestDetails({ request, me }: { request: ChangeRequest; me: Me
       column={column(name)}
       value={value}
       link={(side === "from" ? r.links.current : r.links.input)[name]}
+      record={side === "from" ? r.current : { ...r.current, ...r.input }}
       exact
       hidden={HIDDEN}
     />

@@ -1,10 +1,11 @@
-import { Params } from "../db/dialect.ts";
+import { columnSql, Params } from "../db/dialect.ts";
 import { DatabaseError } from "../db/errors.ts";
 import type { Row, Tx } from "../db/types.ts";
 import { signer } from "../store/crypto.ts";
 import type { Access } from "./access.ts";
 import { human } from "./access.ts";
 import type { Resource } from "./compile.ts";
+import { compute } from "./computed.ts";
 import type { Actor, Human } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import type { Column } from "./schema.ts";
@@ -31,7 +32,7 @@ export function recordKey(raw: unknown): string {
 const asText = (c: Column, v: unknown): string | null => {
   if (v == null) return null;
   if (v instanceof Date) return c.kind === "date" ? v.toISOString().slice(0, 10) : v.toISOString();
-  return c.kind === "json" ? JSON.stringify(v) : String(v);
+  return c.kind === "json" || c.kind === "list" ? JSON.stringify(v) : String(v);
 };
 
 /** Database errors caused by malformed values become a normal "invalid" answer. */
@@ -59,8 +60,9 @@ export function building<T>(fn: () => T): T {
   }
 }
 
-/** A column of the resource's table, which every query calls `b`. */
-export const at = (r: Resource, col: string) => `b.${r.dialect.ident(col)}`;
+/** A column of the resource's table, which every query calls `b`, or what it is computed from. */
+export const at = (r: Resource, col: string) =>
+  columnSql(r.dialect, r.cols.find((c) => c.name === col) ?? (r.all.get(col) as Column));
 
 /** Builds and runs the SQL for your tables. Row scopes and masking are applied here. */
 export class Rows {
@@ -106,7 +108,8 @@ export class Rows {
   }
 
   async select(tx: Tx, r: Resource, tail: string, params: Params): Promise<Row[]> {
-    const q = { table: r.tableSql, columns: r.cols, all: [...r.all.values()], tail, params };
+    const columns = r.cols.filter((c) => !c.compute);
+    const q = { table: r.tableSql, columns, all: [...r.all.values()], tail, params };
     const rows = await r.dialect.select(tx, q);
     // The plain digest must not leave this function: it covers columns the reader can't see.
     return rows.map((row) => ({ ...row, $version: this.sign(`${r.name}\n${row.$version}`) }));
@@ -124,7 +127,10 @@ export class Rows {
 
   view(actor: Actor, r: Resource, row: Row, reveal: boolean): RecordView {
     const values: Row = {};
+    const open = r.cols.filter((c) => !c.sensitive && !c.compute);
+    const visible = Object.fromEntries(open.map((c) => [c.name, row[c.name]]));
     for (const c of r.cols) {
+      if (c.compute) row = { ...row, [c.name]: compute(c, visible) };
       const show = reveal ? this.access.canSee(actor, r, c) : !c.sensitive;
       values[c.name] = show || row[c.name] == null ? row[c.name] : MASK;
     }
@@ -196,6 +202,8 @@ export class Rows {
   diff(r: Resource, before: Row, after: Row) {
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const c of r.cols) {
+      // What is computed changes along with what it is made from.
+      if (!r.all.has(c.name)) continue;
       const from = before[c.name] ?? null;
       const to = after[c.name] ?? null;
       if (JSON.stringify(from) === JSON.stringify(to)) continue;

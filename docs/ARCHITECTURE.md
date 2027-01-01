@@ -29,7 +29,7 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 7. **Secrets are stored hashed**, or encrypted if they must be read back. They never appear in logs, audit entries or errors.
 8. **Errors people see are `AppError`s.** Anything else becomes a generic message with a reference.
 9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` and the made-up data in `cli/templates` may write Postgres, because they always run on it.
-10. **The content security policy stays strict:** no inline scripts or styles, no third-party hosts.
+10. **The content security policy stays strict:** no inline scripts or styles, and nothing from third-party hosts. The one exception is pictures from the servers an app names in full in `imageHosts`. Everywhere else, an address in a record is only ever a link.
 
 ## Locks
 

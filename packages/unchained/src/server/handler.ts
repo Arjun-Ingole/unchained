@@ -10,9 +10,10 @@ import { clientAddress, createLimits, type LimitOptions, RateLimited } from "./l
 import { rootRoutes, routes } from "./routes/index.ts";
 import type { Assets } from "./ui-build.ts";
 
+/** Pictures are the only thing that can come from elsewhere, and only from where the app says. */
+const policyOf = (imageHosts: string[]) =>
+  `default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src ${["'self' data:", ...imageHosts.map((h) => `https://${h}`)].join(" ")}; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`;
 const HEADERS = {
-  "Content-Security-Policy":
-    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
@@ -51,6 +52,10 @@ export function createHandler(kernel: Kernel, opts: HandlerOptions): Handler {
   const policy = { ...SESSION_POLICY, ...opts.session };
   const limits = createLimits(opts.limits);
   const bodySeconds = opts.bodySeconds ?? 10;
+  const headers = {
+    ...HEADERS,
+    "Content-Security-Policy": policyOf(kernel.app.imageHosts ?? []),
+  };
 
   const context = (
     req: Request,
@@ -172,7 +177,7 @@ export function createHandler(kernel: Kernel, opts: HandlerOptions): Handler {
 
   return async (req, address = "unknown") => {
     const res = await dispatch(req, address).catch(failure);
-    for (const [name, value] of Object.entries(HEADERS)) res.headers.set(name, value);
+    for (const [name, value] of Object.entries(headers)) res.headers.set(name, value);
     if (secure) res.headers.set("Strict-Transport-Security", "max-age=31536000");
     return res;
   };

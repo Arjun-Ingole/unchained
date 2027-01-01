@@ -1,4 +1,4 @@
-import { type Dialect, Params } from "../dialect.ts";
+import { columnSql, type Dialect, Params } from "../dialect.ts";
 import type { ColumnInfo } from "../inspect.ts";
 import type { Row } from "../types.ts";
 import { postgresRights } from "./rights.ts";
@@ -27,6 +27,7 @@ export const postgresDialect: Dialect = {
   rights: postgresRights,
   keyType,
 
+  computed: values.computed,
   value: values.value,
   equals: (col, c, text, params) => `${col} = ${values.value(c, text, params)}`,
   among: values.among,
@@ -51,7 +52,7 @@ export const postgresDialect: Dialect = {
 
   async select(tx, { table, columns, tail, params }) {
     const list = columns.map(
-      (c) => `${values.selected(`b.${ident(c.name)}`, c)} AS ${ident(c.name)}`,
+      (c) => `${values.selected(columnSql(postgresDialect, c), c)} AS ${ident(c.name)}`,
     );
     // The innermost part picks the rows, so versions are only computed for those.
     const rows = await tx.query<{ j: string }>(

@@ -19,7 +19,8 @@ const COMPARE = { gt: ">", gte: ">=", lt: "<", lte: "<=" } as const;
 /** An exposed column that isn't sensitive. Anything else would leak values by guessing. */
 export function open(r: Resource, col: string): Column {
   const c = r.cols.find((x) => x.name === col);
-  if (!c || c.sensitive) throw new AppError("invalid", `Can't filter, sort or group by "${col}".`);
+  if (!c || c.sensitive || c.compute)
+    throw new AppError("invalid", `Can't filter, sort or group by "${col}".`);
   return c;
 }
 
@@ -42,8 +43,9 @@ export function whereSql(
   }
   const term = searchTerm(q);
   if (term && r.search?.length) {
+    // Lists are searched like text, because nobody types an item of one exactly.
     const found = r.search.map((name) =>
-      r.dialect.contains(at(r, name), open(r, name), term, params),
+      r.dialect.contains(at(r, name), { ...open(r, name), kind: "text" }, term, params),
     );
     where.push(`(${found.join(" OR ")})`);
   }

@@ -4,7 +4,7 @@ import {
   OPERATORS_BY_KIND,
   type Operator,
 } from "../../../core/filters.ts";
-import { calendarDay, digits, moment, words } from "../../lib/format.ts";
+import { calendarDay, digits, moment, optionLabel, words } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
 
 /** One chip: a single condition on a column. */
@@ -59,7 +59,7 @@ function shown(c: Column | undefined, value: string, titles: Titles): string {
   if (c?.link) return titles[c.link]?.[value] ?? `#${value}`;
   switch (c?.kind) {
     case "enum":
-      return words(value);
+      return optionLabel(c, value);
     case "boolean":
       return value === "true" ? "Yes" : "No";
     case "number":
@@ -69,7 +69,7 @@ function shown(c: Column | undefined, value: string, titles: Titles): string {
     case "datetime":
       return moment(value);
     default:
-      return `“${value}”`;
+      return c?.options ? optionLabel(c, value) : `“${value}”`;
   }
 }
 

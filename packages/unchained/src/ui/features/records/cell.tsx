@@ -15,12 +15,15 @@ export function Cell({
   column: c,
   value,
   link,
+  record,
   exact = false,
   hidden = "You don't have access to this value",
 }: {
   column: Column | undefined;
   value: unknown;
   link?: Links[string] | undefined;
+  /** The record's other values, for a currency in a column of its own. */
+  record?: Record<string, unknown> | undefined;
   exact?: boolean;
   /** Why a sensitive value isn't shown here. */
   hidden?: string;
@@ -56,5 +59,5 @@ export function Cell({
       </pre>
     );
   }
-  return <Value column={c} value={value} exact={exact} />;
+  return <Value column={c} value={value} record={record} exact={exact} />;
 }

@@ -5,6 +5,7 @@ import {
   Clock,
   Hash,
   Link2,
+  List,
   type LucideIcon,
   ToggleLeft,
   Type,
@@ -21,6 +22,7 @@ const ICONS: Record<Column["kind"], LucideIcon> = {
   datetime: Clock,
   enum: CircleDot,
   json: Braces,
+  list: List,
 };
 
 /** The first step of a new filter: type to find a column, arrow keys to move, Enter to pick. */

@@ -4,13 +4,22 @@ import type { Tx } from "../types.ts";
 
 /** What a Postgres type is to the interface and the filters. */
 function kindOf(type: string, isEnum: boolean): Kind {
+  if (type.endsWith("[]")) return "list";
   if (isEnum) return "enum";
   if (type === "boolean") return "boolean";
   if (type === "date") return "date";
-  if (type.startsWith("timestamp") && !type.endsWith("[]")) return "datetime";
+  if (type.startsWith("timestamp")) return "datetime";
   if (/^(smallint|integer|bigint|numeric|real|double precision)$/.test(type)) return "number";
   if (type === "json" || type === "jsonb") return "json";
   return "text";
+}
+
+/** Lists of these can be edited. Others, such as dates, would need a control of their own. */
+function itemsOf(list: string, isEnum: boolean): ColumnInfo["items"] {
+  const type = list.slice(0, -2);
+  if (isEnum) return "enum";
+  if (kindOf(type, false) === "number") return "number";
+  return /^(text|character varying|uuid|citext)$/.test(type) ? "text" : null;
 }
 
 /** Key columns in the order of the key, as a JSON list. */
@@ -39,7 +48,9 @@ const TABLES = `
          'hasDefault', (a.atthasdef AND a.attgenerated = '') OR a.attidentity <> '',
          'generated', a.attgenerated <> '' OR a.attidentity = 'a',
          'options', (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)
-            FROM pg_enum e WHERE e.enumtypid = a.atttypid)) ORDER BY a.attnum)
+            FROM pg_enum e WHERE e.enumtypid = a.atttypid OR e.enumtypid =
+              (SELECT y.typelem FROM pg_type y WHERE y.oid = a.atttypid AND y.typcategory = 'A')))
+         ORDER BY a.attnum)
        FROM pg_attribute a WHERE a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped)
   )::text AS info
   FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
@@ -65,6 +76,7 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
       ...c,
       kind: kindOf(c.type, !!options),
       ...(options ? { options } : {}),
+      ...(c.type.endsWith("[]") ? { items: itemsOf(c.type, !!options) } : {}),
     }));
     return {
       ...t,

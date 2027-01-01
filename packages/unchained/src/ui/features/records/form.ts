@@ -23,8 +23,12 @@ export function toLocal(iso: string): string {
 }
 export const fromLocal = (local: string) => new Date(local).toISOString();
 
+/** A list in a form is kept as JSON, so its items can hold anything. */
+export const itemsOf = (value: string): string[] => (value ? JSON.parse(value) : []);
+
 const textOf = (f: Field, v: unknown): string => {
   if (v == null) return "";
+  if (f.type === "list") return JSON.stringify([v].flat().map(String));
   if (f.type === "datetime") return toLocal(String(v));
   return typeof v === "object" || f.type === "json" ? JSON.stringify(v, null, 2) : String(v);
 };
@@ -47,6 +51,7 @@ export const edited = (values: Values, start: Values) =>
 
 function inputValue(f: Field, v: string): unknown {
   if (v === "" && f.nullable) return null;
+  if (f.type === "list") return f.numeric ? itemsOf(v).map(Number) : itemsOf(v);
   if (f.type === "boolean") return v === "true";
   if (f.type === "datetime") return fromLocal(v);
   if (f.type === "json") return JSON.parse(v);
@@ -62,14 +67,20 @@ export function toInput(fields: Field[], values: Values, start: Values, mode: Mo
   return Object.fromEntries(send.map((f) => [f.name, inputValue(f, values[f.name] ?? "")]));
 }
 
+const NUMBER = /^-?\d+(\.\d+)?$/;
+
 function problemOf(f: Field, v: string, start: string, mode: Mode): string | null {
+  if (f.type === "list") {
+    const wrong = f.numbers ? itemsOf(v).find((x) => !NUMBER.test(x)) : undefined;
+    return wrong === undefined ? null : `“${wrong}” isn't a number.`;
+  }
   if (v === "") {
     if (mode === "bulk") return null;
     if (mode !== "edit") return f.required && !f.nullable ? "Fill this in." : null;
     const mustHave = !f.nullable && f.type !== "text" && f.type !== "longtext";
     return v !== start && mustHave ? "This can't be empty." : null;
   }
-  if (f.type === "number" && !/^-?\d+(\.\d+)?$/.test(v)) return "Enter a number.";
+  if (f.type === "number" && !NUMBER.test(v)) return "Enter a number.";
   if (f.type === "json") {
     try {
       JSON.parse(v);

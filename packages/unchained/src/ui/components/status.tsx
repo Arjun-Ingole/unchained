@@ -1,15 +1,17 @@
 import { words } from "../lib/format.ts";
 import { cx } from "./cx.ts";
 
-const GOOD = /^(active|open|approved|succeeded|enabled)$/;
+const GOOD = /^(active|open|approved|succeeded|enabled)$/i;
 
-const DONE = /^(paid|done|complete|completed|closed)$/;
+const DONE = /^(paid|done|complete|completed|closed)$/i;
 
-const WARN = /^(on_hold|pending|executing|started|proposed|paused|unknown)$/;
+const WARN = /^(on_hold|pending|executing|started|proposed|paused|unknown)$/i;
 
-const BAD = /^(failed|rejected|denied|overdue|blocked)$/;
+const BAD = /^(failed|rejected|denied|overdue|blocked)$/i;
 
-export function Status({ value, label }: { value: string; label?: string }) {
+/** `label` says what to call it, which also decides the colour of a code such as 0 or 1. */
+export function Status({ value: stored, label }: { value: string; label?: string }) {
+  const value = label?.replace(/ /g, "_") || stored;
   const color = GOOD.test(value)
     ? "text-good"
     : DONE.test(value)
@@ -38,7 +40,7 @@ export function Status({ value, label }: { value: string; label?: string }) {
           </>
         )}
       </svg>
-      {label ?? words(value)}
+      {label ?? words(stored)}
     </span>
   );
 }

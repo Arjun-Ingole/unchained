@@ -1,5 +1,5 @@
-import { Copy, Lock } from "lucide-react";
-import { cx, IconButton } from "../../components/index.ts";
+import { Copy, Info, Lock } from "lucide-react";
+import { cx, Icon, IconButton, Tooltip } from "../../components/index.ts";
 import type { RecordView, Resource } from "../../lib/types.ts";
 import { Cell, isMasked } from "./cell.tsx";
 import { copy } from "./copy.ts";
@@ -33,10 +33,23 @@ export const RecordFields = ({
           >
             <dt className="flex items-center gap-1.5 break-words text-ink-3">
               {c.label}
+              {c.help && (
+                <Tooltip label={c.help}>
+                  <button type="button" aria-label={`About ${c.label}`} className="rounded-full">
+                    <Icon of={Info} className="size-3" />
+                  </button>
+                </Tooltip>
+              )}
               {c.sensitive && <Lock className="size-3 shrink-0" aria-label="Sensitive" />}
             </dt>
             <dd className="relative min-w-0 whitespace-pre-wrap break-words pointer-fine:pr-7">
-              <Cell column={c} value={value} link={record.links[c.name]} exact />
+              <Cell
+                column={c}
+                value={value}
+                link={record.links[c.name]}
+                record={record.values}
+                exact
+              />
               {copyable && (
                 <IconButton
                   label={`Copy ${c.label}`}

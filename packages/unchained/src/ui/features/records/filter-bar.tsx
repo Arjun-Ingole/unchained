@@ -13,7 +13,7 @@ import {
   Toolbar,
 } from "../../components/index.ts";
 import { useCommands } from "../../lib/commands.ts";
-import { words } from "../../lib/format.ts";
+import { optionLabel } from "../../lib/format.ts";
 import type { Column, Resource } from "../../lib/types.ts";
 import { ColumnPicker } from "./column-picker.tsx";
 import type { Columns } from "./columns.ts";
@@ -148,7 +148,7 @@ function Quick({ column: c, list }: { column: Column; list: List }) {
             current === o ? "bg-active font-medium text-ink" : "text-ink-2 hover:text-ink",
           )}
         >
-          {o ? words(o) : "All"}
+          {o ? optionLabel(c, o) : "All"}
         </button>
       ))}
     </fieldset>

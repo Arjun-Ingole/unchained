@@ -57,7 +57,7 @@ export const Changes = ({
       const column = columns?.find((c) => c.name === name);
       const draw = (value: unknown, side: "from" | "to") =>
         show?.(name, value, side) ?? <Value column={column} value={value} />;
-      const plain = !column || column.kind === "text";
+      const plain = !column || (column.kind === "text" && column.format !== "image");
       return (
         <div key={name} className="flex gap-3">
           <dt className="w-28 shrink-0 break-words text-ink-3">{column?.label ?? words(name)}</dt>

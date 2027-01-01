@@ -1,25 +1,44 @@
 import type { ColumnInfo } from "../db/inspect.ts";
-import type { Db } from "../db/types.ts";
+import type { Db, Row } from "../db/types.ts";
+import type { ResourceDef } from "./define.ts";
+import { describeColumn, type Format } from "./display.ts";
 
 export interface Column extends ColumnInfo {
   label: string;
+  help?: string;
+  format?: Format;
+  /** What to call each of the options, where that differs from the stored value. */
+  optionLabels?: Record<string, string>;
   /** NOT NULL and nothing in the database fills it in. */
   required: boolean;
   primary: boolean;
   sensitive: boolean;
+  /** Makes the value in code. The database doesn't know this column. */
+  compute?: (record: Row) => unknown;
 }
 
-export const humanize = (s: string) =>
-  s
+/** "created_at", "createdAt" and "CREATED_AT" become "Created at". */
+export function humanize(name: string): string {
+  const words = name
     .replace(/_/g, " ")
-    .replace(/\bid\b/g, "ID")
-    .replace(/^./, (c) => c.toUpperCase());
+    .replace(/(\p{Ll}|\d)(\p{Lu})/gu, "$1 $2")
+    .replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2")
+    .split(" ");
+  const shouting = !/\p{Ll}/u.test(name);
+  return words
+    .map((w) => (shouting || /^\p{Lu}\p{Ll}+$/u.test(w) ? w.toLowerCase() : w))
+    .join(" ")
+    .replace(/\b(id|url)\b/g, (w) => w.toUpperCase())
+    .replace(/^./u, (c) => c.toUpperCase());
+}
+
+type Def = Partial<Pick<ResourceDef, "sensitive" | "choices" | "display">>;
 
 /** Reads a table's columns from the database. Empty if the table doesn't exist. */
 export async function loadColumns(
   conn: Db,
   path: string[],
-  sensitive: Record<string, unknown> = {},
+  def: Def = {},
 ): Promise<Map<string, Column>> {
   const [table] = await conn.read((tx) => tx.dialect.tables(tx, path));
   const { columns = [], primaryKey = [] } = table ?? {};
@@ -30,9 +49,9 @@ export async function loadColumns(
         label: humanize(c.name),
         required: !c.nullable && !c.hasDefault && !c.generated,
         primary: primaryKey.length === 1 && primaryKey[0] === c.name,
-        sensitive: Object.hasOwn(sensitive, c.name),
+        sensitive: Object.hasOwn(def.sensitive ?? {}, c.name),
       };
-      return [c.name, column];
+      return [c.name, describeColumn(column, def)];
     }),
   );
 }

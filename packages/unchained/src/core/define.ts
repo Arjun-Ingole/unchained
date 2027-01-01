@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import type { Db, Row, Sql } from "../db/types.ts";
+import type { Computed } from "./computed.ts";
+import type { Choices, Display } from "./display.ts";
 import type { Extensions } from "./extend.ts";
 import type { Filling } from "./fill.ts";
 
@@ -85,6 +87,12 @@ export interface ResourceDef {
   primaryKey?: string;
   /** Columns to expose. Anything not listed is never read into the app. */
   columns: string[];
+  /** Names, help and formats by column, where the ones made from the database won't do. */
+  display?: Record<string, Display>;
+  /** What can be chosen in a column, if the database doesn't say. */
+  choices?: Record<string, Choices>;
+  /** Read-only columns that aren't in the table. List them in `columns` too. */
+  computed?: Record<string, Computed>;
   /** Column used as the record's title. */
   title: string;
   search?: string[];
@@ -126,6 +134,11 @@ export interface AppDef extends Extensions {
   auditors: Role[];
   /** Roles that may manage people and decide access requests. Without it, nobody can in the app. */
   admins?: Role[];
+  /**
+   * Other servers that pictures may come from, e.g. ["images.example.com"]. Each learns who opens
+   * a record and when. Without any, pictures are only shown as links.
+   */
+  imageHosts?: string[];
   /** Roles whose holders must pass two-factor authentication at every sign-in. */
   requireMfa?: Role[];
 }

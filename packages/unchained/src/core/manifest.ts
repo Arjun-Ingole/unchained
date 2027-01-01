@@ -2,6 +2,7 @@ import { z } from "zod";
 import { human } from "./access.ts";
 import type { Resource, Rule } from "./compile.ts";
 import type { Actor } from "./define.ts";
+import type { Format } from "./display.ts";
 import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
 import { isHidden } from "./input.ts";
 import type { Kernel } from "./kernel.ts";
@@ -10,12 +11,20 @@ import { type Column, humanize } from "./schema.ts";
 export interface Field {
   name: string;
   label: string;
-  type: "text" | "longtext" | "number" | "boolean" | "date" | "datetime" | "enum" | "json";
-  /** The input expects a real number rather than numeric text. */
+  type: "text" | "longtext" | "number" | "boolean" | "date" | "datetime" | "enum" | "json" | "list";
+  /** The input expects a real number rather than numeric text, or a list of them. */
   numeric?: boolean;
   required: boolean;
   nullable: boolean;
+  /** A list of numbers. */
+  numbers?: boolean;
+  /** The choices, or those for each item of a list. */
   options?: string[];
+  /** What to call the choices, where that differs. */
+  optionLabels?: Record<string, string>;
+  /** What someone needs to know to fill it in. */
+  help?: string;
+  format?: Format;
   /** The resource to choose a record from. Get the choices from /api/choices/<resource>. */
   link?: string;
   /** A starting value, set when the person's own row scope already decides it. */
@@ -28,6 +37,7 @@ interface Json {
   type?: string | string[];
   format?: string;
   enum?: string[];
+  items?: Json;
   anyOf?: Json[];
   maxLength?: number;
   description?: string;
@@ -63,15 +73,20 @@ function withoutNull(prop: Json): { s: Json; nullable: boolean } {
   return { s: nullable && others.length === 1 ? (others[0] as Json) : prop, nullable };
 }
 
-function typeOf(s: Json, kind: string | undefined): Field["type"] {
+function typeOf(s: Json, c: Column | undefined): Field["type"] {
+  const kind = c?.kind;
   if (kind === "json") return "json";
+  if (s.type === "array") return isPlain(s.items) ? "list" : "json";
   if (s.enum) return "enum";
   if (s.type === "boolean") return "boolean";
   if (s.type === "number" || s.type === "integer" || kind === "number") return "number";
   if (s.format === "date") return "date";
   if (s.format === "date-time") return "datetime";
+  if (c?.format === "multiline") return "longtext";
   return (s.maxLength ?? 0) > 200 && !kind ? "longtext" : "text";
 }
+/** Whether a list's items can be typed one by one. */
+const isPlain = (items?: Json) => /^(string|number|integer)$/.test(String(items?.type));
 
 /** Describes an action's input so the UI can draw a form for it. */
 export function fields(r: Resource, a: Rule): Field[] {
@@ -80,14 +95,21 @@ export function fields(r: Resource, a: Rule): Field[] {
   return Object.entries(schema.properties ?? {}).map(([name, prop]) => {
     const { s, nullable } = withoutNull(prop);
     const link = r.linked.get(name)?.name;
+    const column = r.all.get(name);
+    const options = s.enum ?? s.items?.enum;
+    const numeric = /^(number|integer)$/.test(String(s.items?.type ?? s.type));
     return {
       name,
-      label: prop.description ?? humanize(name),
-      type: typeOf(s, r.all.get(name)?.kind),
-      numeric: s.type === "number" || s.type === "integer",
+      label: prop.description ?? column?.label ?? humanize(name),
+      type: typeOf(s, column),
+      numeric,
       nullable,
       required: !!schema.required?.includes(name),
-      ...(s.enum ? { options: s.enum } : {}),
+      ...(s.type === "array" && (numeric || column?.items === "number") ? { numbers: true } : {}),
+      ...(options ? { options } : {}),
+      ...(options && column?.optionLabels ? { optionLabels: column.optionLabels } : {}),
+      ...(column?.help ? { help: column.help } : {}),
+      ...(column?.format ? { format: column.format } : {}),
       ...(link ? { link } : {}),
       ...(isHidden(r, a, name) ? { hidden: true } : {}),
     };
@@ -95,7 +117,7 @@ export function fields(r: Resource, a: Rule): Field[] {
 }
 
 function operators(c: Column) {
-  if (c.sensitive) return [];
+  if (c.sensitive || c.compute) return [];
   const all = Object.entries(OPERATORS_BY_KIND[c.kind]) as [Operator, string][];
   return all.map(([op, label]) => ({ op, label }));
 }
@@ -148,7 +170,12 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
       sensitive: c.sensitive,
       primary: c.name === r.pk.name,
       operators: operators(c),
+      sortable: !c.sensitive && !c.compute,
       ...(c.options ? { options: c.options } : {}),
+      ...(c.optionLabels ? { optionLabels: c.optionLabels } : {}),
+      ...(c.help ? { help: c.help } : {}),
+      ...(c.format ? { format: c.format } : {}),
+      ...(c.format === "image" ? { imageHosts: kernel.app.imageHosts ?? [] } : {}),
       ...(canOpen(r.linked.get(c.name)?.name) ? { link: r.linked.get(c.name)?.name } : {}),
     })),
     actions: Object.entries(r.allActions).flatMap(([key, a]) => {

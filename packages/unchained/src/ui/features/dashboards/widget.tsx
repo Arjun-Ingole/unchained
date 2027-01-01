@@ -132,7 +132,9 @@ function Rows({ widget: w, resource: r }: { widget: Of<"table">; resource: Resou
                   <Tr key={row.id} onOpen={() => go(to)}>
                     {w.columns.map((name, i) => {
                       const text = row.links[name]?.title;
-                      const value = text ?? <Value column={columns[i]} value={row.values[name]} />;
+                      const value = text ?? (
+                        <Value column={columns[i]} value={row.values[name]} record={row.values} />
+                      );
                       return (
                         <Td key={name} align={align(name, columns[i]?.kind)}>
                           {i === 0 ? (

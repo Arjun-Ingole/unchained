@@ -31,7 +31,7 @@ export type Condition = { [O in Operator]?: O extends "in" ? string[] : string |
 /** By column. A plain value means exactly that value. */
 export type Filters = Record<string, string | Condition>;
 
-type Kind = "text" | "number" | "boolean" | "date" | "datetime" | "enum" | "json";
+type Kind = "text" | "number" | "boolean" | "date" | "datetime" | "enum" | "json" | "list";
 
 const NUMBER = { gt: "is more than", gte: "is at least", lt: "is less than", lte: "is at most" };
 const EMPTY = { empty: "is empty", filled: "is not empty" };
@@ -54,6 +54,8 @@ export const OPERATORS_BY_KIND: Record<Kind, Partial<Record<Operator, string>>> 
   // No "on or before": a day given without a time would leave out that day.
   datetime: { is: "is exactly", gte: "is on or after", lt: "is before", ...EMPTY },
   json: EMPTY,
+  // An item that is exactly this.
+  list: { contains: "includes", ...EMPTY },
 };
 
 export const isOperator = (s: string): s is Operator => OPERATORS.includes(s as Operator);
