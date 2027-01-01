@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import {
   Badge,
   count,
@@ -12,7 +13,7 @@ import {
 } from "unchained/ui";
 
 /** A reported post with what helps to decide: who wrote it, and what others said about it. */
-export function PostToReview({ post }: { post: RecordView }) {
+export function PostToReview({ post, children }: { post: RecordView; children: ReactNode }) {
   const author = post.links.user_id;
   const reports = useRecords("reports", { filters: { post_id: post.id, status: "open" } });
   return (
@@ -32,6 +33,8 @@ export function PostToReview({ post }: { post: RecordView }) {
       <p className="mt-5 whitespace-pre-wrap break-words text-title leading-relaxed">
         {String(post.values.body)}
       </p>
+
+      {children}
 
       <h3 className="mt-8 border-t border-line pt-5 font-medium">
         {count(Number(post.values.open_reports_count), "report")}

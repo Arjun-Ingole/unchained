@@ -3,6 +3,7 @@ import { sqlite } from "unchained";
 import { open, start } from "../../packages/unchained/test/example.ts";
 import { moderationApp, people } from "./app.ts";
 import { fill } from "./sample-data.ts";
+import { suggest } from "./suggestions.ts";
 
 type Someone = Awaited<ReturnType<Awaited<ReturnType<typeof open>>["as"]>>;
 let app: Awaited<ReturnType<typeof open>>;
@@ -32,6 +33,19 @@ test("starts from an empty folder", async () => {
   expect(status).toBe(200);
   expect(me.pages.map((p: { name: string }) => p.name)).toEqual(["review"]);
 }, 30_000);
+
+test("starts with suggestions, once, which every moderator can answer", async () => {
+  await suggest(app.kernel, "tess@moderation.test");
+  const made = (await app.kernel.approvals.list(tess.human)).filter((r) => !r.stale);
+  await suggest(app.kernel, "tess@moderation.test");
+  const seen = (await app.kernel.approvals.list(omar.human)).filter((r) => !r.stale);
+  expect(made.length).toBeGreaterThan(2);
+  expect(seen.map((r) => r.id)).toEqual(made.map((r) => r.id));
+  for (const r of seen) {
+    expect(r).toMatchObject({ resource: "posts", action: "remove", canDecide: true });
+    expect(r.agent?.name).toBe("Sample agent");
+  }
+});
 
 describe("a reported post", () => {
   test("is removed with all its reports answered, and comes back with them", async () => {

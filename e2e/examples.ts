@@ -161,6 +161,14 @@ async function review(page: Page, origin: string) {
   await sees(page, "Back in the queue");
   await page.waitForNetworkIdle({ idleTime: 150 });
   if ((await title()) !== first) problems.push("review: undo shows another post");
+  // What an agent suggests is shown next to the post, and agreeing does it.
+  await sees(page, "Sample agent suggests");
+  await page.keyboard.press("a");
+  await sees(page, "Agreed and done");
+  await page.waitForNetworkIdle({ idleTime: 150 });
+  if ((await posts()) !== all - 1) problems.push("review: agreeing didn't decide");
+  await page.keyboard.press("u");
+  await page.waitForNetworkIdle({ idleTime: 150 });
   await page.keyboard.press("r");
   await sees(page, "Which rule does it break?");
   await page.keyboard.press("2");

@@ -4,6 +4,7 @@ import { serve, sqlite } from "unchained";
 import { pglite } from "unchained/pglite";
 import { moderationApp, people } from "./app.ts";
 import { fill } from "./sample-data.ts";
+import { suggest } from "./suggestions.ts";
 
 const data = process.env.DATA_DIR ?? join(import.meta.dir, ".data");
 mkdirSync(data, { recursive: true });
@@ -20,4 +21,5 @@ const { kernel, origin } = await serve(moderationApp(main), {
   port: Number(process.env.PORT ?? 3000),
 });
 for (const person of people) await kernel.store.people.upsert(person);
+await suggest(kernel, "tess@moderation.test");
 console.log(`Moderation is running at ${origin}`);

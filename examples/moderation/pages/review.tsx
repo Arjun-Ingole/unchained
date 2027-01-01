@@ -21,6 +21,7 @@ import {
 import type { Rule } from "../rules.ts";
 import { PostToReview } from "./post-to-review.tsx";
 import { RuleDialog } from "./rule-dialog.tsx";
+import { Suggestion, useSuggestion } from "./suggestion.tsx";
 
 /** The posts most people reported come first. */
 const WAITING = {
@@ -41,7 +42,8 @@ export default function Review() {
   const remove = useAction("posts", "remove");
   const [choosing, setChoosing] = useState(false);
   const undo = useUndo(show);
-  const busy = leaveUp.isPending || remove.isPending || undo.busy;
+  const suggestion = useSuggestion(post, undo.remember);
+  const busy = leaveUp.isPending || remove.isPending || suggestion.busy || undo.busy;
 
   const decide = (rule?: Rule) => {
     if (!post || busy) return;
@@ -66,6 +68,12 @@ export default function Review() {
   const keys = [
     { label: "Leave up", keys: "l", disabled: nothing, run: () => decide() },
     { label: "Remove", keys: "r", disabled: nothing, run: () => setChoosing(true) },
+    {
+      label: "Agree with the suggestion",
+      keys: "a",
+      disabled: nothing || !suggestion.request,
+      run: () => suggestion.answer(true),
+    },
     { label: "Undo", keys: "u", disabled: !undo.possible, run: undo.run },
     { label: "Next post", keys: "j", disabled: !next, run: () => next && show(next.id) },
     {
@@ -130,7 +138,9 @@ export default function Review() {
             ))}
           </ol>
           <PageBody width="text">
-            <PostToReview key={post.id} post={post} />
+            <PostToReview key={post.id} post={post}>
+              <Suggestion {...suggestion} />
+            </PostToReview>
           </PageBody>
         </div>
       ) : (
