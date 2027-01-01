@@ -20,6 +20,12 @@ export const customers = resource({
   ],
   display: { email: { format: "email" } },
   links: { workspace_id: "workspaces" },
+  // What a call is often about, although it belongs to their workspace.
+  related: [
+    { path: ["notes"] },
+    { path: ["workspace_id", "subscriptions"], columns: ["plan", "status", "seats"] },
+    { path: ["workspace_id", "invoices"] },
+  ],
   search: ["name", "email"],
   sort: { column: "created_at", direction: "desc" },
   read: ["support"],

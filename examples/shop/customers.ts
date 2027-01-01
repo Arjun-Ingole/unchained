@@ -7,6 +7,7 @@ export const customers = resource({
   title: "name",
   columns: ["name", "email", "city", "country", "created_at"],
   display: { email: { format: "email" } },
+  related: [{ path: ["orders"] }, { path: ["orders", "refunds"], columns: ["cause", "amount"] }],
   search: ["name", "email"],
   sort: { column: "created_at", direction: "desc" },
   read: ["staff"],
