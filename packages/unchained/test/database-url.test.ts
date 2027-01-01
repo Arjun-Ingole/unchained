@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { sqlitePath } from "../src/db/database.ts";
 import { database } from "../src/index.ts";
 
 test("an address picks the kind of database", async () => {
@@ -14,6 +15,11 @@ test("an address picks the kind of database", async () => {
     expect(db.dialect.name).toBe(name as typeof db.dialect.name);
     await db.close();
   }
+});
+
+test("special characters in the path of a file can be codes, as in any address", () => {
+  expect(sqlitePath("sqlite:/my files/a%23b%25.db")).toBe("/my files/a#b%.db");
+  expect(sqlitePath("sqlite:100%.db")).toBe("100%.db");
 });
 
 test("an address it doesn't know is refused without repeating it", () => {
