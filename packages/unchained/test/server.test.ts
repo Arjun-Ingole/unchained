@@ -53,6 +53,20 @@ describe("http", () => {
     expect((await handle(new Request("http://evil.test/api/me"))).status).toBe(403);
   });
 
+  test("a health check works under any host and says nothing about the app", async () => {
+    const check = (url: string, method = "GET") => handle(new Request(url, { method }));
+    const res = await check("http://10.0.0.7:3000/healthz");
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe("ok");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect((await check("http://10.0.0.7:3000/healthz", "HEAD")).status).toBe(200);
+    for (const path of ["/", "/healthz/", "/healthz/me", "/api/me", "//healthz"]) {
+      expect((await check(`http://10.0.0.7:3000${path}`)).status).toBe(403);
+    }
+    expect((await check("http://10.0.0.7:3000/healthz", "POST")).status).toBe(403);
+  });
+
   test("signing out ends the session on the server", async () => {
     const cookie = await login("sam");
     await post("/api/logout", {}, { cookie });

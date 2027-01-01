@@ -31,6 +31,11 @@ const HEADERS = {
 
 /** How much longer than other bodies a large one may take to arrive. */
 const LARGE_TIMES = 6;
+/**
+ * Answers once the app has started and as long as it can answer at all. It doesn't ask a database:
+ * anyone can call this, and restarting the app doesn't repair a database.
+ */
+const HEALTH = "/healthz";
 
 export interface HandlerOptions {
   auth: Auth;
@@ -159,6 +164,10 @@ export function createHandler(kernel: Kernel, opts: HandlerOptions): Handler {
 
   async function dispatch(req: Request, address: string): Promise<Response> {
     const url = new URL(req.url);
+    // Before the host is checked: a health check uses an address of its own. It says nothing else.
+    if (url.pathname === HEALTH && (req.method === "GET" || req.method === "HEAD")) {
+      return new Response("ok", { headers: { "Cache-Control": "no-store" } });
+    }
     // Refusing unknown hosts stops DNS-rebinding attacks on local and internal servers.
     if (url.host !== origin.host) throw new AppError("forbidden", "Unknown host.");
     const path = url.pathname.slice(1).split("/").map(decodeURIComponent);
