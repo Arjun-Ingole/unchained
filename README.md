@@ -72,7 +72,7 @@ await serve(app, {
 - **Sign-in:** `google()`, any OpenID Connect provider with `mode: "oidc"`, or your own with `mode: "custom"`. Register `<origin>/auth/callback` with the provider. Unknown people are refused unless you set `join`.
 - **The secret** signs the audit log and encrypts stored secrets. Keep it outside the database. If you lose or change it, the log can't be verified and people must set up two-factor again.
 - **People:** add the first admin from code with `kernel.store.people.upsert(...)`. Once an admin changes someone in the app, the app decides and code no longer overrides it.
-- **Databases** can have a read `replica`, used for lists, counts and exports, never for changes.
+- **Databases:** Postgres, MySQL, MariaDB and SQLite, several at once if you like. See [docs/databases.md](docs/databases.md) for what differs and which rights to give. Each can have a read `replica`, used for lists, counts and exports, never for changes.
 
 ## How it stays safe
 
@@ -102,6 +102,8 @@ Code you write in `run` is trusted and can execute any SQL its database user can
 bun e2e/records.ts                                      # drives the app in Chrome
 TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
 ```
+
+`TEST_MYSQL_URL` and `TEST_MARIADB_URL` do the same for those servers.
 
 ## Licence
 

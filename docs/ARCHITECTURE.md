@@ -3,7 +3,7 @@
 ```
 packages/unchained/src
   core/      The kernel: definitions, permissions, reading, changing, approvals
-  db/        Connections to your databases
+  db/        Connections to your databases, and everything that differs between them
   store/     Unchained's own records, one file per kind
   server/    HTTP: handler (security), routes/ (one file per feature), UI build
   mcp/       The same kernel, offered to AI agents
@@ -24,10 +24,11 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 3. **"Missing" and "no access" look the same** to the caller (`notFound()`).
 4. **Every change has a reason and an audit entry:** "started" before, the outcome after. Refused attempts are logged too.
 5. **Agents only propose.** No agent code path may execute a change, see a sensitive column or widen its owner's access.
-6. **Values are bound parameters.** Identifiers come from the compiled definition and go through `ident()`.
+6. **Values are bound parameters.** Identifiers come from the compiled definition and go through the dialect's `ident()`.
 7. **Secrets are stored hashed**, or encrypted if they must be read back. They never appear in logs, audit entries or errors.
 8. **Errors people see are `AppError`s.** Anything else becomes a generic message with a reference.
-9. **The content security policy stays strict:** no inline scripts or styles, no third-party hosts.
+9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` may write Postgres.
+10. **The content security policy stays strict:** no inline scripts or styles, no third-party hosts.
 
 ## Locks
 
