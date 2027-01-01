@@ -1,4 +1,4 @@
-# Fitting your tables
+# Fit your tables
 
 Unchained reads types, keys, enums, required columns and defaults from the database. These options of a `resource` say what a database doesn't know. `bun run new` and `unchained add` write the ones they can guess, and every mistake stops the app from starting.
 
@@ -61,10 +61,13 @@ Without `display`, `createdAt` and `created_at` are both called "Created at". `h
 | `"multiline"` | Line breaks, and a larger box to edit in |
 | `"image"` | A small picture, or a link to it |
 
+Dashboards show the plain number, so put the unit in the label of the widget.
+
 **Pictures** are only loaded from servers the app names, because a picture tells its server who opened a record and when:
 
+<!-- in: app -->
 ```ts
-defineApp({ imageHosts: ["images.example.com"], … })
+imageHosts: ["images.example.com"],
 ```
 
 Each host is written in full, without wildcards, and only works over HTTPS. Any other address stays a link, and the browser refuses to load it.

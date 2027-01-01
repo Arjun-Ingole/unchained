@@ -51,11 +51,13 @@ The person fills in the form and a reason, and the action runs or becomes a requ
 | `requester` | Who asked: `id`, `email`, `name`, `roles`. For an agent's request, its owner |
 | `update()` | Changes this record. It can set any column of the table, listed or not |
 | `sql` | Runs SQL on the same database. Every `${value}` is sent as a parameter, never as text |
+| `result`, `key` | For a [call to another service](service-calls.md): its answer, and the key that was sent |
 
 Large and decimal numbers are text, so no digit is lost. Write `Number(record.total)` to compare them.
 
 - **All or nothing.** Everything in `run` is one transaction. If it throws, nothing is saved, and the log says it failed.
 - **Say what went wrong with `AppError`.** People see its message. For any other error they get a reference number, and the details go to the server's log.
+- **Say what was done,** if you like: return `{ message: "…" }`, and a `link` with a `label` and a `url`. Both are kept in the log, so no secrets.
 - **Be quick.** Database servers stop a statement after 10 seconds, and the record stays locked while `run` works.
 
 ## Options
@@ -70,6 +72,7 @@ Large and decimal numbers are text, so no digit is lost. Write `Number(record.to
 | `mfa` | `false` | Needs two-factor sign-in, to run and to approve |
 | `agents` | `"never"` | `"propose"` lets AI agents ask for it |
 | `masked` | none | Fields of the form that are hidden in the audit log and in requests |
+| `call` | none | Works in [another service](service-calls.md) before `run` |
 
 `approval`, `bulk`, `mfa` and `agents` also work on `edit`; `create` takes them too, except `bulk`.
 
@@ -116,11 +119,12 @@ To be told outside the app, for example in Slack, add a [webhook](reference.md#w
 
 ## Calling another service
 
-`run` can call your own API or a payment provider with `fetch`. Know what happens when something fails:
+Sending the money back, sending an email, changing something in your own API: a database can't undo those. Don't do them in `run`. Give the action a `call`, which runs before it, outside any transaction:
 
-- The database can undo its part, but not the call. If the call works and saving then fails, the other service keeps the change.
-- So call last, after the updates, and give the service a key that stops it from doing the same thing twice. The order's id is a good one for a refund in full.
-- Use a timeout: `AbortSignal.timeout(5000)`. The record stays locked while you wait.
+- It is never done twice by accident, also if the server stops halfway.
+- If no answer comes, people see that nobody knows whether it worked, and can safely try again.
+
+[Actions that call another service](service-calls.md) has an example, and the [shop](../examples/shop/refunds.ts) a whole refund.
 
 ## The audit log
 

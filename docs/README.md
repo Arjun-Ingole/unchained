@@ -10,10 +10,14 @@
 
 **More**
 
+- [Fit your tables](tables.md): keys and times your app fills in, choices, formats, computed columns, views
+- [Actions that call another service](service-calls.md), such as a refund
 - [Connect an AI agent](agents.md)
 - [Dashboards](dashboards.md)
 - [Custom pages and endpoints](pages.md)
 - [Databases](databases.md): what differs between them, and which rights to give
+
+**Whole apps to copy from:** [customer support](../examples/support/README.md), [an online shop](../examples/shop/README.md) and [community moderation](../examples/moderation/README.md)
 
 **Running it**
 

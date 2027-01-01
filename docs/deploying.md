@@ -7,17 +7,9 @@ You need a server that can run a container, an address for the app such as `http
 Do this once, in your project's folder. `../unchained` is your copy of the repository.
 
 ```sh
-# Until Unchained is on npm: put a packed copy of it in your project.
-bun remove unchained
-(cd ../unchained/packages/unchained && bun pm pack --destination "$OLDPWD/vendor")
-bun add ./vendor/unchained-0.0.0.tgz
-
-# The files for deploying.
 cp -R ../unchained/deploy/. .
 cp production.env.example .env.production
 ```
-
-Remove the package before you add the new one: replacing it in one step leaves a broken `bun.lock`, at least in Bun 1.4.3.
 
 Commit everything except `.env.production`, including `vendor/` and `bun.lock`.
 
@@ -134,7 +126,15 @@ Pass it as `anchor` to `serve()`. Auditors can also save a checkpoint by hand un
 There are no upgrade guarantees yet: names and behaviour may change between versions. Until there are:
 
 1. Read what changed: `git log` in your copy of the repository, after `git pull`.
-2. Pack the new version as [above](#prepare-your-project), and run `bun run typecheck` and the app on your own computer.
+2. Put the new version in your project, and run `bun run typecheck` and the app on your own computer:
+
+   ```sh
+   bun remove unchained
+   (cd ../unchained/packages/unchained && bun pm pack --destination "$OLDPWD/vendor")
+   bun add ./vendor/unchained-0.0.0.tgz
+   ```
+
+   Remove it first: replacing it in one step leaves a broken `bun.lock`, at least in Bun 1.4.3.
 3. Back up the system database.
 4. Start the new version with the command from [Start it](#start-it).
 
@@ -146,11 +146,12 @@ Put the file in a volume, for example `volumes: ["shop:/data"]` with `DATABASE_U
 
 ## What was tested
 
-Done on 2027-01-01 on macOS with Bun 1.4.3, by running each step of the image by hand:
+Done on 2027-01-01 on macOS with Bun 1.4.3, by running each step by hand, without Docker:
 
 - The install from a packed copy, and the app on a full Postgres 18 with separate, limited users
 - Running without being able to write to its own folder, the health check, and stopping cleanly
 - Backup, restore and verifying the log afterwards
-- That `compose.yaml` is valid
 
-**Not done:** building the image, running it or `compose.yaml` on Linux, getting a certificate, a real sign-in provider, or SQLite in a container. If something doesn't work, please open an issue.
+**On GitHub,** every change builds the image and starts it with the Postgres from `compose.yaml`: `bun e2e/container.ts`, which you can run too.
+
+**Not done:** running the whole of `compose.yaml` on a real server, getting a certificate, a real sign-in provider, or SQLite in a container. If something doesn't work, please open an issue.

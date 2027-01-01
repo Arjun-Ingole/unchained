@@ -16,7 +16,7 @@ export: { access: ["lead"] },
 | Option | Who it names |
 | --- | --- |
 | `read` | Who may see the resource. Everything else needs this too |
-| `access` | Who may use an action, an export or an endpoint |
+| `access` | Who may use an action, an export, an import or an endpoint |
 | `by`, in `approval` | Who may approve it |
 | `sensitive` | Who may see a column |
 | `auditors`, in `app.ts` | Who may read the whole audit log |
@@ -37,7 +37,7 @@ scope: (person): Record<string, string> | null => {
 },
 ```
 
-- It applies everywhere: lists, search, charts, exports, links, changes, approvals and agents.
+- It applies everywhere: lists, search, charts, exports, imports, links, changes, approvals and agents. A shared [saved view](resources.md#saved-views) shows each person their own rows.
 - All values must match exactly. Other comparisons aren't possible.
 - You get the person's `id`, `email`, `name` and `roles`. For "only their own", compare a column: `{ owner_email: person.email }`.
 - New records get these values by themselves, and an edit can't move a record out of someone's rows. Your own actions can.
@@ -76,6 +76,6 @@ requireMfa: ["admin"],
 
 ## What permissions don't cover
 
-- **Your own code.** SQL in an action or endpoint can reach everything its database user can. Give that user [only the rights it needs](databases.md#rights-for-the-database-user).
+- **Your own code.** SQL in an action or endpoint can reach everything its database user can. So can the `sql` of a [computed column](tables.md#computed-columns): everyone who sees the list sees its result. Give that user [only the rights it needs](databases.md#rights-for-the-database-user).
 - **Custom pages** run as whoever is signed in. `read` on a page decides who gets a link to it. What protects the data is the API behind it.
 - **Admins** can add a second account for themselves and approve their own work with it. That is logged, not prevented, so have few admins.

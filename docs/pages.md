@@ -49,7 +49,7 @@ export const pages: Record<string, PageDef> = {
 ```
 
 - **Without `change`, an endpoint can only read.** The database itself refuses anything else.
-- **With `change`, it needs a reason and is logged.** It can also have `danger`, `mfa` and `approval`.
+- **With `change`, it needs a reason and is logged.** It can also have `danger`, `mfa` and `approval`. To work in another service, give it a [`call`](service-calls.md#custom-pages).
 - **`uses`** names the resources it works with. Whoever calls it must be able to read all of them.
 - **`update()`** changes a record of one of those resources, within the person's own rows. The record's history shows it.
 - **`sql` is not limited by rows or sensitive columns.** Return only what everyone in `access` may see.

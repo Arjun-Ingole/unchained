@@ -10,18 +10,22 @@ You need [Bun](https://bun.com) 1.4.3.
 
 ```sh
 bun install
-bun dev          # an example app at http://localhost:3000, with made-up data
+bun dev          # the support example at http://localhost:3000, with made-up data
 bun run check    # types, style and tests, all at once
 ```
 
-In the example app you choose who to be; each person has other roles. Delete `examples/ops/.data` to start over.
+In the example app you choose who to be; each person has other roles. Delete `examples/support/.data` to start over.
 
 | Command | What it does |
 | --- | --- |
 | `bun run test` | All tests, on embedded databases |
 | `bun test packages/unchained/test/links.test.ts` | One file |
 | `bunx biome check --write .` | Fixes the style |
-| `bun e2e/records.ts` | Uses the app in Chrome. Run it when you change what people see |
+| `bun e2e/records.ts` | Uses lists, forms, requests, imports and views in Chrome. Run it when you change what people see |
+| `bun e2e/tables.ts` | The same for column types, formats and time zones |
+| `bun e2e/service-calls.ts` | The same with a service that loses answers |
+| `bun e2e/container.ts` | Builds the image from `deploy/` and starts it. Needs Docker |
+| `bun e2e/examples.ts` | Opens every example. `--save` takes the pictures in `docs/images` again |
 
 Tests for full Postgres, MySQL and MariaDB servers run [when you give their addresses](docs/databases.md#testing-another-server). On GitHub they always run.
 

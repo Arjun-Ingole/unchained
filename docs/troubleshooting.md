@@ -14,6 +14,7 @@ Look for the message below. `…` stands for a name from your app. If yours isn'
 | `The database's certificate isn't one this computer trusts.` | On a network you trust, add `?sslmode=require` to the address |
 | `The database couldn't set up an encrypted connection.` | For a database on your own computer, add `?sslmode=disable` |
 | `The database only takes this password over an encrypted connection.` | Usual for MySQL 8. Add `?sslmode=verify-full` or `?sslmode=require` |
+| `There is no file at …` | The path to the SQLite file is wrong. It is read from the folder you run the command in |
 | `There are no tables here that this database user can read.` | Is it the right database? Then the user needs `SELECT` on its tables |
 | `The project is ready, but its packages couldn't be installed.` | Run `bun install` in the new folder |
 | `There is no DATABASE_URL in this project's .env.` | `add` needs the address of a real database. A project with made-up data has none |
@@ -54,11 +55,15 @@ These start with `Resource "…":`.
 | --- | --- |
 | `table … does not exist` | Check the spelling, and the schema if it isn't `public`. The user may also lack the right to see it |
 | `column "…" does not exist` | It was misspelled, renamed or removed |
-| `has no single-column primary key; set primaryKey` | For a view, name a unique column in `primaryKey`. Keys of several columns aren't supported |
+| `has no primary key; set primaryKey to what tells its records apart` | Name what differs in every row in `primaryKey`, in one or more columns. Views always need it |
+| `is a view, which can only be read` | Take out `create`, `edit`, `archive`, `import` and its actions |
 | `is used for the title, search or sort, so list it in columns` | Add it to `columns` |
 | `can't be a title, key, search or sort` | The column is in `sensitive`. Using it there would show what it holds |
-| `it is required and has no default` | Add the column to `create.fields`. If your own application fills it in, give it a default in the database, or leave `create` out |
+| `it is required and has no default` | Add the column to `create.fields`. If your own application fills it in, say how in [`defaults` or `touch`](tables.md#keys-and-times-your-app-fills-in) |
 | `is set by the database` | Take the column out of `fields`: the database fills it in |
+| `is set by touch, so it can't be in …` | Take it out of `fields`, or out of `touch` |
+| `isn't one of the choices of "…"` | The value in `defaults` has to be one of the column's choices |
+| `import needs create or edit, because it follows their rules` | Say which fields people may fill in |
 | `points to unknown resource "…"` | The name in `links` must be a key of `resources` in `app.ts` |
 | `link "…" is …, but the key of "…" is …` | The two columns have different types, so they can't match |
 | `without being allowed to see it` | Someone may edit a sensitive column they can't see. Add their role to `sensitive`, or take the field out |
@@ -106,6 +111,9 @@ If the provider itself shows an error about the redirect address, add `<origin>/
 | `Give a reason of at least … characters.` | Say in a few words why |
 | `This record changed since you opened it.` | Someone else or another program changed it. Look again, then repeat the change |
 | `The database rejected this change because of a constraint.` | A rule in your database refused it, such as a value that must be unique |
+| `Nothing was imported.` | One row was refused, so none was saved. Fix the rows it names, or leave them out |
+| `It may or may not have been done.` | Another service didn't answer. Don't repeat it by hand: open **Requests** or the record, and [settle it](service-calls.md#three-outcomes) |
+| `… refused this (…)` | The other service said no, so nothing was done. The rest is its explanation |
 | `The database took too long.` | Sort or search by a column with an index, or use fewer `search` columns |
 | `An export can have … records at most.` | Filter the list first |
 | `Something went wrong (reference …).` | Look for the reference in the server's log. It is usually a mistake in an action or in `scope` |
@@ -114,7 +122,7 @@ If the provider itself shows an error about the redirect address, add `<origin>/
 
 **A button is missing.** The person's role isn't in `access`, `available` returned false, or a form needs a record from a resource they can't read.
 
-**A time is off by some hours.** The column has [no time zone](databases.md#what-differs).
+**A time is off by some hours.** The column has [no time zone](databases.md#what-differs), and your app stores local time in it.
 
 ## When an agent connects
 

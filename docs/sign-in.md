@@ -84,7 +84,7 @@ Admins add people under **People**, with their email address and roles. No messa
 - **Deactivating** someone ends their sessions and disconnects their agents.
 - **Admins can't change their own access,** and the last admin can't be removed.
 
-People can ask for a role themselves under **Access**, for some hours or for good, and an admin decides. **Unused access**, under People, shows roles nobody has used for a while.
+People can ask for a role themselves under **Access**, for some hours or for good, and an admin decides. The menu shows that page once it is used; press ⌘K to find it before. **Unused access**, under People, shows roles nobody has used for a while.
 
 To let everyone from your company in without adding them first, set `join` to the roles they start with:
 

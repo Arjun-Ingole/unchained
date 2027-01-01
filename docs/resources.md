@@ -32,18 +32,19 @@ export const app = (main: Db) =>
   });
 ```
 
-The definition is checked against the database when the app starts. Anything that doesn't fit stops it, with a message that says what to change. All options are in the [reference](reference.md#resource).
+The definition is checked against the database when the app starts. Anything that doesn't fit stops it, with a message that says what to change. All options are in the [reference](reference.md#resource). What your database can't say, such as who fills in `updated_at` or what a column should be called, is in [Fit your tables](tables.md).
 
 ## What people see
 
 - **`label`** is the name in the menu. `description` explains it, also to AI agents.
+- **`group`** puts it under a heading in the menu, together with others that name the same one.
 - **`table`** can include a schema: `"billing.invoices"`.
 - **`title`** is the column that names a record: in links, search results and requests. It must be in `columns`.
 - **`columns`** are shown in this order. The key is always there too. A column that isn't listed is never shown or sent to anyone, except by code you write.
-- **`search`** lists the columns the search box looks in. Without it there is no search box. Searching looks for the text anywhere in the value, so on big tables choose few columns.
+- **`search`** lists the columns the search box looks in. Without it there is no search box. Searching looks for the text anywhere in the value, so on big tables choose few columns. People can also press ⌘K to search all resources at once, by key too.
 - **`sort`** is the order of the list. The default is the key, lowest first. On a big table, sort by a column with an index.
 
-A column's label comes from its name: `created_at` becomes "Created at". Its type decides how it is shown, filtered and edited. A column with a fixed set of values, such as a Postgres enum, becomes a list to choose from.
+A column's label comes from its name: `created_at` becomes "Created at". Its type decides how it is shown, filtered and edited. A column with a fixed set of values, such as a Postgres enum, becomes a list to choose from. You can give it [another name, a format](tables.md#names-and-formats) such as a currency, or [choices of your own](tables.md#choices).
 
 ## Links to other tables
 
@@ -67,7 +68,7 @@ edit: { fields: ["name", "email", "country"], access: ["support"], bulk: true },
 ```
 
 - **Every change needs a reason** of at least 8 characters. It is kept in the audit log.
-- **`create`** must list every column that is required and has no default. The app says so at start if one is missing.
+- **`create`** must list every column that is required and that nothing fills in. Your app may fill some in itself: say so in [`defaults`](tables.md#keys-and-times-your-app-fills-in). The app says at start if one is missing.
 - **`bulk: true`** also offers the change for up to 100 selected records at once. Each is checked and logged on its own.
 - **Someone else changed the record meanwhile?** Then the change stops, and the person sees what is different.
 
@@ -95,9 +96,32 @@ export: { access: ["lead"] },
 
 An export needs a reason, is logged, and has at most 10,000 records. Sensitive columns stay hidden in it, whoever asks. Agents can't export.
 
-## Views
+## Importing
 
-A view can be read like a table. It has no key of its own, so name a column that is unique in it. Only the Postgres kind was tested.
+`import` lets people add and change records from a CSV file.
+
+<!-- in: customers -->
+```ts
+create: { fields: ["name", "email", "country"], access: ["support"] },
+edit: { fields: ["name", "country"], access: ["support"] },
+import: { access: ["support"] },
+```
+
+They choose a file, say which column goes where, and see every change and every problem before anything is saved.
+
+- **It gives no rights of its own.** Each row must be allowed by `create` or `edit`, in the person's own rows.
+- **All or nothing.** Up to 5,000 rows are saved in one transaction. Rows with a problem can be left out and downloaded, to fix them.
+- **Records are matched by a column you choose,** such as an email address, or by the whole key. An empty cell leaves a value as it is.
+- **If one row needs approval, the whole file waits for it.** The approver sees every change.
+- **Every record gets its own entry** in the audit log. Agents can't import.
+
+## Saved views
+
+Anyone can name the search, filters, sorting and columns they are looking at, with **Views** above the list. A saved view is in the menu under its list. People keep it to themselves or share it. It shows each person only what they may see anyway.
+
+## Views in the database
+
+A view can be read like a table, but not changed. It has no key of its own, so name what is different in every row, in one or more columns.
 
 ```ts
 import { resource } from "unchained";
@@ -112,7 +136,7 @@ export const largeOrders = resource({
 });
 ```
 
-`bun run new` doesn't offer views, so write this file yourself.
+`bun run new` offers views that have a column called `id`. [More about views](tables.md#views).
 
 ## Several databases
 

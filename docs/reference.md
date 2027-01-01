@@ -15,6 +15,7 @@ In `defineApp({ … })`, in `app.ts`.
 | `auditors` | needed | Roles that may read the whole audit log. Can be empty |
 | `admins` | nobody | Roles that may [manage people](sign-in.md#people-and-roles) |
 | `requireMfa` | nobody | Roles that can only be used [with two-factor](permissions.md#two-factor) |
+| `imageHosts` | none | Servers that [pictures](tables.md#names-and-formats) may come from, each written in full |
 | `dashboards` | none | [Dashboards](dashboards.md) by name |
 | `pages` | none | [Your own pages](pages.md) by name |
 | `endpoints` | none | [Server functions](pages.md#the-endpoints) for those pages, by name |
@@ -24,28 +25,35 @@ Names are written in `lower_snake_case`. They appear in addresses and in the aud
 
 ## Resource
 
-In `resource({ … })`. Explained in [define a resource](resources.md) and [permissions](permissions.md).
+In `resource({ … })`. Explained in [define a resource](resources.md), [fit your tables](tables.md) and [permissions](permissions.md).
 
 <!-- options: ResourceDef -->
 | Option | Default | What it does |
 | --- | --- | --- |
 | `label` | needed | Its name in the menu |
 | `description` | none | Explains it, also to agents |
+| `group` | none | A heading in the menu that it shares with others |
 | `db` | `"main"` | Which of the app's databases it is in |
 | `table` | needed | The table, with its schema if needed: `"billing.invoices"` |
-| `primaryKey` | the table's own | The column that identifies a record. Needed for views |
+| `primaryKey` | the table's own | The column, or a list of them, that tells records apart. Needed for views |
 | `title` | needed | The column that names a record. Must be in `columns` |
 | `columns` | needed | The columns to show, in order. The key is always included |
+| `display` | made from the name and type | [A label, help and a format](tables.md#names-and-formats) for each column |
+| `choices` | from the database | [What can be chosen](tables.md#choices) in a column |
+| `computed` | none | [Read-only columns](tables.md#computed-columns) that aren't in the table |
 | `search` | none | Columns the search box looks in |
 | `sort` | the key, ascending | `{ column, direction: "asc" }` or `"desc"` |
 | `read` | needed | Roles that may see it |
 | `sensitive` | none | Columns to hide, each with the roles that may see it |
 | `scope` | every record | A function that limits which records a person sees |
 | `links` | none | Columns that hold another resource's key |
+| `defaults` | none | What new records get in columns [nobody typed in](tables.md#keys-and-times-your-app-fills-in) |
+| `touch` | none | What every change sets, such as `{ updated_at: now }` |
 | `create` | nobody | `{ fields, access }`, and `approval`, `agents`, `mfa` |
 | `edit` | nobody | The same, and `bulk` |
 | `archive` | nobody | `{ set, access }`, and `approval`, `agents`, `mfa`, `bulk` |
 | `export` | nobody | `{ access }`, and `mfa` |
+| `import` | nobody | `{ access }`, and `approval`, `mfa`. See [importing](resources.md#importing) |
 | `actions` | none | [Your own actions](actions.md) by name |
 
 ## Action
@@ -58,7 +66,8 @@ In `action({ … })`. Explained in [actions and approvals](actions.md).
 | `label` | needed | The button's text |
 | `description` | needed | Says what it does, to people and agents |
 | `access` | needed | Roles that may run it |
-| `run` | needed | Your code |
+| `run` | needed without `call` | Your code. Changes your database |
+| `call` | none | Works in [another service](service-calls.md) first. See [call](#call) |
 | `input` | none | The form, as a `z.object` |
 | `available` | always | Returns whether a record can have this done to it now |
 | `approval` | none | Who has to agree, and when |
@@ -75,6 +84,29 @@ In `action({ … })`. Explained in [actions and approvals](actions.md).
 | --- | --- | --- |
 | `by` | needed | Roles that may approve. Never the person who asked |
 | `when` | always | Returns whether this case needs approval, from `{ record, input }` |
+
+### Call
+
+Explained in [actions that call another service](service-calls.md). Endpoints that change something take the same options.
+
+<!-- options: ServiceCall<unknown, unknown, unknown> -->
+| Option | Default | What it does |
+| --- | --- | --- |
+| `check` | none | Runs just before, only reading. Throw an `AppError` to stop |
+| `send` | needed | Does the work in the other service |
+| `seconds` | `20` | How long to wait, 60 at most |
+| `retryHours` | none | How long the service remembers a key. Within it, people can safely try again |
+
+**`service()`** makes a small client for `send`:
+
+<!-- options: ServiceOptions -->
+| Option | Default | What it does |
+| --- | --- | --- |
+| `name` | needed | What people see in messages |
+| `url` | needed | The address everything is below. Nothing else is called |
+| `headers` | none | Sent every time, such as the access key. An object, or a function that returns one |
+| `keyHeader` | `"Idempotency-Key"` | The header for the key |
+| `problem` | none | Finds the service's own explanation when it refuses |
 
 ## Dashboard
 
@@ -129,7 +161,8 @@ In `endpoint({ … })`. Explained in [the endpoints](pages.md#the-endpoints).
 | `description` | needed | Says what it does, also to agents |
 | `access` | needed | Roles that may call it |
 | `uses` | needed | The resources it works with. Callers must be able to read them all |
-| `run` | needed | Your code |
+| `run` | needed without `call` | Your code |
+| `call` | none | With `change`: works in [another service](service-calls.md#custom-pages) first |
 | `db` | `"main"` | The database that `sql` uses |
 | `input` | none | What it takes, as a `z.object` |
 | `masked` | none | Input to hide in the log and in requests |
@@ -252,9 +285,11 @@ Messages say who, what kind of change and a link, but hold no record titles, val
 | Records per page of a list | 50 |
 | Records in one bulk change | 100 |
 | Records in one export | 10,000 |
+| Rows in one import | 5,000, from a file of 20 MB at most |
+| Saved views of one person for one resource | 50 |
 | Groups in a chart | 100, or 400 days, weeks or months |
 | A statement on a database server | 10 seconds |
 | Waiting for a record someone else is changing | 3 seconds, 5 on SQLite |
-| Size of a request to the app | 1 MB |
+| Size of a request to the app | 1 MB, and 8 MB for an import |
 | An agent's access | 90 days |
 | Waiting requests | 100 per agent, 500 per person |

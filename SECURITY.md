@@ -10,12 +10,13 @@ Unchained isn't released yet, so only the newest version on `main` gets fixes.
 
 - No person from outside has audited it. AI agents wrote and reviewed most of the code.
 - Sign-in was tested against a simulated provider, not real Google, Okta or Entra accounts.
-- The container image hasn't been built and tried on Linux. [What was tested](docs/deploying.md#what-was-tested).
+- The container setup hasn't run on a real server yet. [What was tested](docs/deploying.md#what-was-tested).
 
 ## What it protects against
 
 - **Seeing or doing more than allowed.** The interface, the API and agents go through the same code, which checks each request. Nothing is allowed unless a definition says so.
 - **An agent that is tricked.** It can't change anything by itself, and never sees sensitive columns.
+- **Doing something twice in another service.** A change whose outcome nobody knows holds the record until someone settles it.
 - **Approving your own work.** Whoever asked can't approve, and neither can their agent.
 - **Overwriting someone else's change.** A change stops if the record isn't the version the person saw.
 - **Quiet changes to the audit log.** Ordinary SQL can't change an entry, and each is signed with the one before it.

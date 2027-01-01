@@ -17,7 +17,7 @@ The last command asks for three things:
 
 Then it installs the packages, starts the app and shows its address.
 
-Keep the repository where it is. Until Unchained is on npm, your project uses that copy.
+Your project doesn't need the repository after that. Until Unchained is on npm, it brings a packed copy in `vendor/`, so you can move it, share it and [deploy](deploying.md) it.
 
 ## Use a user that can only read
 
@@ -41,6 +41,7 @@ Don't put the address in the command itself: your shell would keep it, with the 
 | `app.ts` | The app's name, its menu, and the people for development |
 | `main.ts` | The databases and sign-in |
 | `.env` | Addresses and secrets. Never commit it |
+| `vendor/` | Unchained itself, until it is on npm. Commit it |
 | `.data/` | People, requests and the audit log, until you [deploy](deploying.md) |
 
 The app shows a list of people to choose from, because there is no sign-in yet. So it refuses to run anywhere but on your own computer.
@@ -52,12 +53,14 @@ The command reads names and types, not your data, so look through `resources/` o
 - **Secrets** such as passwords and tokens are left out. A comment names them.
 - **Personal data** such as dates of birth is for admins only.
 - **The title, search and sort order** may not be the ones your team would choose.
+- **Keys and times** that Prisma, Drizzle and others fill in from your app are recognised. Check that [`defaults` and `touch`](tables.md#keys-and-times-your-app-fills-in) do what your app does.
 
 ## Next
 
 - **Another table:** in your project, run `bun run unchained add <table>`. It writes a new file and prints two lines to add to `app.ts`. It never touches your files.
 - **Let people change something:** add `edit` to a [resource](resources.md#adding-and-editing).
 - **Add a button that does something:** write an [action](actions.md).
+- **See a whole app:** the [support example](../examples/support/README.md) has actions, an approval and a dashboard.
 - **Let others use it:** set up [sign-in](sign-in.md) and [deploy](deploying.md) it.
 
 ## Without questions
@@ -82,4 +85,4 @@ bun run new ../my-tools --yes --sample    # made-up data, no database needed
 
 ## Which tables work
 
-A table needs a primary key of one column. Tables with a key of several columns are skipped for now. A [view](resources.md#views) can be added by hand, for reading.
+A table needs a primary key, of one or [several columns](tables.md#keys-of-several-columns). [Views](tables.md#views) can only be read. The command offers those with a column called `id`; add others by hand.

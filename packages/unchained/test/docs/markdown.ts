@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 
 export const ROOT = join(import.meta.dir, "../../../..");
@@ -9,6 +9,9 @@ export const PAGES = [
   ...readdirSync(join(ROOT, "docs"))
     .filter((f) => f.endsWith(".md"))
     .map((f) => `docs/${f}`),
+  ...readdirSync(join(ROOT, "examples"))
+    .map((name) => `examples/${name}/README.md`)
+    .filter((page) => existsSync(join(ROOT, page))),
 ];
 export const read = (page: string) => readFileSync(join(ROOT, page), "utf8");
 
@@ -55,9 +58,11 @@ const withoutCode = (text: string) => text.replace(/^ *```.*?^ *```$|<!--.*?-->/
 export const anchors = (page: string) =>
   [...withoutCode(read(page)).matchAll(/^#+ (.+)$/gm)].map((m) => anchor(m[1] as string));
 
-/** Links to other files and headings of this repository, as paths from its root. */
+/** Links to other files and headings, and pictures, of this repository, as paths from its root. */
 export function links(page: string): { to: string; anchor: string | undefined }[] {
-  return [...withoutCode(read(page)).matchAll(/\]\(([^)\s]+)\)/g)].flatMap(([, href = ""]) => {
+  const text = withoutCode(read(page));
+  const pictures = [...text.matchAll(/ (?:src|srcset)="([^"]+)"/g)];
+  return [...text.matchAll(/\]\(([^)\s]+)\)/g), ...pictures].flatMap(([, href = ""]) => {
     if (/^(https?|mailto):/.test(href)) return [];
     const [path, hash] = href.split("#");
     const to = path ? relative(ROOT, join(ROOT, dirname(page), path)) : page;
