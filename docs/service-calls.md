@@ -78,13 +78,21 @@ After an unknown outcome, **no other call can start for that record**, by anyone
 - **Save the result,** if only step 6 failed. The service isn't called again.
 - **Say "It was done" or "It wasn't done",** with how they know. This only ends the wait: nothing is saved on the record.
 
-If the record was deleted or moved out of sight, or the action was removed, **auditors and admins** still see the call, with only its key, action and time. They can say how it ended, but not try again.
+**Auditors and admins** see every such call. If they can't read the record, they get only its key, action and time. Seeing a call gives no right to settle it, because "It wasn't done" lets it be sent again. They can say how it ended, but never try again, once nobody else is left who could:
+
+- the record was deleted, or the action or resource was removed from the definition;
+- nobody active has a role that may run or approve it;
+- the record is outside the rows of everyone who has such a role.
+
+As soon as someone who may run it can see the record, it is up to them again.
 
 Each of these is logged with the person's name, under the same operation as the first try. That operation is also the key, so the log can be compared with the other service's.
 
 ### What can still go wrong
 
-A server can be paused for minutes, for example while its machine is moved. Before sending, it asks once more whether the call is still its own, and that answer may be 30 seconds old at most. What remains is a pause in the instant after that, while the request is on its way out. It would have to last about five minutes, and someone would have to say "It wasn't done" before it ends. So check in the other service as late as you can, and prefer "Try again safely" where it is offered: the key covers this too.
+**While you update several servers.** A server that still runs a version from before rows were held by name doesn't notice a call that started through another resource. Update all of them before people use two such resources. Calls it left open are recognised afterwards, unless their resource was renamed or removed meanwhile.
+
+**A pause at the worst moment.** A server can be paused for minutes, for example while its machine is moved. Before sending, it asks once more whether the call is still its own, and that answer may be 30 seconds old at most. What remains is a pause in the instant after that, while the request is on its way out. It would have to last about five minutes, and someone would have to say "It wasn't done" before it ends. So check in the other service as late as you can, and prefer "Try again safely" where it is offered: the key covers this too.
 
 ## What you have to do
 
