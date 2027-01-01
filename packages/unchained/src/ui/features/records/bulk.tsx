@@ -1,4 +1,12 @@
-import { CircleAlert, CircleCheck, Clock, type LucideIcon, X, Zap } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  type LucideIcon,
+  TriangleAlert,
+  X,
+  Zap,
+} from "lucide-react";
 import { useState } from "react";
 import type { BulkItem, BulkResult } from "../../../core/actions.ts";
 import {
@@ -77,21 +85,23 @@ export function BulkBar({
 
 const LOOKS: Record<BulkItem["status"], { icon: LucideIcon; tone: string; label: string }> = {
   failed: { icon: CircleAlert, tone: "text-bad", label: "Failed" },
+  unknown: { icon: TriangleAlert, tone: "text-warn", label: "Outcome unknown" },
   pending: { icon: Clock, tone: "text-warn", label: "Waiting for approval" },
   done: { icon: CircleCheck, tone: "text-good", label: "Done" },
 };
-const ORDER = ["failed", "pending", "done"] as const;
+const ORDER = ["unknown", "failed", "pending", "done"] as const;
 
 const summary = (r: BulkResult) =>
   list(
     [
+      r.unknown && `${r.unknown} with an unknown outcome`,
       r.failed && `${r.failed} failed`,
       r.pending && `${r.pending} waiting for approval`,
       r.done && `${r.done} done`,
     ].filter((x) => typeof x === "string"),
   );
 
-/** What happened to each record. Shown when at least one failed. */
+/** What happened to each record. Shown unless all went well. */
 function Results({
   action: a,
   resource: r,
@@ -127,9 +137,11 @@ function Results({
           <Button tone="ghost" onClick={() => finish([])}>
             Clear selection
           </Button>
-          <Button tone="primary" onClick={() => finish(failed)}>
-            Keep {failed.length} failed selected
-          </Button>
+          {failed.length > 0 && (
+            <Button tone="primary" onClick={() => finish(failed)}>
+              Keep {failed.length} failed selected
+            </Button>
+          )}
         </>
       }
     >
@@ -150,7 +162,7 @@ function Results({
                     >
                       {titles.get(x.id) ?? x.id}
                     </Link>
-                    {x.status === "failed" ? (
+                    {"message" in x ? (
                       <p className="w-full text-ink-2">{x.message}</p>
                     ) : (
                       <p className="text-ink-3">{label}</p>
@@ -201,7 +213,7 @@ export function BulkDialog({
         reason,
       }),
     onDone: (answer) => {
-      if (answer.failed) return setResult(answer);
+      if (answer.failed || answer.unknown) return setResult(answer);
       onSelect([]);
       onClose();
       toast({

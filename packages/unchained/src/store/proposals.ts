@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Human } from "../core/define.ts";
+import type { Human, Link } from "../core/define.ts";
 import type { Db, Tx } from "../db/types.ts";
 import type { AuditEvent, AuditLog } from "./audit.ts";
 import { Cipher, signer } from "./crypto.ts";
@@ -24,14 +24,16 @@ export interface Proposal {
   agent: { id: string; name: string } | null;
   /**
    * "withdrawn": its agent ended before anyone decided. "unknown": it was approved and started, but
-   * the server stopped before saving how it ended. Such a change is never run again.
+   * nobody knows how it ended. Only a call to another service can be tried again: see Calls.
    */
   status: "pending" | "executing" | "done" | "failed" | "rejected" | "withdrawn" | "unknown";
   /** Whether a second person has to approve. Settled when it was asked, so roles can't change it. */
   peer: boolean;
   decidedBy: string | null;
   decidedById: string | null;
+  /** Why it ended this way, or what the action says about its result. */
   note: string | null;
+  link: Link | null;
   createdAt: string;
 }
 
@@ -48,14 +50,15 @@ export const proposalsSchema = [
   `ALTER TABLE unchained.proposals ADD COLUMN IF NOT EXISTS decided_by_id text,
      ADD COLUMN IF NOT EXISTS peer boolean NOT NULL DEFAULT true,
      ADD COLUMN IF NOT EXISTS fingerprint text,
-     ADD COLUMN IF NOT EXISTS started_at timestamptz`,
+     ADD COLUMN IF NOT EXISTS started_at timestamptz,
+     ADD COLUMN IF NOT EXISTS link text`,
   "CREATE INDEX IF NOT EXISTS proposals_recent ON unchained.proposals (created_at DESC)",
   "CREATE INDEX IF NOT EXISTS proposals_waiting ON unchained.proposals (requester_id) WHERE status IN ('pending', 'executing')",
 ];
 
 export type NewProposal = Omit<
   Proposal,
-  "id" | "input" | "status" | "decidedBy" | "decidedById" | "note" | "createdAt"
+  "id" | "input" | "status" | "decidedBy" | "decidedById" | "note" | "link" | "createdAt"
 > & {
   input: Record<string, unknown>;
 };
@@ -176,7 +179,7 @@ export class Proposals {
     const rows = await this.db.read((tx) =>
       tx.query<Record<string, string | null> & { peer: boolean }>(
         `SELECT p.id, p.resource, p.record, p.title, p.action, p.input, p.reason, p.version,
-           p.status, p.peer, p.decided_by, p.decided_by_id, p.note,
+           p.status, p.peer, p.decided_by, p.decided_by_id, p.note, p.link,
            to_json(p.created_at)#>>'{}' AS created, p.agent_id, a.name AS agent_name,
            u.id AS user_id, u.email, u.name AS user_name, ${ROLES_NOW}
          FROM unchained.proposals p JOIN unchained.users u ON u.id = p.requester_id
@@ -212,6 +215,7 @@ export class Proposals {
         decidedBy: r.decided_by ?? null,
         decidedById: r.decided_by_id ?? null,
         note: r.note ?? null,
+        link: r.link ? (JSON.parse(r.link) as Link) : null,
         createdAt: s.created as string,
       };
     });
@@ -228,17 +232,29 @@ export class Proposals {
     return rows.length > 0;
   }
 
+  /** Marks a request with an unknown outcome as running, because someone tries it again. */
+  async resume(tx: Tx, id: string): Promise<void> {
+    await tx.query(
+      `UPDATE unchained.proposals SET status = 'executing', started_at = now(), note = NULL
+       WHERE id = $1 AND status = 'unknown'`,
+      [id],
+    );
+  }
+
   /** Saves how a claimed request ended, also if it was given up on in the meantime. */
   async finish(
     tx: Tx,
     id: string,
-    status: "done" | "failed",
-    about: { note?: string; record?: string },
+    status: "done" | "failed" | "unknown",
+    about: { note?: string | undefined; link?: Link | undefined; record?: string | undefined },
   ): Promise<void> {
     await tx.query(
-      `UPDATE unchained.proposals SET status = $2, note = $3, record = COALESCE(record, $4)
-       WHERE id = $1 AND status IN ('executing', 'unknown')`,
-      [id, status, about.note ?? null, about.record ?? null],
+      `UPDATE unchained.proposals SET status = $2, note = $3, link = $5,
+         record = COALESCE(record, $4) WHERE id = $1 AND status IN ('executing', 'unknown')`,
+      [
+        ...[id, status, about.note ?? null, about.record ?? null],
+        about.link ? JSON.stringify(about.link) : null,
+      ],
     );
   }
 

@@ -20,8 +20,8 @@ export const requestRoutes = [
   ),
   route("POST", "/requests/:id/approve", async ({ kernel, user, params, body }) => {
     const { note } = await body(Note);
-    await kernel.approvals.decide(user, params.id as string, true, note);
-    return { ok: true };
+    const reply = await kernel.approvals.decide(user, params.id as string, true, note);
+    return { ok: true, ...reply };
   }),
   route("POST", "/requests/:id/reject", async ({ kernel, user, params, body }) => {
     const { note } = await body(Note);

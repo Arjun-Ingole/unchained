@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import type { Row, Sql } from "../db/types.ts";
 import type { AggregateQuery } from "./aggregate.ts";
-import type { Human, Role } from "./define.ts";
+import type { CallOptions, Human, Role } from "./define.ts";
 import type { Filters } from "./filters.ts";
 
 /*
@@ -76,10 +76,27 @@ interface QueryContext<I> {
    */
   sql: Sql;
 }
-export interface ChangeContext<I> extends QueryContext<I> {
+export interface ChangeContext<I, R = unknown> extends QueryContext<I> {
   reason: string;
+  /** What `call.send` returned. */
+  result: R;
+  /** Names this one change. Saving the result of a call can happen again with the same key. */
+  key: string;
   /** Updates one record of a resource in `uses`. The record's own history shows the change. */
   update(resource: string, id: string, values: Row): Promise<void>;
+}
+
+/** The same as an action's `call`, without a record. */
+export interface EndpointCallDef<I, C, R> extends CallOptions {
+  check?: (ctx: QueryContext<I> & { reason: string }) => Promise<C>;
+  send: (
+    ctx: Omit<QueryContext<I>, "sql"> & {
+      reason: string;
+      checked: C;
+      key: string;
+      signal: AbortSignal;
+    },
+  ) => Promise<R>;
 }
 
 /** Reads something. Runs in a read-only transaction, so it can't change anything by accident. */
@@ -99,7 +116,8 @@ export interface QueryEndpoint<S extends z.ZodObject = z.ZodObject> extends Endp
   run: (ctx: QueryContext<z.infer<S>>) => Promise<unknown>;
 }
 /** Changes something. Needs a reason and is logged before and after, like any action. */
-export interface ChangeEndpoint<S extends z.ZodObject = z.ZodObject> extends EndpointBase<S> {
+export interface ChangeEndpoint<S extends z.ZodObject = z.ZodObject, C = unknown, R = unknown>
+  extends EndpointBase<S> {
   change: {
     danger?: boolean;
     /** Requires two-factor sign-in from whoever runs or approves this. */
@@ -118,15 +136,22 @@ export interface ChangeEndpoint<S extends z.ZodObject = z.ZodObject> extends End
   };
   /** "propose" lets agents ask for this. The default is "never". */
   agents?: "never" | "propose";
-  run: (ctx: ChangeContext<z.infer<S>>) => Promise<unknown>;
+  /**
+   * Does the work in another service, before `run`. The same input can't be sent again while an
+   * earlier call with it is running or has an unknown outcome.
+   */
+  call?: EndpointCallDef<z.infer<S>, C, R>;
+  /** Changes your database. What it returns goes to the page. Optional if there is a `call`. */
+  run?: (ctx: ChangeContext<z.infer<S>, R>) => Promise<unknown>;
 }
-export type EndpointDef<S extends z.ZodObject = z.ZodObject> = QueryEndpoint<S> | ChangeEndpoint<S>;
+export type EndpointDef<S extends z.ZodObject = z.ZodObject, C = unknown, R = unknown> =
+  QueryEndpoint<S> | ChangeEndpoint<S, C, R>;
 // biome-ignore lint/suspicious/noExplicitAny: endpoints with different inputs share one collection
-export type AnyEndpoint = EndpointDef<any>;
+export type AnyEndpoint = EndpointDef<any, any, any>;
 
 /** A server function for your own pages. Without `change` it can only read. */
 export function endpoint<S extends z.ZodObject>(def: QueryEndpoint<S>): AnyEndpoint;
-export function endpoint<S extends z.ZodObject>(def: ChangeEndpoint<S>): AnyEndpoint;
+export function endpoint<S extends z.ZodObject, C, R>(def: ChangeEndpoint<S, C, R>): AnyEndpoint;
 export function endpoint(def: AnyEndpoint): AnyEndpoint {
   return def;
 }

@@ -11,6 +11,7 @@ import { Changes } from "./changes.ts";
 import { type App, compile } from "./compile.ts";
 import { Dashboards } from "./dashboards.ts";
 import type { AppDef, Human, Role } from "./define.ts";
+import { EndpointChanges } from "./endpoint-changes.ts";
 import { EndpointRequests } from "./endpoint-requests.ts";
 import { Endpoints } from "./endpoints.ts";
 import { AppError } from "./errors.ts";
@@ -22,6 +23,8 @@ import { RecordRequests } from "./record-requests.ts";
 import { Records } from "./records.ts";
 import { knownRoles } from "./roles.ts";
 import { Rows } from "./rows.ts";
+import { ServiceCalls } from "./service-calls.ts";
+import { Unsettled } from "./unsettled.ts";
 
 export interface KernelOptions {
   /** Where Unchained keeps its own data. */
@@ -41,6 +44,7 @@ export class Kernel {
   readonly records: Records;
   readonly actions: Actions;
   readonly approvals: Approvals;
+  readonly unsettled: Unsettled;
   readonly people: PeopleAdmin;
   readonly roleRequests: RoleRequests;
   readonly endpoints: Endpoints;
@@ -48,6 +52,7 @@ export class Kernel {
   readonly pages: Pages;
   readonly notifier: Notifier;
   readonly anchoring: Anchoring;
+  private readonly calls: ServiceCalls;
 
   private constructor(
     readonly app: App,
@@ -64,12 +69,16 @@ export class Kernel {
     const rows = new Rows(this.access, secret);
     const links = new Links(this.access, rows);
     this.records = new Records(this.access, rows, links, store);
-    const changes = new Changes(rows, links, store);
+    this.calls = new ServiceCalls(store);
+    const changes = new Changes(rows, links, this.calls, store);
     this.actions = new Actions(this.access, rows, changes, store);
-    this.endpoints = new Endpoints(app, this.access, rows, store);
+    const endpointChanges = new EndpointChanges(app, rows, this.calls, store);
+    this.endpoints = new Endpoints(app, this.access, rows, endpointChanges, store);
     const custom = new EndpointRequests(this.endpoints, this.access, store);
     const requests = new RecordRequests(app, this.access, rows, links);
     this.approvals = new Approvals(this.access, requests, changes, custom, store);
+    const ends = [changes, this.endpoints, endpointChanges, this.calls] as const;
+    this.unsettled = new Unsettled(app, this.access, rows, ...ends, store);
     this.dashboards = new Dashboards(app, this.access, this.records);
     this.pages = new Pages(app);
     this.notifier = new Notifier(app, this.access, this.approvals, this.endpoints, store);
@@ -93,12 +102,16 @@ export class Kernel {
     };
   }
 
-  /** Gives requests that can't go on an end, so they don't wait or count against anyone forever. */
+  /** Ends what can't go on by itself, so it doesn't wait or count against anyone forever. */
+  async tidy(): Promise<void> {
+    // First, because it knows more about the requests that a stopped server left behind.
+    await this.calls.tidy();
+    await this.store.proposals.tidy();
+  }
+
   private tidying(): () => void {
     const tidy = () =>
-      this.store.proposals
-        .tidy()
-        .catch((e) => console.error("[unchained] couldn't close old requests:", e));
+      this.tidy().catch((e) => console.error("[unchained] couldn't close old requests:", e));
     void tidy();
     const timer = setInterval(tidy, 60_000);
     timer.unref();

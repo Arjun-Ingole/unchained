@@ -12,6 +12,8 @@ export interface AuditEvent {
     | "started"
     | "succeeded"
     | "failed"
+    /** Another service may or may not have done it. A later entry of the operation can settle it. */
+    | "unknown"
     | "proposed"
     | "rejected"
     | "denied"

@@ -150,7 +150,7 @@ test("the API serves creating, bulk changes, counts, summaries, choices and expo
   });
   expect(await bulk.json()).toEqual({
     results: [{ id: record, status: "done" }],
-    ...{ done: 1, pending: 0, failed: 0 },
+    ...{ done: 1, pending: 0, failed: 0, unknown: 0 },
   });
 
   const file = await post("export/invoices?f.number=API-1", csv);

@@ -2,10 +2,11 @@ import type { Tx } from "../db/types.ts";
 import type { AuditEvent } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
 import { human } from "./access.ts";
-import type { Actor, Human } from "./define.ts";
+import type { Actor, Human, Reply } from "./define.ts";
 import { AppError } from "./errors.ts";
 
-type Event = Omit<AuditEvent, "kind">;
+/** What was done, before it is known how it ended. */
+export type Event = Omit<AuditEvent, "kind">;
 
 export interface Job {
   actor: Actor;
@@ -16,12 +17,14 @@ export interface Job {
   /** The request this carries out, and who approved it. */
   approval?: { id: string; by: Human } | undefined;
 }
-interface Done<T> {
+export interface Done<T> {
   result: T;
   /** Added to the "succeeded" entry. */
   outcome?: Pick<AuditEvent, "record" | "changes">;
   /** Entries for other records that were changed too. */
   also?: AuditEvent[];
+  /** What to tell the person. Kept with the outcome. */
+  reply?: Reply | undefined;
 }
 
 const YOURS = "Your access just changed. Reload the page and try again.";
@@ -58,13 +61,7 @@ export async function run<T>(
   work: (base: Event) => Promise<Done<T>>,
 ): Promise<T> {
   const { approval } = job;
-  const base: Event = {
-    ...job.event,
-    operation: crypto.randomUUID(),
-    ...(approval
-      ? { proposal: approval.id, approvedBy: approval.by.name, approvedById: approval.by.id }
-      : {}),
-  };
+  const base = baseOf(job.event, crypto.randomUUID(), approval);
   await begin(store, job, { ...base, kind: "started", input: job.input });
   const finish = (status: "done" | "failed", events: AuditEvent[], about: object = {}) =>
     approval
@@ -82,17 +79,43 @@ export async function run<T>(
     await finish("failed", [{ ...base, kind: "failed", detail }], { note: detail });
     throw e;
   }
-  const { outcome = {}, also = [] } = done;
-  await finish("done", [{ ...base, ...outcome, kind: "succeeded" }, ...also], outcome);
+  const { events, about } = succeeded(base, done);
+  await finish("done", events, about);
   return done.result;
 }
 
-async function begin(store: Store, { actor, event, approval }: Job, started: AuditEvent) {
+export const baseOf = (event: Event, operation: string, approval?: Approved | null): Event => ({
+  ...event,
+  operation,
+  ...(approval
+    ? { proposal: approval.id, approvedBy: approval.by.name, approvedById: approval.by.id }
+    : {}),
+});
+interface Approved {
+  id: string;
+  by: { id: string; name: string };
+}
+
+/** What to log, and to save with the request, about a change that worked. */
+export function succeeded(base: Event, { outcome = {}, also = [], reply }: Done<unknown>) {
+  const detail = reply?.message ? { detail: reply.message } : {};
+  const events: AuditEvent[] = [{ ...base, ...outcome, ...detail, kind: "succeeded" }, ...also];
+  return { events, about: { record: outcome.record, note: reply?.message, link: reply?.link } };
+}
+
+/** `also` runs last in the same transaction. If it throws, nothing has started. */
+export async function begin(
+  store: Store,
+  { actor, event, approval }: Job,
+  started: AuditEvent,
+  also?: (tx: Tx) => Promise<void>,
+) {
   const refused = await store.transaction(async (tx) => {
     await store.people.hold(tx);
     if (approval && !(await isCurrent(tx, store, approval.by))) return "approver";
     if (!(await isCurrent(tx, store, actor))) return "actor";
     if (approval && !(await store.proposals.claim(tx, approval.id, approval.by))) return "taken";
+    await also?.(tx);
     await store.audit.append(tx, started);
     return null;
   });

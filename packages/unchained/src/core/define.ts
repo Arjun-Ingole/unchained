@@ -27,7 +27,8 @@ export interface Agent {
 }
 export type Actor = Human | Agent;
 
-export interface ActionContext<I = Record<string, unknown>> {
+export interface ActionContext<I = Record<string, unknown>, R = unknown> {
+  /** The record as it is now. */
   record: Row;
   input: I;
   reason: string;
@@ -37,6 +38,68 @@ export interface ActionContext<I = Record<string, unknown>> {
   sql: Sql;
   /** Updates the current record. Column names are checked against the table. */
   update(values: Row): Promise<void>;
+  /** What `call.send` returned. */
+  result: R;
+  /**
+   * Names this one change. If the server stops while the result of a call is being saved, `run`
+   * can happen again with the same key.
+   */
+  key: string;
+}
+
+/** Shown as a link after an action. An address inside the app starts with "/". */
+export interface Link {
+  label: string;
+  url: string;
+}
+/**
+ * What to tell the person after an action. It is also kept in the audit log and with the request,
+ * for everyone who may see those, so never put a secret in it.
+ */
+export interface Reply {
+  message?: string;
+  link?: Link;
+}
+
+interface CheckContext<I> {
+  record: Row;
+  input: I;
+  reason: string;
+  requester: Human;
+}
+/** What to send to another service. All of it stays the same when it is sent again. */
+export interface SendContext<I = Record<string, unknown>, C = unknown> extends CheckContext<I> {
+  /** What `check` returned. */
+  checked: C;
+  /** Send this as the idempotency key. It never changes for this one change. */
+  key: string;
+  /** Aborts when the time is up. Pass it to fetch(), or to the service's own client. */
+  signal: AbortSignal;
+}
+
+/** When and how an action or endpoint calls another service. See docs/service-calls.md. */
+export interface CallOptions {
+  /** How long to wait for `send`. 20 by default, 60 at most. */
+  seconds?: number;
+  /**
+   * How many hours the service remembers `key` and answers the same again, instead of doing it
+   * twice. Within that time, people can try again when the outcome is unknown. Leave it out if the
+   * service ignores the key.
+   */
+  retryHours?: number;
+}
+export interface ServiceCall<I, C, R> extends CallOptions {
+  /**
+   * Runs just before the call, in a short transaction that can only read. Throw an AppError to
+   * stop. What it returns is passed on as `checked`, stored as JSON.
+   */
+  check?: (ctx: CheckContext<I> & { sql: Sql }) => Promise<C>;
+  /**
+   * Changes one thing in the other service. Runs outside any transaction, so it holds no locks.
+   * Throw an AppError only if it was certainly not done. Any other error, and no answer in time,
+   * count as unknown. What it returns is kept encrypted until `run` has saved it, and never logged.
+   */
+  send: (ctx: SendContext<I, C>) => Promise<R>;
 }
 
 export interface Approval {
@@ -49,7 +112,7 @@ export interface Approval {
   when?: (ctx: { record: Row; input: Record<string, unknown> }) => boolean;
 }
 
-export interface ActionDef<S extends z.ZodObject = z.ZodObject> {
+export interface ActionDef<S extends z.ZodObject = z.ZodObject, C = unknown, R = unknown> {
   label: string;
   description: string;
   /** Roles that may run this. */
@@ -70,11 +133,15 @@ export interface ActionDef<S extends z.ZodObject = z.ZodObject> {
    */
   masked?: string[];
   available?: (record: Row) => boolean;
-  run: (ctx: ActionContext<z.infer<S>>) => Promise<void>;
+  /** Does the work in another service, before `run`. */
+  call?: ServiceCall<z.infer<S>, C, R>;
+  /** Changes your database, in one transaction. Can be left out if there is a `call`. */
+  // biome-ignore lint/suspicious/noConfusingVoidType: most actions return nothing at all
+  run?: (ctx: ActionContext<z.infer<S>, R>) => Promise<void | Reply>;
 }
 // biome-ignore lint/suspicious/noExplicitAny: actions with different inputs share one collection
-export type AnyAction = ActionDef<any>;
-export const action = <S extends z.ZodObject>(def: ActionDef<S>): AnyAction => def;
+export type AnyAction = ActionDef<any, any, any>;
+export const action = <S extends z.ZodObject, C, R>(def: ActionDef<S, C, R>): AnyAction => def;
 
 type BuiltIn = Pick<ActionDef, "access" | "approval" | "agents" | "mfa" | "bulk">;
 

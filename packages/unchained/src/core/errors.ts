@@ -9,7 +9,9 @@ export class AppError extends Error {
       | "invalid"
       | "conflict"
       | "rate_limited"
-      | "unavailable",
+      | "unavailable"
+      /** It may or may not have been done. */
+      | "unknown",
     message: string,
   ) {
     super(message);
@@ -24,6 +26,8 @@ export class AppError extends Error {
       conflict: 409,
       rate_limited: 429,
       unavailable: 503,
+      // Not 502 or 504: some proxies replace those with a page of their own.
+      unknown: 500,
     }[this.code];
   }
 }

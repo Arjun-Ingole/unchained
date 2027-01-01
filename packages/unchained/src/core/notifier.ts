@@ -5,7 +5,8 @@ import type { Access } from "./access.ts";
 import type { Approvals } from "./approvals.ts";
 import { type App, CREATE } from "./compile.ts";
 import type { Human } from "./define.ts";
-import { ENDPOINT, type Endpoints } from "./endpoints.ts";
+import { ENDPOINT } from "./endpoint-changes.ts";
+import type { Endpoints } from "./endpoints.ts";
 import { Webhooks } from "./webhooks.ts";
 
 /** The audit entries that can matter to someone. All others are skipped without being read. */
@@ -14,6 +15,7 @@ const KINDS = [
   "rejected",
   "succeeded",
   "failed",
+  "unknown",
   "access_requested",
   "access_approved",
   "access_rejected",
@@ -131,6 +133,8 @@ export class Notifier {
       case "succeeded":
       case "failed":
         return this.decided(entry);
+      case "unknown":
+        return this.unknown(entry);
       case "access_requested":
         return this.accessRequested(entry);
       case "agent_created":
@@ -185,6 +189,23 @@ export class Notifier {
       link,
       people: own ? [] : [{ ...person, ...about(entry) }],
     };
+  }
+
+  /** Someone has to find out how this ended, and until then nobody can do it again. */
+  private unknown(entry: AuditEntry): Told {
+    const { actor, resource = "", record = "", approvedById, proposal } = entry;
+    const link = proposal
+      ? `/requests?id=${proposal}`
+      : resource === ENDPOINT
+        ? "/requests"
+        : `/r/${resource}/${encodeURIComponent(record)}`;
+    const text = `Nobody knows whether this was done: ${this.describe(entry)}`;
+    const concerned = new Set([actor.ownerId ?? actor.id, ...(approvedById ? [approvedById] : [])]);
+    const people = [...concerned].map((userId) => ({
+      ...{ userId, type: "failed" as const, text, link },
+      ...about(entry),
+    }));
+    return { type: "change.unknown", text, link, people };
   }
 
   private async accessRequested(entry: AuditEntry): Promise<Told> {

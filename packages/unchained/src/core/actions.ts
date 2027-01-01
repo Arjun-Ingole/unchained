@@ -5,7 +5,7 @@ import type { Access } from "./access.ts";
 import { human } from "./access.ts";
 import { type Changes, OUTSIDE } from "./changes.ts";
 import { CREATE, type Resource, type Rule } from "./compile.ts";
-import type { Actor, AnyAction } from "./define.ts";
+import type { Actor, AnyAction, Reply } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
 import { isHidden, needsPeer, parseInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
@@ -13,21 +13,30 @@ import { type Rows, recordKey } from "./rows.ts";
 
 /** `record` is the key of the new record after creating one. */
 export type ActResult =
-  { status: "done"; record?: string } | { status: "pending"; proposal: string };
+  ({ status: "done"; record?: string } & Reply) | { status: "pending"; proposal: string };
 export type BulkItem =
   | { id: string; status: "done" }
   | { id: string; status: "pending"; proposal: string }
-  | { id: string; status: "failed"; code: string; message: string };
+  | { id: string; status: "failed"; code: string; message: string }
+  /** Another service may or may not have done it. */
+  | { id: string; status: "unknown"; message: string };
 export interface BulkResult {
   results: BulkItem[];
   done: number;
   pending: number;
   failed: number;
+  unknown: number;
 }
 
 type Checked = { input: Row; reason: string };
 
 export const MAX_BULK = 100;
+/** Calls take as long as the other service does. No more are started after this long. */
+const BULK_SECONDS = 45;
+const STOPPED = {
+  slow: "Not started, because the others took too long. Run it again for the rest.",
+  unknown: "Not started, because nobody knows how the one before ended.",
+};
 
 /** Starting changes: who may do what, and whether it runs now or waits for someone. */
 export class Actions {
@@ -72,8 +81,17 @@ export class Actions {
       throw new AppError("invalid", "The same record was selected twice.");
     }
     const results: BulkItem[] = [];
+    const until = Date.now() + BULK_SECONDS * 1000;
     // One at a time: changes that touch the same rows would otherwise block each other.
     for (const { id, version } of records) {
+      // A service that stops answering would otherwise leave every record with an unknown outcome.
+      const stop = results.some((x) => x.status === "unknown")
+        ? STOPPED.unknown
+        : a.call && Date.now() > until && STOPPED.slow;
+      if (stop) {
+        results.push({ id, status: "failed", code: "unavailable", message: stop });
+        continue;
+      }
       try {
         const result = await this.runOne(actor, r, key, a, id, version, checked);
         results.push(
@@ -82,11 +100,14 @@ export class Actions {
             : { id, status: "pending", proposal: result.proposal },
         );
       } catch (e) {
-        results.push({ id, status: "failed", ...explain(e) });
+        results.push(problemOf(id, e));
       }
     }
     const total = (status: BulkItem["status"]) => results.filter((x) => x.status === status).length;
-    return { results, done: total("done"), pending: total("pending"), failed: total("failed") };
+    return {
+      ...{ results, done: total("done"), pending: total("pending") },
+      ...{ failed: total("failed"), unknown: total("unknown") },
+    };
   }
 
   async create(
@@ -118,7 +139,7 @@ export class Actions {
       const title = String(row[r.title] ?? `New record in ${r.label}`);
       return this.changes.propose(change, title, peer);
     }
-    return { status: "done", record: await this.changes.execute(change) };
+    return { status: "done", record: (await this.changes.execute(change)).record };
   }
 
   /** Writes scope values the way the form expects them: numbers as text. */
@@ -200,15 +221,21 @@ export class Actions {
       }
       return this.changes.propose(change, String(row[r.title] ?? record), peer);
     }
-    await this.changes.execute(change);
-    return { status: "done" };
+    const { reply } = await this.changes.execute(change);
+    return { status: "done", ...reply };
   }
 }
 
 /** Turns an error into something safe to show. The details go to the server's log only. */
-function explain(e: unknown): { code: string; message: string } {
-  if (e instanceof AppError) return { code: e.code, message: e.message };
+function problemOf(id: string, e: unknown): BulkItem {
+  if (e instanceof AppError) {
+    const { code, message } = e;
+    return code === "unknown"
+      ? { id, status: "unknown", message }
+      : { id, status: "failed", code, message };
+  }
   const reference = crypto.randomUUID().slice(0, 8);
   console.error(`[unchained] error ${reference}:`, e);
-  return { code: "internal", message: `Something went wrong (reference ${reference}).` };
+  const message = `Something went wrong (reference ${reference}).`;
+  return { id, status: "failed", code: "internal", message };
 }

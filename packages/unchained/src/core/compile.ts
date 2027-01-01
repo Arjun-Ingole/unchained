@@ -2,16 +2,17 @@ import type { z } from "zod";
 import type { Dialect } from "../db/dialect.ts";
 import type { Db } from "../db/types.ts";
 import { computedColumns } from "./computed.ts";
-import type { AnyAction, AppDef, Database, ResourceDef } from "./define.ts";
+import type { AnyAction, AppDef, CallOptions, Database, ResourceDef } from "./define.ts";
 import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
 import { formSchema } from "./forms.ts";
 import { type Column, loadTable } from "./schema.ts";
+import { MAX_SECONDS } from "./service-calls.ts";
 
 export type { Column } from "./schema.ts";
 
 /** The permission side of an action: who, with what input, and who has to approve. */
-export type Rule = Omit<AnyAction, "run" | "available">;
+export type Rule = Omit<AnyAction, "run" | "call" | "available">;
 
 /** The key that stands for adding a record wherever an action is named. */
 export const CREATE = "create";
@@ -167,6 +168,11 @@ function checkWritable(fields: Column[], fail: Fail): void {
   }
 }
 
+export function checkCall({ seconds = 1, retryHours = 1 }: CallOptions, fail: Fail): void {
+  if (!(seconds > 0 && seconds <= MAX_SECONDS)) fail(`call.seconds can be ${MAX_SECONDS} at most`);
+  if (!(retryHours > 0)) fail("call.retryHours has to be more than 0");
+}
+
 function compileActions(
   r: ResourceDef,
   isKey: (col: string) => boolean,
@@ -190,6 +196,8 @@ function compileActions(
     if (["edit", "archive", CREATE].includes(key) || !/^[a-z][a-z0-9_]*$/.test(key)) {
       fail(`invalid action name "${key}"`);
     }
+    if (!a.run && !a.call) fail(`action "${key}" has neither run nor call`);
+    if (a.call) checkCall(a.call, (problem) => fail(`action "${key}": ${problem}`));
     allActions[key] = a;
   }
   if (r.archive) {

@@ -5,9 +5,9 @@ import type { Proposal } from "../store/proposals.ts";
 import type { Access } from "./access.ts";
 import type { Changes, Target } from "./changes.ts";
 import { CREATE, type Resource } from "./compile.ts";
-import type { Actor, Human } from "./define.ts";
+import type { Actor, Human, Reply } from "./define.ts";
+import { ENDPOINT } from "./endpoint-changes.ts";
 import type { EndpointRequests } from "./endpoint-requests.ts";
-import { ENDPOINT } from "./endpoints.ts";
 import { AppError, notFound } from "./errors.ts";
 import { parseInput, parseReason } from "./input.ts";
 import type { Loaded, RecordRequests } from "./record-requests.ts";
@@ -107,10 +107,12 @@ export class Approvals {
     return new Set([...loaded.map((x) => x.p.id), ...custom.map((p) => p.id)]);
   }
 
-  async decide(h: Human, id: string, approve: boolean, note?: string): Promise<void> {
+  /** Returns what the action wants to tell, once an approved one is done. */
+  async decide(h: Human, id: string, approve: boolean, note?: string): Promise<Reply | undefined> {
     const [proposal] = await this.store.proposals.list({ id });
     if (proposal?.resource === ENDPOINT) {
-      return this.endpoints.decide(h, proposal, approve, note);
+      await this.endpoints.decide(h, proposal, approve, note);
+      return undefined;
     }
     const [found] = proposal ? await this.records.load(h, [proposal]) : [];
     if (!found) throw notFound();
@@ -133,16 +135,18 @@ export class Approvals {
           : "You can't decide this request.",
       );
     }
+    let reply: Reply | undefined;
     if (approve) {
       this.access.requireMfa(h, a);
-      await this.approve(h, found);
+      reply = await this.approve(h, found);
     } else {
       await rejectRequest(this.store, h, id, { ...base, reason: parseReason(note) });
     }
     this.access.used(h, this.access.deciders(a, peer));
+    return reply;
   }
 
-  private async approve(h: Human, { p, r, a }: Loaded): Promise<void> {
+  private async approve(h: Human, { p, r, a }: Loaded): Promise<Reply | undefined> {
     if (!p.input) {
       throw new AppError("conflict", "This request can no longer be read. Ask for it again.");
     }
@@ -156,7 +160,7 @@ export class Approvals {
     const input = parseInput(a, p.input);
     const approval = { id: p.id, by: h };
     const change = { actor: requester, resource: r, input, reason: p.reason, approval };
-    await this.changes.execute({ ...change, ...this.target(r, p) });
+    return (await this.changes.execute({ ...change, ...this.target(r, p) })).reply;
   }
 
   private target(r: Resource, p: Proposal): Target {
@@ -175,7 +179,8 @@ export class Approvals {
       record: p.record,
       action: p.action,
       status: p.status,
-      note: p.note,
+      // What an action tells people can hold something from a record that agents don't see.
+      note: p.status === "done" ? null : p.note,
     }));
   }
 }
