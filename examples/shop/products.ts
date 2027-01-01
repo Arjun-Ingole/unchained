@@ -21,7 +21,12 @@ export const products = resource({
     access: ["staff"],
     agents: "propose",
   },
-  edit: { fields: ["name", "category", "price"], access: ["manager"], bulk: true },
+  edit: {
+    fields: ["name", "category", "price"],
+    access: ["staff", "manager"],
+    only: { price: ["manager"] },
+    bulk: true,
+  },
   // A price list from a spreadsheet, matched by SKU.
   import: { access: ["manager"] },
   archive: { set: { status: "hidden" }, access: ["manager"], bulk: true },

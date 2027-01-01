@@ -27,6 +27,13 @@ export const orders = (payments: Service) =>
     sort: { column: "placed_at", direction: "desc" },
     read: ["staff"],
     export: { access: ["manager"] },
+    edit: {
+      fields: ["shipping_address"],
+      access: ["staff"],
+      agents: "propose",
+      // After that the parcel is on its way to the old address.
+      available: (order) => order.status === "pending" || order.status === "paid",
+    },
     actions: {
       ship: action({
         label: "Mark as shipped",
@@ -36,15 +43,6 @@ export const orders = (payments: Service) =>
         available: (order) => order.status === "paid",
         run: ({ input, update }) =>
           update({ status: "shipped", tracking_code: input.tracking_code }),
-      }),
-      change_address: action({
-        label: "Change address",
-        description: "Only until the order is shipped.",
-        access: ["staff"],
-        agents: "propose",
-        input: z.object({ shipping_address: z.string().min(10).max(300) }),
-        available: (order) => order.status === "pending" || order.status === "paid",
-        run: ({ input, update }) => update({ shipping_address: input.shipping_address }),
       }),
       refund: refund(payments),
       cancel: action({

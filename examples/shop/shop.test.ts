@@ -122,17 +122,16 @@ describe("a refund", () => {
 describe("an order", () => {
   test("is shipped once, and its address can't change after that", async () => {
     const { id } = await first("orders", { status: "paid" });
-    await bo.run("orders", id, "change_address", { shipping_address: "9 New Street, Ghent, BE" });
+    await bo.run("orders", id, "edit", { shipping_address: "9 New Street, Ghent, BE" });
     await bo.run("orders", id, "ship", { tracking_code: "TRK123456" });
     expect(await bo.get("orders", id)).toMatchObject({
       ...{ status: "shipped", tracking_code: "TRK123456" },
       shipping_address: "9 New Street, Ghent, BE",
     });
     const offered = await bo.offered("orders", id);
-    for (const action of ["ship", "change_address", "cancel"])
-      expect(offered).not.toContain(action);
+    for (const action of ["ship", "edit", "cancel"]) expect(offered).not.toContain(action);
     const elsewhere = { shipping_address: "10 Other Street, Ghent, BE" };
-    await expect(bo.run("orders", id, "change_address", elsewhere)).rejects.toThrow();
+    await expect(bo.run("orders", id, "edit", elsewhere)).rejects.toThrow();
   });
 });
 
