@@ -109,8 +109,9 @@ function RecordSearch({ me }: { me: Me }) {
         <Icon of={Search} className="size-4 text-ink-3" />
         <input
           ref={input}
+          // Not by touch, where it would open the keyboard. Without any pointer it matters most.
           // biome-ignore lint/a11y/noAutofocus: looking something up is what this page is for
-          autoFocus={matchMedia("(pointer: fine)").matches}
+          autoFocus={!matchMedia("(pointer: coarse)").matches}
           {...comboboxProps(id, here, results.length)}
           aria-label="Find a record"
           placeholder="Paste or type an email, a name or a number"

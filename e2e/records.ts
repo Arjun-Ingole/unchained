@@ -30,7 +30,13 @@ const server = Bun.spawn(
     stderr: "inherit",
   },
 );
-const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+const browser = await puppeteer.launch({
+  executablePath: CHROME,
+  headless: true,
+  // As on a computer without a mouse, which is what Chrome sees on a server anyway. The keyboard
+  // has to be enough.
+  args: ["--blink-settings=primaryPointerType=1,availablePointerTypes=1"],
+});
 const problems: string[] = [];
 
 async function until<T>(what: string, check: () => Promise<T | false | undefined>): Promise<T> {
