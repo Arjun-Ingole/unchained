@@ -88,7 +88,12 @@ everyDatabase((target) => {
     asked.length = 0;
     const page = await list(q);
     expect(page.rows).toHaveLength(50);
-    const explain = target.tables === "sqlite" ? "EXPLAIN QUERY PLAN" : "EXPLAIN";
+    // MySQL 9 would answer with a drawing of the plan instead of a table.
+    const explain = {
+      postgres: "EXPLAIN",
+      mysql: "EXPLAIN FORMAT=TRADITIONAL",
+      sqlite: "EXPLAIN QUERY PLAN",
+    }[target.tables];
     const found = [];
     for (const [text, params] of asked) {
       found.push(await target.db.read((tx) => tx.query(`${explain} ${text}`, params)));
