@@ -27,9 +27,11 @@ export const tabOf = (r: ChangeRequest, me: string): Tab =>
 export const titleOf = (r: ChangeRequest) =>
   r.resource === ENDPOINT
     ? r.actionLabel
-    : r.creates
-      ? `New in ${r.resourceLabel}: ${r.title}`
-      : `${r.actionLabel}: ${r.title}`;
+    : r.import
+      ? `Import into ${r.resourceLabel}: ${r.title}`
+      : r.creates
+        ? `New in ${r.resourceLabel}: ${r.title}`
+        : `${r.actionLabel}: ${r.title}`;
 
 /** What to select after deciding on one: the next in the list, or else the one before it. */
 export function nextAfter(ids: string[], id: string): string | undefined {

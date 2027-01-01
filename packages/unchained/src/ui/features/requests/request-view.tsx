@@ -31,6 +31,7 @@ import type { ChangeRequest, Me } from "../../lib/types.ts";
 import { follow, toastDone } from "../calls/reply.ts";
 import { Unsettled } from "../calls/unsettled.tsx";
 import { refresh } from "../records/use-form.ts";
+import { ImportDetails } from "./import-details.tsx";
 import { RejectDialog } from "./reject-dialog.tsx";
 import { RequestDetails } from "./request-details.tsx";
 import { titleOf } from "./requests.ts";
@@ -148,6 +149,7 @@ export function RequestView({
 }) {
   const [rejecting, setRejecting] = useState(false);
   const title = titleOf(r);
+  const file = r.import && r.readable && me.resources.find((x) => x.name === r.resource);
   const approve = useMutation({
     mutationFn: () => api<Reply>(`requests/${r.id}/approve`, "POST"),
     onSuccess: (reply) => {
@@ -223,7 +225,11 @@ export function RequestView({
           </div>
           <Outcome request={r} me={me} />
           <Unsettled of={(c) => c.request === r.id} />
-          <RequestDetails request={r} me={me} />
+          {file ? (
+            <ImportDetails request={r} resource={file} />
+          ) : (
+            <RequestDetails request={r} me={me} />
+          )}
         </div>
       </PageBody>
       {r.canDecide && (
