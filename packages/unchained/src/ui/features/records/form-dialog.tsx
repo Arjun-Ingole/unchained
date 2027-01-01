@@ -103,7 +103,7 @@ export function FormDialog({
   hints?: Record<string, string>;
   links?: Links;
   /** The field that names the record gets a line of its own. */
-  titleField?: string | undefined;
+  titleField?: string | null;
   /** On the left of the buttons. */
   extra?: ReactNode;
   /** Above the fields. */

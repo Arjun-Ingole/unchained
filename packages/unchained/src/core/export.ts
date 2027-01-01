@@ -35,7 +35,7 @@ export function toFile(
   name: string,
   format: ExportFormat,
   columns: string[],
-  records: RecordView[],
+  records: Pick<RecordView, "values">[],
 ): ExportFile {
   const values = records.map((r) => r.values);
   const day = new Date().toISOString().slice(0, 10);

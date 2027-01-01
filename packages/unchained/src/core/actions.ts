@@ -10,6 +10,7 @@ import { AppError, notFound } from "./errors.ts";
 import { isHidden, needsPeer, parseInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { type Rows, recordKey } from "./rows.ts";
+import { newTitleOf, titleOf } from "./titles.ts";
 
 /** `record` is the key of the new record after creating one. */
 export type ActResult =
@@ -136,7 +137,7 @@ export class Actions {
     const row = { ...scope, ...checked.input };
     const peer = needsPeer(a, row, checked.input);
     if (actor.kind === "agent" || peer) {
-      const title = String(row[r.title] ?? `New record in ${r.label}`);
+      const title = newTitleOf(r, row, {}) ?? `New record in ${r.label}`;
       return this.changes.propose(change, title, peer);
     }
     return { status: "done", record: (await this.changes.execute(change)).record };
@@ -225,7 +226,8 @@ export class Actions {
       if (key === "edit" && this.rows.outside(human(actor), r, checked.input)) {
         throw new AppError("forbidden", OUTSIDE);
       }
-      return this.changes.propose(change, String(row[r.title] ?? record), peer);
+      // Without the titles of links, because whoever decides may not be allowed to see those.
+      return this.changes.propose(change, titleOf(r, row, {}) ?? record, peer);
     }
     const { reply } = await this.changes.execute(change);
     return { status: "done", ...reply };

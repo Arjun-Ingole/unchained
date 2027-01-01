@@ -12,6 +12,7 @@ import { AppError, notFound } from "./errors.ts";
 import type { ChangeEndpoint } from "./extend.ts";
 import { maskInput, parseReason } from "./input.ts";
 import { keyOf } from "./keys.ts";
+import type { Links } from "./links.ts";
 import type { Rows } from "./rows.ts";
 import type { Plan, ServiceCalls } from "./service-calls.ts";
 import { humanize } from "./words.ts";
@@ -43,6 +44,7 @@ export class Unsettled {
     private app: App,
     private access: Access,
     private rows: Rows,
+    private links: Links,
     private changes: Changes,
     private endpoints: Endpoints,
     private endpointChanges: EndpointChanges,
@@ -173,12 +175,14 @@ export class Unsettled {
       return each.flatMap((x) => (x.status === "fulfilled" ? x.value : []));
     });
     const rows = new Map(found.map((row) => [keyOf(r, row), row]));
+    const titles = await this.links.names(h, r, found);
+    const names = new Map(found.map((row, i) => [keyOf(r, row), titles[i]]));
     return calls.flatMap((c) => {
       const a = Object.hasOwn(r.allActions, c.action) ? r.allActions[c.action] : undefined;
       const row = rows.get(c.record);
       if (!a || !row) return [];
       return {
-        ...{ c, title: String(row[r.title] ?? c.record), where: r.label },
+        ...{ c, title: names.get(c.record) ?? c.record, where: r.label },
         rule: { label: a.label, mfa: !!a.mfa, access: a.access, approval: a.approval },
         input: maskInput(r, a, c.sent?.input ?? {}),
         plan: this.changes.plan(r, a),

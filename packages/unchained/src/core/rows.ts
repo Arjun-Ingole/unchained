@@ -19,6 +19,8 @@ export interface RecordView {
   /** Keyed digest of the whole row. Send it back with an action to prove you acted on current data. */
   version: string;
   values: Row;
+  /** What to call it. The key if there is nothing better. */
+  title: string;
 }
 
 /** Longer keys can't be indexed in the audit log, so records with them can't be opened. */
@@ -68,6 +70,12 @@ export function building<T>(fn: () => T): T {
 /** A column of the resource's table, which every query calls `b`, or what it is computed from. */
 export const at = (r: Resource, col: string) =>
   columnSql(r.dialect, r.cols.find((c) => c.name === col) ?? (r.all.get(col) as Column));
+
+/** What everyone who may see this record sees of it. */
+export function openValues(r: Resource, row: Row): Row {
+  const open = r.cols.filter((c) => !c.sensitive && !c.compute);
+  return Object.fromEntries(open.map((c) => [c.name, row[c.name]]));
+}
 
 /** Builds and runs the SQL for your tables. Row scopes and masking are applied here. */
 export class Rows {
@@ -130,15 +138,9 @@ export class Rows {
     return Number(found?.n ?? 0);
   }
 
-  /** What everyone who may see this record sees of it. */
-  openValues(r: Resource, row: Row): Row {
-    const open = r.cols.filter((c) => !c.sensitive && !c.compute);
-    return Object.fromEntries(open.map((c) => [c.name, row[c.name]]));
-  }
-
-  view(actor: Actor, r: Resource, row: Row, reveal: boolean): RecordView {
+  view(actor: Actor, r: Resource, row: Row, reveal: boolean): Omit<RecordView, "title"> {
     const values: Row = {};
-    const visible = this.openValues(r, row);
+    const visible = openValues(r, row);
     for (const c of r.cols) {
       if (c.compute) row = { ...row, [c.name]: compute(c, visible) };
       const show = reveal ? this.access.canSee(actor, r, c) : !c.sensitive;

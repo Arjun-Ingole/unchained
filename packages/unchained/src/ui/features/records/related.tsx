@@ -3,11 +3,12 @@ import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { type Filters, filterParams } from "../../../core/filters.ts";
 import type { Way } from "../../../core/related.ts";
+import { BETWEEN } from "../../../core/words.ts";
 import { Button, cx, FormError, Link, Skeleton } from "../../components/index.ts";
 import { api } from "../../lib/api.ts";
 import { useMe } from "../../lib/hooks.ts";
 import type { Column, RecordView, Resource } from "../../lib/types.ts";
-import { Cell, recordPath, titleOf } from "./cell.tsx";
+import { Cell, recordPath } from "./cell.tsx";
 import { CreateDialog } from "./create-dialog.tsx";
 import { prepare } from "./prepare.ts";
 
@@ -18,7 +19,7 @@ type Relation = Resource["related"][number];
 function telling(target: Resource, chosen: string[] | undefined): Column[] {
   if (chosen) return chosen.flatMap((name) => target.columns.find((c) => c.name === name) ?? []);
   const open = target.columns.filter(
-    (c) => !c.primary && !c.sensitive && !c.link && c.name !== target.title,
+    (c) => !c.primary && !c.sensitive && !c.link && !target.titleFrom.includes(c.name),
   );
   const kind = (...kinds: Column["kind"][]) => open.find((c) => kinds.includes(c.kind));
   return [kind("enum"), kind("number") ?? kind("date", "datetime")].filter((c) => c !== undefined);
@@ -87,12 +88,19 @@ function RelatedList({
   });
   if (!target) return null;
   const extras = telling(target, r.columns);
-  // Rows that join this record to others are about those others.
   const otherSide = (row: RecordView) =>
     Object.entries(row.links)
       .filter(([column]) => column !== r.column)
       .map(([, link]) => link.title)
       .join(", ");
+  // The page says already whose records these are, so only the rest of the title is of use.
+  const called = (row: RecordView) => {
+    const column = r.column ?? "";
+    if (!target.titleFrom.includes(column)) return row.title;
+    const own = row.links[column]?.title;
+    const rest = row.title.split(BETWEEN).filter((part) => part !== own);
+    return rest.join(BETWEEN) || otherSide(row) || row.title;
+  };
   const n = filters ? total.data : { count: 0, more: false };
   return (
     <section>
@@ -138,9 +146,7 @@ function RelatedList({
                 to={recordPath(r.resource, row.id)}
                 className="flex min-h-control items-center gap-3 rounded-md px-2 hover:bg-hover"
               >
-                <span className="min-w-0 flex-1 truncate">
-                  {(r.column === target.title && otherSide(row)) || titleOf(target, row)}
-                </span>
+                <span className="min-w-0 flex-1 truncate">{called(row)}</span>
                 {extras.map((c, i) => (
                   <span
                     key={c.name}

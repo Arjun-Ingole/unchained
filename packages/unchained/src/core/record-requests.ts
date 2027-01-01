@@ -8,6 +8,7 @@ import { isHidden, maskInput, needsPeer } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { inputLinks, type LinkMap, type Links } from "./links.ts";
 import type { Rows } from "./rows.ts";
+import { plainTitle, titleOf } from "./titles.ts";
 
 /** A request together with what it is about, as the person looking at it may see it. */
 export interface Loaded {
@@ -104,6 +105,9 @@ export class RecordRequests {
       const { roles: _, ...requester } = p.requester;
       return {
         ...p,
+        ...(row && plainTitle(r) === null
+          ? { title: titleOf(r, row, links.get(p.id)?.current ?? {}) ?? p.title }
+          : {}),
         requester,
         input: maskInput(r, a, p.input ?? {}),
         /** Whether reveal() would show this person any of the hidden values. */

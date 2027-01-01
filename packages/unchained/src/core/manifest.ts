@@ -11,6 +11,7 @@ import { inputLinks } from "./links.ts";
 import { relatedLists } from "./related.ts";
 import type { Column } from "./schema.ts";
 import { type Tone, tonesOf } from "./status.ts";
+import { titleColumn, titleParts } from "./titles.ts";
 import { labelFor, singularOf } from "./words.ts";
 
 export interface Field {
@@ -211,7 +212,9 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     singular: r.singular ?? singularOf(r.label) ?? "record",
     ...(r.group ? { group: r.group } : {}),
     description: r.description ?? "",
-    title: r.title,
+    /** Null if it is made from more than one column. */
+    title: titleColumn(r),
+    titleFrom: titleParts(r),
     searchable: !!r.search?.length,
     sort: r.sort ?? { column: r.keys[0].name, direction: "asc" as const },
     columns: r.cols.map((c) => ({

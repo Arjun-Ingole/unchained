@@ -33,8 +33,7 @@ export function useTitles(keys: Record<string, string[]>): Titles {
         const key = r.columns.find((c) => c.primary)?.name ?? "id";
         const params = new URLSearchParams(ids.map((id) => [`f-in.${key}`, id]));
         const { rows } = await api<{ rows: RecordView[] }>(`r/${r.name}?${params}`);
-        for (const row of rows)
-          rememberTitle(r.name, row.id, String(row.values[r.title] ?? row.id));
+        for (const row of rows) rememberTitle(r.name, row.id, row.title);
         return Object.fromEntries(
           rows.map((row) => [row.id, seen.get(keyOf(r.name, row.id)) ?? ""]),
         );

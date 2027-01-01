@@ -43,7 +43,7 @@ export function CreateDialog({
       if (result.status === "pending") toastPending(result.proposal);
       else {
         const { record } = result;
-        const name = form.values[r.title] || words(r.singular);
+        const name = (r.title && form.values[r.title]) || words(r.singular);
         toast({
           title: `${name} created`,
           tone: "good",

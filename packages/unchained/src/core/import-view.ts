@@ -3,6 +3,7 @@ import type { Resource } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { changesOf } from "./import-plan.ts";
 import type { LinkMap, Links } from "./links.ts";
+import { newTitleOf, titleOf } from "./titles.ts";
 
 /** A row of a file as people see it, before it is imported or while it waits for approval. */
 export interface ImportedRow {
@@ -27,9 +28,9 @@ export async function showRows(
   );
   return rows.map(({ row, record, before, input }, i) => {
     const [from = {}, to = {}] = [maps[i * 2], maps[i * 2 + 1]];
-    const title = [from[r.title]?.title, before?.[r.title], to[r.title]?.title, input[r.title]];
+    const title = (before && titleOf(r, before, from)) ?? newTitleOf(r, input, to) ?? "";
     return {
-      ...{ row, record, title: String(title.find((x) => x != null) ?? "") },
+      ...{ row, record, title },
       changes: changesOf(r, before, input),
       links: { from, to },
     };

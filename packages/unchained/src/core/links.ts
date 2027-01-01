@@ -4,10 +4,11 @@ import type { Access } from "./access.ts";
 import type { Resource, Rule } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
-import { hasAnyKey } from "./keys.ts";
+import { hasAnyKey, keyOf } from "./keys.ts";
 import { open } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
+import { plainTitle, titleLinks, titleOf } from "./titles.ts";
 import { humanize } from "./words.ts";
 
 export interface Linked {
@@ -49,13 +50,14 @@ export class Links {
     rows: Row[],
     from: "conn" | "reader" = "conn",
     linked = r.linked,
+    within: Resource[] = [],
   ): Promise<LinkMap[]> {
     const maps: LinkMap[] = rows.map(() => ({}));
     await Promise.all(
       [...linked].map(async ([col, target]) => {
         const keys = rows.map((row) => (row[col] == null ? null : String(row[col])));
         const ids = new Set(keys.filter((k) => k !== null));
-        const titles = await this.titles(actor, target, [...ids], from);
+        const titles = await this.titles(actor, target, [...ids], from, within);
         for (const [i, id] of keys.entries()) {
           const title = id === null ? undefined : titles.get(id);
           const map = maps[i];
@@ -68,13 +70,36 @@ export class Links {
     return maps;
   }
 
+  /** What to call these records, for this person. Null if there is nothing to say. */
+  async names(
+    actor: Actor,
+    r: Resource,
+    rows: Row[],
+    from: "conn" | "reader" = "conn",
+    within: Resource[] = [],
+  ): Promise<(string | null)[]> {
+    const links = await this.of(actor, r, rows, from, titleLinks(r), [...within, r]);
+    return rows.map((row, i) => titleOf(r, row, links[i] ?? {}));
+  }
+
+  /** `within` are the resources whose titles this is for, so two can't wait for each other. */
   async titles(
     actor: Actor,
     target: Resource,
     ids: string[],
     from: "conn" | "reader" = "conn",
+    within: Resource[] = [],
   ): Promise<Map<string, string>> {
     if (!ids.length || !this.access.canRead(actor, target)) return new Map();
+    const title = plainTitle(target);
+    if (title === null) {
+      if (within.includes(target)) return new Map();
+      const rows = await this.rows.guard(() =>
+        target[from].read((tx) => this.rows.findMany(tx, actor, target, ids)),
+      );
+      const names = await this.names(actor, target, rows, from, within);
+      return new Map(rows.map((row, i) => [keyOf(target, row), names[i] ?? keyOf(target, row)]));
+    }
     const params = new Params(target.dialect);
     const scope = this.rows.scope(actor, target, params);
     if (scope === null) return new Map();
@@ -82,7 +107,7 @@ export class Links {
     const found = await this.rows.guard(() =>
       target[from].read((tx) =>
         tx.query<{ id: string; title: string }>(
-          `SELECT ${key} AS id, COALESCE(${textOf(target, target.title)}, ${key}) AS title
+          `SELECT ${key} AS id, COALESCE(${textOf(target, title)}, ${key}) AS title
            FROM ${target.tableSql} b
            WHERE ${scope} AND ${hasAnyKey(target, ids, params)}`,
           params.values,

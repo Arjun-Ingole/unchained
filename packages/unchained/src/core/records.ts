@@ -14,7 +14,8 @@ import { type Links, linkKey, textOf } from "./links.ts";
 import { inOrder, type Sorting, sortOf } from "./order.ts";
 import { type Selection, whereSql } from "./query.ts";
 import { canFollow, follow, type Way } from "./related.ts";
-import type { Rows } from "./rows.ts";
+import { openValues, type Rows } from "./rows.ts";
+import { plainTitle, titleOf, titleParts } from "./titles.ts";
 
 export interface ListQuery extends Selection, Sorting {
   offset?: number;
@@ -47,6 +48,7 @@ export class Records {
     return {
       rows: rows.map((row, i) => ({
         ...this.rows.view(actor, r, row, false),
+        title: titleOf(r, row, links[i] ?? {}) ?? keyOf(r, row),
         links: links[i] ?? {},
       })),
       more: found.length > limit,
@@ -107,18 +109,20 @@ export class Records {
   /** Keys and titles for choosing a linked record. Searches titles if nothing else is set up. */
   async choices(actor: Actor, name: string, search = "") {
     const r = this.access.resource(actor, name);
-    const searchable = { ...r, search: r.search?.length ? r.search : [r.title] };
+    const title = plainTitle(r);
+    if (title === null) return this.composedChoices(actor, r, search);
+    const searchable = { ...r, search: r.search?.length ? r.search : [title] };
     const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, searchable, { search }, params);
     if (where === null) return [];
     const key = textOf(r, linkKey(r).name);
     const read = (tx: Tx) => (more: string, tail: string) =>
       tx.query<{ id: string; title: string }>(
-        `SELECT ${key} AS id, COALESCE(${textOf(r, r.title)}, ${key}) AS title
+        `SELECT ${key} AS id, COALESCE(${textOf(r, title)}, ${key}) AS title
          FROM ${r.tableSql} b WHERE ${where}${more} ${tail}`,
         params.values,
       );
-    const sort = sortOf(r, { sort: r.title, dir: "asc" });
+    const sort = sortOf(r, { sort: title, dir: "asc" });
     const found = await this.rows.guard(() =>
       r.reader.read((tx) =>
         inOrder(r, sort, { limit: MAX_CHOICES, offset: 0 }, read(tx), async () => 0),
@@ -126,6 +130,17 @@ export class Records {
     );
     await this.logAgentRead(actor, r, { search }, `Listed ${found.length} records`);
     return found.map(({ id, title }) => ({ id, title }));
+  }
+
+  /** The database can't search a title that is made here, so this looks in what it is made from. */
+  private async composedChoices(actor: Actor, r: Resource, search: string) {
+    const parts = titleParts(r).filter((name) => !r.linked.has(name));
+    const usable = r.search?.length ? r.search : parts;
+    const searchable = { ...r, search: usable.length ? usable : [linkKey(r).name] };
+    const rows = await this.select(actor, searchable, { search }, MAX_CHOICES);
+    const names = await this.links.names(actor, r, rows, "reader");
+    await this.logAgentRead(actor, r, { search }, `Listed ${rows.length} records`);
+    return rows.map((row, i) => ({ id: keyOf(r, row), title: names[i] ?? keyOf(r, row) }));
   }
 
   /** The selected records as a file. Sensitive columns stay masked, whoever asks. */
@@ -182,14 +197,14 @@ export class Records {
         ...(revealed.length ? { detail: `Saw ${revealed.map((c) => c.label).join(", ")}` } : {}),
       });
     }
-    const open = this.rows.openValues(r, row);
+    const open = openValues(r, row);
     const actions = Object.entries(r.allActions)
       .filter(([, a]) => this.access.canAct(actor, r, a) && (a.available?.(row) ?? true))
       .map(([key, a]) => ({
         ...{ key, needsApproval: needsPeer(a, row, {}, true) },
         ...(a.start ? { start: startOf(r, a, open) } : {}),
       }));
-    return { ...view, links, actions };
+    return { ...view, title: titleOf(r, row, links) ?? view.id, links, actions };
   }
 
   /** How to get each of the record's lists in `related`. Null for those this person can't get. */

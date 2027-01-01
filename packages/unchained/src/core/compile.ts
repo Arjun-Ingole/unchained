@@ -12,6 +12,7 @@ import { checkImport } from "./import-rules.ts";
 import { compileRelated, type Relation } from "./related.ts";
 import { type Column, loadTable } from "./schema.ts";
 import { MAX_SECONDS } from "./service-calls.ts";
+import { titleParts } from "./titles.ts";
 import { inSentence } from "./words.ts";
 
 export type { Column } from "./schema.ts";
@@ -102,16 +103,17 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   const keys: Resource["keys"] = [pk, ...others];
   const isKey = (col: string) => keys.some((k) => k.name === col);
   if (key.some((k) => computed.has(k))) fail("its key can't be computed");
-  const cols = [...new Set([...key, r.title, ...r.columns])].map(need);
+  if (Array.isArray(r.title) && !r.title.length) fail("title needs at least one column");
+  const cols = [...new Set([...key, ...titleParts(r), ...r.columns])].map(need);
   for (const c of Object.keys(r.sensitive ?? {})) need(c);
-  for (const c of [r.title, ...key, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
+  for (const c of [...titleParts(r), ...key, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching or sorting a masked column would reveal it one guess at a time.
     if (need(c).sensitive) fail(`sensitive column "${c}" can't be a title, key, search or sort`);
     if (need(c).compute) fail(`"${c}" needs sql to be a title, search or sort, not a value`);
   }
 
   const listed = (col: string) => isKey(col) || r.columns.includes(col);
-  for (const c of [r.title, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
+  for (const c of [...titleParts(r), r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching an unlisted column would reveal it too, and a title is shown to everyone.
     if (!listed(c))
       fail(`column "${c}" is used for the title, search or sort, so list it in columns`);

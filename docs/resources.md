@@ -39,12 +39,30 @@ The definition is checked against the database when the app starts. Anything tha
 - **`label`** is the name in the menu. Buttons such as "New customer" use its singular, which you can set with `singular` if the guess is wrong. `description` explains it, also to AI agents.
 - **`group`** puts it under a heading in the menu, together with others that name the same one.
 - **`table`** can include a schema: `"billing.invoices"`.
-- **`title`** is the column that names a record: in links, search results and requests. It must be in `columns`.
+- **`title`** is the column that names a record: in links, search results and requests. It must be in `columns`. [Records without a name](#titles) can have one made.
 - **`columns`** are shown in this order. The key is always there too. A column that isn't listed is never shown or sent to anyone, except by code you write.
 - **`search`** lists the columns the search box looks in. Without it there is no search box. Searching looks for the text anywhere in the value, so on big tables choose few columns. People can also press ⌘K to search all resources at once, by key too.
 - **`sort`** is the order of the list. The default is the key, lowest first. On a big table, sort by a column with an index.
 
 A column's label comes from its name: `created_at` becomes "Created". Its type decides how it is shown, filtered and edited. A column with a fixed set of values, such as a Postgres enum, becomes a list to choose from. You can give it [another name, a format](tables.md#names-and-formats) such as a currency, or [choices of your own](tables.md#choices).
+
+## Titles
+
+Some records have no name of their own, such as a refund, or who is in which team. Make one from several columns, or with a function:
+
+<!-- in: subscriptions -->
+```ts
+title: ["customer_id", "plan"], // Maya Lindqvist · Team
+```
+
+<!-- in: orders -->
+```ts
+title: (order, links) => `${order.number} for ${links.customer_id}`,
+```
+
+- **A link stands for the title of the record it points to.** Someone who may not see that record gets a title without it. A function gets its key instead, such as `#12`.
+- **A function gets what everyone sees of the record,** so no sensitive columns.
+- **Lists can't be sorted by it.** When people pick one of these records, they search the columns in `search`, or else those the title is made from.
 
 ## Links to other tables
 

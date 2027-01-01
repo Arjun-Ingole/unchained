@@ -3,7 +3,6 @@ import { api } from "../../lib/api.ts";
 import type { ActionResult } from "../../lib/hooks.ts";
 import type { Action, FullRecord, Resource } from "../../lib/types.ts";
 import { toastDone, toastUnknown } from "../calls/reply.ts";
-import { titleOf } from "./cell.tsx";
 import { type Clash, ConflictNotice } from "./conflict.tsx";
 import { toastPending } from "./create-dialog.tsx";
 import { edited, rebase, startValues } from "./form.ts";
@@ -31,7 +30,7 @@ export function ActionDialog({
     editing
       ? startValues(a.fields, x.values, r.columns)
       : startValues(a.fields, x.actions.find((y) => y.key === a.key)?.start);
-  const title = titleOf(r, record);
+  const title = record.title;
 
   /** Refused because the record is newer than ours? Then show that, and keep what was typed. */
   const compare = async () => {

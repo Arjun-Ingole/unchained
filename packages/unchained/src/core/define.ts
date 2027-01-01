@@ -5,6 +5,7 @@ import type { Choices, Display } from "./display.ts";
 import type { Extensions } from "./extend.ts";
 import type { Filling } from "./fill.ts";
 import type { RelatedDef } from "./related.ts";
+import type { TitleDef } from "./titles.ts";
 
 export type Role = string;
 
@@ -184,8 +185,12 @@ export interface ResourceDef {
   choices?: Record<string, Choices>;
   /** Read-only columns that aren't in the table. List them in `columns` too. */
   computed?: Record<string, Computed>;
-  /** Column used as the record's title. */
-  title: string;
+  /**
+   * What a record is called: a column, several such as ["user_id", "team_id"], or a function:
+   * (refund, links) => `${refund.amount} for ${links.order_id}`. A link stands for the title of the
+   * record it points to.
+   */
+  title: TitleDef;
   search?: string[];
   sort?: { column: string; direction: "asc" | "desc" };
   /** Roles that may read this resource. */

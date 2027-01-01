@@ -6,6 +6,7 @@ import { matching } from "./import-rules.ts";
 import { joinKey, keyOf } from "./keys.ts";
 import { lookup, lookupKeys, spelling } from "./lookup.ts";
 import type { Column } from "./schema.ts";
+import { plainTitle } from "./titles.ts";
 
 export const GONE = "Not found, or you don't have access to it.";
 
@@ -27,8 +28,8 @@ export async function findLinks(
     }
     const byKey = await lookup(rows, h, target, target.keys[0], texts);
     const rest = texts.filter((t) => !byKey.get(t)?.length);
-    const title = target.cols.find((c) => c.name === target.title) as Column;
-    const byTitle = rest.length ? await lookup(rows, h, target, title, rest) : new Map();
+    const title = target.cols.find((c) => c.name === plainTitle(target));
+    const byTitle = rest.length && title ? await lookup(rows, h, target, title, rest) : new Map();
     const answers = texts.map((t): [string, Answer] => {
       const found: Row[] = byKey.get(t)?.length ? (byKey.get(t) ?? []) : (byTitle.get(t) ?? []);
       const [first] = found;

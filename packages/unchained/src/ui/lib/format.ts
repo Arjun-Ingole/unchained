@@ -1,8 +1,6 @@
-import { withAcronyms } from "../../core/words.ts";
+import { words } from "../../core/words.ts";
 
-/** "on_hold" becomes "On hold". */
-export const words = (s: string) =>
-  withAcronyms(s.replace(/_/g, " ")).replace(/^./, (c) => c.toUpperCase());
+export { words };
 
 export const day = new Intl.DateTimeFormat(undefined, {
   day: "numeric",

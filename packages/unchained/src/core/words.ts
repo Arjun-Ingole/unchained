@@ -17,6 +17,10 @@ export const withAcronyms = (text: string): string =>
     return one !== w && ACRONYMS.has(one) ? `${one.toUpperCase()}s` : w;
   });
 
+/** "on_hold" becomes "On hold". */
+export const words = (s: string): string =>
+  withAcronyms(s.replace(/_/g, " ")).replace(/^./, (c) => c.toUpperCase());
+
 /** "created_at", "createdAt" and "CREATED_AT" become "Created at". */
 export function humanize(name: string): string {
   const words = name
@@ -57,6 +61,9 @@ export function labelsFor(columns: { name: string; kind: string }[]): Map<string
 /** A label in the middle of a sentence: "Order items" is "order items", and "SKU" stays. */
 export const inSentence = (label: string): string =>
   label.replace(/(?<![\p{L}\d])\p{Lu}(?=\p{Ll}|(?![\p{L}\d]))/gu, (c) => c.toLowerCase());
+
+/** Goes between the parts of a title that is made from several columns. */
+export const BETWEEN = " · ";
 
 const IRREGULAR: Record<string, string> = {
   ...{ people: "person", children: "child", men: "man", women: "woman", staff: "staff member" },

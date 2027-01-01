@@ -5,7 +5,7 @@ const DEFAULT = 6;
 
 /**
  * Which columns a list shows. Changes are remembered per list, and per view, in this browser. The
- * title always shows.
+ * title always shows, so what it is made from does not have to.
  */
 export function useColumns(r: Resource, view?: { id: string; columns: string[] | null }) {
   const key = view ? `columns.${r.name}.${view.id}` : `columns.${r.name}`;
@@ -15,7 +15,9 @@ export function useColumns(r: Resource, view?: { id: string; columns: string[] |
     .toSorted((a, b) => Number(a.primary) - Number(b.primary));
   const usual = optional
     .filter((c) =>
-      view?.columns ? view.columns.includes(c.name) : !c.primary && c.kind !== "json",
+      view?.columns
+        ? view.columns.includes(c.name)
+        : !c.primary && c.kind !== "json" && !r.titleFrom.includes(c.name),
     )
     .slice(0, view?.columns ? undefined : DEFAULT);
   const isOn = (c: Column) => (saved ? saved.includes(c.name) : usual.includes(c));

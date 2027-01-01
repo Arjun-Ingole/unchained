@@ -8,6 +8,7 @@ import { lookup } from "./lookup.ts";
 import { open, whereSql } from "./query.ts";
 import { at, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
+import { plainTitle } from "./titles.ts";
 
 export interface Found {
   resource: string;
@@ -68,23 +69,33 @@ export class Search {
     return this.named(h, r, [...byId.values()]);
   }
 
-  /** A record that joins others may have a link for a title. Then it is called what that is. */
+  /** A title can be made from several columns and links. Then it takes the whole record. */
   private async named(h: Human, r: Resource, found: Found[]): Promise<Found[]> {
-    const target = r.linked.get(r.title);
-    if (!target) return found;
-    const ids = [...new Set(found.map((x) => x.title))];
-    const titles = await this.links.titles(h, target, ids, "reader");
-    return found.map((x) => ({ ...x, title: titles.get(x.title) ?? x.title }));
+    if (!found.length || plainTitle(r) !== null) return found;
+    const rows = await this.rows.guard(() =>
+      r.reader.read((tx) =>
+        this.rows.findMany(
+          tx,
+          h,
+          r,
+          found.map((x) => x.id),
+        ),
+      ),
+    );
+    const names = await this.links.names(h, r, rows, "reader");
+    const titles = new Map(rows.map((row, i) => [keyOf(r, row), names[i]]));
+    return found.map((x) => ({ ...x, title: titles.get(x.id) ?? x.id }));
   }
 
   private async equal(h: Human, r: Resource, c: Column, term: string): Promise<Found[]> {
     if (!fits(c, term)) return [];
     // Written as it was given, and in lower case, as email addresses usually are.
+    const title = plainTitle(r);
     const found = await lookup(this.rows, h, r, c, [term, term.toLowerCase()], "reader");
     return [...found.values()].flat().map((row) => ({
       ...{ resource: r.name, id: keyOf(r, row), exact: true },
-      title: String(row[r.title] ?? keyOf(r, row)),
-      ...(c.name === r.title ? {} : { by: { label: c.label, value: String(row[c.name]) } }),
+      title: String((title && row[title]) ?? keyOf(r, row)),
+      ...(c.name === title ? {} : { by: { label: c.label, value: String(row[c.name]) } }),
     }));
   }
 
@@ -97,14 +108,17 @@ export class Search {
     const params = new Params(r.dialect);
     const where = whereSql(this.rows, h, r, { search: term }, params);
     if (where === null) return [];
+    const title = plainTitle(r);
+    // Any order will do for one that isn't a column, as long as it is always the same.
+    const order = title === null ? [] : [r.dialect.order(at(r, title), "ASC")];
     const keys = r.keys.map((k, i) => `${textOf(r, k.name)} AS k${i}`);
     const values = columns.map((c, i) => `${textOf(r, c.name)} AS s${i}`);
     const rows = await this.rows.guard(() =>
       r.reader.read((tx) =>
         tx.query<Record<string, string | null>>(
-          `SELECT ${textOf(r, r.title)} AS title, ${[...keys, ...values].join(", ")}
+          `SELECT ${title === null ? "NULL" : textOf(r, title)} AS title, ${[...keys, ...values].join(", ")}
            FROM ${r.tableSql} b WHERE ${where}
-           ORDER BY ${r.dialect.order(at(r, r.title), "ASC")}, ${r.keys.map((k) => at(r, k.name)).join(", ")} LIMIT ${EACH}`,
+           ORDER BY ${[...order, ...r.keys.map((k) => at(r, k.name))].join(", ")} LIMIT ${EACH}`,
           params.values,
         ),
       ),
@@ -117,7 +131,7 @@ export class Search {
       const id = joinKey(r.keys.map((_, i) => String(row[`k${i}`])));
       return {
         ...{ resource: r.name, id, title: row.title ?? id, exact },
-        ...(hit && hit.c.name !== r.title ? { by: { label: hit.c.label, value: hit.value } } : {}),
+        ...(hit && hit.c.name !== title ? { by: { label: hit.c.label, value: hit.value } } : {}),
       };
     });
   }

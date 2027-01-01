@@ -12,8 +12,9 @@ import {
   Th,
   Tr,
 } from "../../components/index.ts";
+import { words } from "../../lib/format.ts";
 import type { Column, RecordView, Resource } from "../../lib/types.ts";
-import { Cell, recordPath, titleOf } from "./cell.tsx";
+import { Cell, recordPath } from "./cell.tsx";
 import type { List } from "./use-list.ts";
 
 const align = (c: Column) => (c.kind === "number" && !c.link ? "right" : "left");
@@ -80,6 +81,7 @@ export function RecordTable({
       <Table label={r.label} stale={list.page.isPlaceholderData}>
         <TableHead>
           {selection && <SelectAllTh selection={selection} total={list.rows.length} />}
+          {!title && <Th className={cx(PINNED, "z-[1] !bg-panel")}>{words(r.singular)}</Th>}
           {(title ? [title, ...columns] : columns).map((c) => (
             <Th
               key={c.name}
@@ -98,7 +100,7 @@ export function RecordTable({
         </TableHead>
         <tbody>
           {list.rows.map((row, i) => {
-            const name = titleOf(r, row);
+            const name = row.title;
             const chosen = !!selection?.selected.has(row.id);
             const current = row.id === openId;
             const at = !openId && i === cursor;

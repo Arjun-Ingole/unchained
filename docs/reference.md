@@ -37,7 +37,7 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | `db` | `"main"` | Which of the app's databases it is in |
 | `table` | needed | The table, with its schema if needed: `"billing.invoices"` |
 | `primaryKey` | the table's own | The column, or a list of them, that tells records apart. Needed for views |
-| `title` | needed | The column that names a record. Must be in `columns` |
+| `title` | needed | The column that names a record, which must be in `columns`. Or [several, or a function](resources.md#titles) |
 | `columns` | needed | The columns to show, in order. The key is always included |
 | `display` | made from the name and type | [A label, help and a format](tables.md#names-and-formats) for each column |
 | `choices` | from the database | [What can be chosen](tables.md#choices) in a column |

@@ -41,6 +41,8 @@ export interface RecordView {
   id: string;
   version: string;
   values: Record<string, unknown>;
+  /** What to call it. Its key if there is nothing better. */
+  title: string;
   links: Links;
 }
 export type FullRecord = RecordView & {
