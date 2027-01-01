@@ -1,3 +1,4 @@
+import { choicesInTable, withChoices } from "../checks.ts";
 import type { ColumnInfo, ForeignKey, TableInfo } from "../inspect.ts";
 import type { Tx } from "../types.ts";
 import { formOf, kindOf } from "./types.ts";
@@ -69,8 +70,13 @@ async function describe(tx: Tx, t: ListRow): Promise<TableInfo> {
       generated,
     });
   }
+  const [made] = await tx.query<{ sql: string | null }>(
+    "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = ?",
+    [t.name],
+  );
   return {
-    ...{ schema: "main", name: t.name, columns, primaryKey },
+    ...{ schema: "main", name: t.name, primaryKey },
+    columns: withChoices(columns, choicesInTable(made?.sql ?? "")),
     foreignKeys: await foreignKeys(tx, t.name),
     estimatedRows: await estimate(tx, t.name),
   };

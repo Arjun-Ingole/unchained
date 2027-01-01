@@ -12,7 +12,7 @@ export interface ColumnInfo {
   hasDefault: boolean;
   /** Always set by the database, so it can't be written. */
   generated: boolean;
-  /** The choices of an enum, in the order the database sorts them. */
+  /** The choices of an enum, in the order the database sorts them, or of a check on the column. */
   options?: string[];
 }
 export interface ForeignKey {

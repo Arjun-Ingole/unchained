@@ -1,3 +1,4 @@
+import { choicesIn, withChoices } from "../checks.ts";
 import type { ColumnInfo, ForeignKey, TableInfo } from "../inspect.ts";
 import type { Tx } from "../types.ts";
 import { kindOf } from "./types.ts";
@@ -57,33 +58,52 @@ export async function mysqlTables(tx: Tx, only?: string[]): Promise<TableInfo[]>
     "KEY_COLUMN_USAGE x",
     "x.CONSTRAINT_NAME, x.ORDINAL_POSITION",
   );
-  // MariaDB stores JSON as text with a check, and that check is all that tells them apart.
-  const checks = mariadb
-    ? await tx.query<{ table: string; rule: string }>(
-        `SELECT TABLE_NAME AS \`table\`, CHECK_CLAUSE AS rule FROM information_schema.CHECK_CONSTRAINTS
-         WHERE CONSTRAINT_SCHEMA = ${schema ? "?" : "DATABASE()"}`,
-        schema ? [schema] : [],
-      )
-    : [];
+  const checks = await readChecks(tx, mariadb, schema);
   return tables
     .filter((t) => name || t.type.endsWith("TABLE"))
     .map((t) => {
-      const json = checks.filter((c) => c.table === t.table).map((c) => c.rule.toLowerCase());
+      const rules = checks.filter((c) => c.table === t.table).map((c) => c.rule);
+      // MariaDB stores JSON as text with a check, and that check is all that tells them apart.
+      const json = (name: string) =>
+        mariadb && rules.some((r) => r.toLowerCase() === `json_valid(\`${name}\`)`.toLowerCase());
       const own = keys.filter((k) => k.table === t.table);
+      const described = columns
+        .filter((c) => c.table === t.table)
+        .map((c) => describe(c, mariadb, json(c.name)));
       return {
         schema: t.schema,
         name: t.table,
-        columns: columns
-          .filter((c) => c.table === t.table)
-          .map((c) =>
-            describe(c, mariadb, json.includes(`json_valid(\`${c.name}\`)`.toLowerCase())),
-          ),
+        columns: withChoices(
+          described,
+          rules.flatMap((rule) => choicesIn(rule, true)),
+        ),
         primaryKey: own.filter((k) => k.name === "PRIMARY").map((k) => k.column),
         foreignKeys: foreignKeys(own),
         estimatedRows: t.n === null ? null : Number(t.n),
       };
     })
     .toSorted((a, b) => Number(b.name === name) - Number(a.name === name));
+}
+
+async function readChecks(tx: Tx, mariadb: boolean, schema: string | undefined) {
+  const where = `c.CONSTRAINT_SCHEMA = ${schema ? "?" : "DATABASE()"}`;
+  const found = await tx.query<{ table: string; rule: string }>(
+    mariadb
+      ? `SELECT c.TABLE_NAME AS \`table\`, c.CHECK_CLAUSE AS rule
+         FROM information_schema.CHECK_CONSTRAINTS c WHERE ${where}`
+      : `SELECT t.TABLE_NAME AS \`table\`, c.CHECK_CLAUSE AS rule
+         FROM information_schema.CHECK_CONSTRAINTS c JOIN information_schema.TABLE_CONSTRAINTS t
+           ON t.CONSTRAINT_SCHEMA = c.CONSTRAINT_SCHEMA AND t.CONSTRAINT_NAME = c.CONSTRAINT_NAME
+           AND t.CONSTRAINT_TYPE = 'CHECK' WHERE ${where}`,
+    schema ? [schema] : [],
+  );
+  if (mariadb) return found;
+  return found.map((c) => {
+    const rule = c.rule.replace(/\\([\s\S])/g, "$1");
+    // MySQL gives the bytes of these clauses as if each were a letter.
+    const real = Buffer.from(rule, "latin1").toString("utf8");
+    return { ...c, rule: /[\u0100-\uffff]/.test(rule) || real.includes("\ufffd") ? rule : real };
+  });
 }
 
 /** Older versions lack the byte by byte collation, without which scopes would match too much. */

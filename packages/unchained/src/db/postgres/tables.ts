@@ -1,3 +1,4 @@
+import { choicesIn, withChoices } from "../checks.ts";
 import type { ColumnInfo, Kind, TableInfo } from "../inspect.ts";
 import type { Tx } from "../types.ts";
 
@@ -31,6 +32,8 @@ const TABLES = `
        FROM pg_constraint c JOIN pg_class f ON f.oid = c.confrelid
        JOIN pg_namespace fn ON fn.oid = f.relnamespace
        WHERE c.conrelid = t.oid AND c.contype = 'f'), '[]'),
+    'checks', COALESCE((SELECT json_agg(pg_get_expr(c.conbin, c.conrelid) ORDER BY c.conname)
+       FROM pg_constraint c WHERE c.conrelid = t.oid AND c.contype = 'c'), '[]'),
     'columns', (SELECT json_agg(json_build_object(
          'name', a.attname, 'type', format_type(a.atttypid, -1), 'nullable', NOT a.attnotnull,
          'hasDefault', (a.atthasdef AND a.attgenerated = '') OR a.attidentity <> '',
@@ -47,6 +50,7 @@ const ALL = `t.relkind IN ('r', 'p', 'f') AND NOT t.relispartition
 
 type Found = Omit<TableInfo, "columns"> & {
   columns: (Omit<ColumnInfo, "kind" | "options"> & { options: string[] | null })[] | null;
+  checks: string[];
 };
 
 /** Every table, or only the one with this quoted name, which may also be a view. */
@@ -56,12 +60,18 @@ export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]
     only ? [only] : [],
   );
   return rows.map(({ info }) => {
-    const t = JSON.parse(info) as Found;
+    const { checks, ...t } = JSON.parse(info) as Found;
     const columns = (t.columns ?? []).map(({ options, ...c }) => ({
       ...c,
       kind: kindOf(c.type, !!options),
       ...(options ? { options } : {}),
     }));
-    return { ...t, columns };
+    return {
+      ...t,
+      columns: withChoices(
+        columns,
+        checks.flatMap((c) => choicesIn(c)),
+      ),
+    };
   });
 }
