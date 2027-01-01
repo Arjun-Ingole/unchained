@@ -1,0 +1,81 @@
+# Permissions
+
+What you don't allow, nobody can do. There is no role that can do everything, and `admin` is no exception: it means whatever your definition says.
+
+## Roles
+
+A role is a name you make up. It exists as soon as you use it in a definition:
+
+<!-- in: orders -->
+```ts
+read: ["support", "lead"],
+edit: { fields: ["note"], access: ["support"] },
+export: { access: ["lead"] },
+```
+
+| Option | Who it names |
+| --- | --- |
+| `read` | Who may see the resource. Everything else needs this too |
+| `access` | Who may use an action, an export or an endpoint |
+| `by`, in `approval` | Who may approve it |
+| `sensitive` | Who may see a column |
+| `auditors`, in `app.ts` | Who may read the whole audit log |
+| `admins`, in `app.ts` | Who may add people and give them roles |
+
+The rules are in your code, so they are reviewed like code. Who has which role is set [in the app](sign-in.md#people-and-roles). Someone can have several roles and gets all they allow.
+
+## Rows
+
+`scope` limits which records someone may see. It returns the values those records must have:
+
+<!-- in: orders -->
+```ts
+scope: (person): Record<string, string> | null => {
+  if (person.roles.includes("lead")) return {}; // everything
+  if (person.roles.includes("support_north")) return { region: "north" };
+  return null; // nothing
+},
+```
+
+- It applies everywhere: lists, search, charts, exports, links, changes, approvals and agents.
+- All values must match exactly. Other comparisons aren't possible.
+- You get the person's `id`, `email`, `name` and `roles`. For "only their own", compare a column: `{ owner_email: person.email }`.
+- New records get these values by themselves, and an edit can't move a record out of someone's rows. Your own actions can.
+- **A misspelled column here isn't found when the app starts,** only when someone opens the list.
+
+## Sensitive columns
+
+`sensitive` hides a column from everyone but the roles you name:
+
+<!-- in: customers -->
+```ts
+columns: ["name", "email", "phone", "date_of_birth"],
+sensitive: { date_of_birth: ["lead"], phone: ["support", "lead"] },
+```
+
+- Lists, exports, requests and the audit log show `••••••` to everyone. Those roles see the value when they open the record, and that is logged.
+- Agents never see it, whoever owns them.
+- Nobody can search, sort or filter by it, and it can't be a title or a link. Any of those would give the value away bit by bit.
+- Whoever may edit it must also be allowed to see it, for the same reason. The app doesn't start otherwise.
+
+To keep a column away from everyone, don't list it.
+
+Input that isn't a column can be hidden too: name it in an action's [`masked`](actions.md#options).
+
+## Two-factor
+
+- **For an action:** `mfa: true`. Whoever runs or approves it must have signed in with two-factor.
+- **For a role:** `requireMfa` in `app.ts`. People with that role can't use the app without it.
+
+<!-- in: app -->
+```ts
+requireMfa: ["admin"],
+```
+
+[Sign-in and people](sign-in.md#two-factor) explains how people set it up.
+
+## What permissions don't cover
+
+- **Your own code.** SQL in an action or endpoint can reach everything its database user can. Give that user [only the rights it needs](databases.md#rights-for-the-database-user).
+- **Custom pages** run as whoever is signed in. `read` on a page decides who gets a link to it. What protects the data is the API behind it.
+- **Admins** can add a second account for themselves and approve their own work with it. That is logged, not prevented, so have few admins.
