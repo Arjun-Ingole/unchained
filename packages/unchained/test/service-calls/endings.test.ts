@@ -369,8 +369,8 @@ describe("many at once", () => {
 
   test("stops at the first unknown outcome", async () => {
     pay.arrived = async () => {
-      if (pay.seen.length === 2) pay.mood = "drops";
-      if (pay.seen.length === 2) await Bun.sleep(1200);
+      // From the next request on: this one's answer is settled already.
+      pay.mood = "drops";
     };
     const res = await bulk([1, 2, 3, 4]);
     expect(res).toMatchObject({ done: 1, unknown: 1, failed: 2 });
