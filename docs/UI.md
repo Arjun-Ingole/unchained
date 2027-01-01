@@ -47,12 +47,13 @@ Add an entry to `pages` in `app/pages.tsx`:
   show: (me) => me.auditor,       // optional; the server still checks
   place: "account",               // optional: the menu under the person's name, or "hidden"
   keys: "g e",                    // optional shortcut; also shown in the palette
+  useWanted: (me) => me.uses.x,   // optional hook: leaves it out of the menu until it is of use
   useCount: () => 3,              // optional hook for the number in the menu
   alone: true,                    // optional: fills the window, without the menu
 }
 ```
 
-It then appears in the menu, the palette and the `?` sheet. Groups that differ per person, such as resources, come from `sections` in the same file. The bell goes in `slots.bell`.
+It then appears in the menu, the palette and the `?` sheet. The palette has it even while the menu leaves it out. Groups that differ per person, such as resources and their saved views, come from `sections` in the same file. The bell goes in `slots.bell`.
 
 ```tsx
 export function ExportsPage() {
@@ -130,7 +131,7 @@ useCommands([
 ]);
 ```
 
-Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` they work only there, and the page's own shortcuts pause. Plain keys never fire while someone types. Taken: `mod+k`, `?`, `[`, `g r`, `g a`, `g l`, on lists `j k Enter / f c x Escape` and Shift with `j k x`, on records `e o shift+c`, and on requests `a r`.
+Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` they work only there, and the page's own shortcuts pause. Plain keys never fire while someone types. Taken: `mod+k`, `?`, `[`, `g h`, `g r`, `g a`, `g p`, `g l`, on lists `j k Enter / f c x Escape` and Shift with `j k x`, on records `e o shift+c`, and on requests `a r`.
 
 **Unsaved changes.** `const guard = useUnsaved(dirty)` asks before links, Back and closing the tab. Wrap a dialog's close with it: `onClose={guard(onClose)}`. Set `dirty` to false once saved.
 
@@ -155,4 +156,4 @@ Keys look like `"e"`, `"shift+x"`, `"mod+Enter"` or `"g r"`. Inside a `Dialog` t
 
 ## Trying it in a browser
 
-`bun e2e/records.ts` starts the example app with empty data and goes through creating, editing, filtering, bulk changes, approval and export in headless Chrome. Run it after changing those screens. Set `CHROME` if Chrome isn't in the usual place. `bun e2e/tables.ts` does the same for column types and formats, and for times seen from several time zones.
+`bun e2e/records.ts` starts the example app with empty data and goes through creating, editing, filtering, bulk changes, approval, export, import, views and search in headless Chrome. Run it after changing those screens. Set `CHROME` if Chrome isn't in the usual place. `bun e2e/tables.ts` does the same for column types and formats, and for times seen from several time zones.

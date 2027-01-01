@@ -54,6 +54,7 @@ const invoices = resource({
   create: { fields: ["number", "vendor_id", "amount", "due_date"], access: ["finance"] },
   edit: { fields: ["due_date"], access: ["finance"], agents: "propose", bulk: true },
   export: { access: ["finance_lead"] },
+  import: { access: ["finance"] },      // from a CSV file, under the rules of create and edit
   actions: {
     mark_paid: action({
       label: "Mark as paid",
@@ -71,9 +72,14 @@ Column types, options and keys come from the database. A misspelled column stops
 - `scope`: which rows a person may see
 - `sensitive`: columns masked for everyone except some roles
 - `archive`: soft delete. There is no permanent delete.
+- `group`: a heading in the menu that several resources share
 - `mfa: true`: an action that needs two-factor sign-in
 - `defaults`, `touch`, `choices`, `display` and `computed`: what the database doesn't say, such as who fills in `updated_at`, or what a column is called. See [Fitting your tables](docs/tables.md)
 - `call`: work in another service, such as a refund, [without doing it twice](docs/service-calls.md)
+
+**Importing.** People drop a CSV file, say which column goes where and see every change and every problem before anything is saved. Up to 5,000 rows are then saved in one transaction: all of them or none. Importing gives no rights of its own. Each row must be allowed by `create` or `edit`, and if one needs approval, the whole file waits for it, with every change shown to whoever decides. Every record gets its own entry in the audit log.
+
+**Saved views.** Anyone can name the filters, sorting and columns they are looking at, keep that to themselves or share it. A view never gives access to anything.
 
 [examples/ops](examples/ops) is a complete app, including a [dashboard, a custom page and its server functions](examples/ops/reconcile.ts).
 

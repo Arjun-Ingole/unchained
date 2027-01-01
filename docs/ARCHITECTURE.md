@@ -31,6 +31,12 @@ Imports point one way: `ui → server types → core → store → db`. `core` n
 9. **SQL for your databases is built from their `Dialect`.** `core` never writes syntax that only one database has. What every dialect promises is written in `db/dialect.ts` and tested in `test/conformance`. Only `store` and the made-up data in `cli/templates` may write Postgres, because they always run on it.
 10. **The content security policy stays strict:** no inline scripts or styles, and nothing from third-party hosts. The one exception is pictures from the servers an app names in full in `imageHosts`. Everywhere else, an address in a record is only ever a link.
 
+## Files and views
+
+- **An import is many creates and edits, not a way around them.** `core/import-plan.ts` reads the file under the rules of `create` and `edit`. Saving goes through `Changes.apply()`, in one transaction, and a row that changed since it was checked stops all of them. Only the browser reads the file itself; the kernel gets rows of text and trusts none of it.
+- **What a check may say.** A row that matches a record outside someone's scope looks like a new one, and a column they can't see is never compared.
+- **A saved view is an address with a name.** It is checked when it is saved, and reading it is an ordinary list. Nothing else may be stored in one.
+
 ## Locks
 
 Checks that must still be true when something is saved run in the same transaction, in the system database. Every transaction takes its locks in this order, so two can't wait for each other:
