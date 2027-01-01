@@ -3,6 +3,7 @@ export * from "./core/define.ts";
 export { AppError } from "./core/errors.ts";
 export * from "./core/extend.ts";
 export { Kernel } from "./core/kernel.ts";
+export { database } from "./db/database.ts";
 export { type ColumnInfo, type ForeignKey, readSchema, type TableInfo } from "./db/inspect.ts";
 export { mysql } from "./db/mysql/connect.ts";
 export { postgres } from "./db/postgres/connect.ts";
