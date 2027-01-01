@@ -9,7 +9,7 @@
     "examples/*"
   ],
   "scripts": {
-    "dev": "bun --watch packages/unchained/test/fixtures/ops/main.ts",
+    "dev": "bun --watch examples/support/main.ts",
     "new": "bun packages/unchained/src/cli/cli.ts new",
     "test": "bun test --parallel=4 --timeout=30000",
     "typecheck": "tsc --noEmit",

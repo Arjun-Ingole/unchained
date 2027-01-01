@@ -1,0 +1,9 @@
+{
+  "name": "made-up",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts",
+  "dependencies": {
+    "unchained": "workspace:*"
+  }
+}
