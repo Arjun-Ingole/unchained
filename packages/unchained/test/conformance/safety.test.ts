@@ -203,6 +203,21 @@ everyDatabase((target) => {
       expect(await note(id)).toBe("from elsewhere");
     });
 
+    test("sees what was saved since it started, once it holds the row", async () => {
+      // With SQLite nobody else can save anything in the meantime.
+      if (target.other === target.db || target.tables === "sqlite") return;
+      const id = await parcel({ note: "first" });
+      const read = `SELECT note FROM parcels WHERE id = ${Number(id)}`;
+      await target.db.write(async (tx) => {
+        expect(await tx.query(read)).toEqual([{ note: "first" }]);
+        await target.other.write((o) =>
+          o.query(`UPDATE parcels SET note = 'second' WHERE id = ${Number(id)}`),
+        );
+        await tx.query(`${read} FOR UPDATE`);
+        expect(await tx.query(read)).toEqual([{ note: "second" }]);
+      });
+    });
+
     test("is undone as a whole if any part fails", async () => {
       const id = await parcel({ note: "before" });
       await expect(t.run(t.manager, id, "swallow")).rejects.toThrow();
