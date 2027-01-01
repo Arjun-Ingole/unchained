@@ -1,13 +1,14 @@
 import { words } from "../lib/format.ts";
 import { cx } from "./cx.ts";
 
-const GOOD = /^(active|open|approved|succeeded|enabled)$/i;
+const GOOD = /^(active|open|approved|succeeded|enabled|published|delivered)$/i;
 
 const DONE = /^(paid|done|complete|completed|closed)$/i;
 
-const WARN = /^(on_hold|pending|executing|started|proposed|paused|unknown)$/i;
+const WARN =
+  /^(on_hold|pending|executing|started|proposed|paused|unknown|invited|trialing|draft)$/i;
 
-const BAD = /^(failed|rejected|denied|overdue|blocked)$/i;
+const BAD = /^(failed|rejected|denied|overdue|past_due|blocked|suspended|banned|removed)$/i;
 
 /** `label` says what to call it, which also decides the colour of a code such as 0 or 1. */
 export function Status({ value: stored, label }: { value: string; label?: string }) {
