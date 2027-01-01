@@ -208,7 +208,13 @@ export interface ResourceDef {
   touch?: Record<string, Filling>;
   /** Adding records. New records must be inside the person's own row scope. */
   create?: Omit<BuiltIn, "bulk"> & { fields: string[] };
-  edit?: BuiltIn & { fields: string[] };
+  edit?: BuiltIn & {
+    fields: string[];
+    /** Fields that only these roles may change, out of those in `access`. */
+    only?: Record<string, Role[]>;
+    /** Whether a record can be edited now, e.g. only until it is shipped. */
+    available?: (record: Row) => boolean;
+  };
   /** Soft delete. There is deliberately no permanent delete. */
   archive?: BuiltIn & { set: Row };
   /** Downloading the list as a file. Omit it and nobody can. Agents never can. */

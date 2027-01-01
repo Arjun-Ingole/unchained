@@ -167,7 +167,8 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
 function checkBlindEdits(r: ResourceDef, key: string, a: Rule, fail: Fail): void {
   for (const field of Object.keys(a.input?.shape ?? {})) {
     if (!r.sensitive || !Object.hasOwn(r.sensitive, field)) continue;
-    const blind = a.access.filter((role) => !r.sensitive?.[field]?.includes(role));
+    const writers = (key === "edit" && r.edit?.only?.[field]) || a.access;
+    const blind = writers.filter((role) => !r.sensitive?.[field]?.includes(role));
     if (blind.length) {
       fail(
         `"${key}" lets ${blind.join(", ")} change "${field}" without being allowed to see it. By trying values they could find out what it is. Add them to sensitive.${field}, or remove them from access`,
@@ -200,6 +201,10 @@ function compileActions(
     const fields = r.edit.fields.map(need);
     if (fields.some((f) => isKey(f.name))) fail("the primary key can't be edited");
     checkWritable(fields, fail);
+    for (const [name, roles] of Object.entries(r.edit.only ?? {})) {
+      if (!r.edit.fields.includes(name)) fail(`edit.only has "${name}", which isn't in its fields`);
+      if (!roles.length) fail(`edit.only.${name} has no roles`);
+    }
     allActions.edit = {
       label: "Edit",
       description: `Edit ${fields.map((f) => f.label.toLowerCase()).join(", ")}.`,

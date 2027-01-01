@@ -1,3 +1,4 @@
+import type { Row } from "../db/types.ts";
 import type { Proposal } from "../store/proposals.ts";
 import type { App, Column, Resource, Rule } from "./compile.ts";
 import type { Actor, Human } from "./define.ts";
@@ -33,9 +34,20 @@ export class Access {
     return (
       this.canRead(actor, r) &&
       hasRole(human(actor), a.access) &&
-      (actor.kind === "human" || (actor.canPropose && a.agents === "propose"))
+      (actor.kind === "human" || (actor.canPropose && a.agents === "propose")) &&
+      // An edit in which they may change nothing is none.
+      (a !== r.allActions.edit || !!r.edit?.fields.some((f) => this.canFill(actor, r, a, f)))
     );
   }
+  /** Whether a field of an action is for them. Only an edit can have some that aren't. */
+  canFill(actor: Actor, r: Resource, a: Rule, field: string): boolean {
+    const only = r.edit?.only ?? {};
+    if (a !== r.allActions.edit || !Object.hasOwn(only, field)) return true;
+    return hasRole(human(actor), only[field] ?? []);
+  }
+  /** The fields in this input that they may not fill in. */
+  notTheirs = (actor: Actor, r: Resource, a: Rule, input: Row): string[] =>
+    Object.keys(input).filter((field) => !this.canFill(actor, r, a, field));
   /** Exports leave the system, so they need their own role list and a person. */
   canExport(actor: Actor, r: Resource): boolean {
     return (

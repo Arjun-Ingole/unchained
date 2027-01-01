@@ -132,7 +132,7 @@ function changeOf(
   for (const [name, text] of given) {
     const c = column(r, name);
     if (keys.includes(name)) continue;
-    const fixed = !r.edit?.fields.includes(name);
+    const fixed = !rights.editable.includes(name);
     // Comparing would tell someone who may not see this value whether their guess is right.
     if (fixed && !access.canSee(h, r, c)) say("Can't be changed on an existing record.", name);
     else if (holds(c, before[name], text)) continue;
@@ -140,6 +140,7 @@ function changeOf(
     else input[name] = typed(c, text);
   }
   if (!Object.keys(input).length) return {};
+  if (r.allActions.edit?.available?.(before) === false) say("It can't be edited right now.");
   const values = parsed(rights.edit, input, say);
   if (rows.outside(h, r, values)) say(OUTSIDE);
   return values;

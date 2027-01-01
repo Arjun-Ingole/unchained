@@ -50,8 +50,10 @@ function describeColumns(r: Resource, agent: Agent, kernel: Kernel): string {
 }
 
 /** Says which input fields an agent has to leave to a person. */
-function notForAgents(r: Resource, a: Rule): string {
-  const hidden = Object.keys(a.input?.shape ?? {}).filter((name) => isHidden(r, a, name));
+function notForAgents(r: Resource, a: Rule, agent: Agent, kernel: Kernel): string {
+  const hidden = Object.keys(a.input?.shape ?? {}).filter(
+    (name) => isHidden(r, a, name) || !kernel.access.canFill(agent, r, a, name),
+  );
   return hidden.length ? ` You can't fill in: ${hidden.join(", ")}.` : "";
 }
 /** Where the keys come from that an action takes, besides the resource's own links. */
@@ -115,7 +117,7 @@ export function handleMcp(kernel: Kernel, agent: Agent, req: Request): Promise<R
         server.registerTool(
           `propose_${r.name}_create`,
           {
-            description: `Ask a person to approve a new record in ${r.label}. ${creation.description}${notForAgents(r, creation)}`,
+            description: `Ask a person to approve a new record in ${r.label}. ${creation.description}${notForAgents(r, creation, agent, kernel)}`,
             annotations: { readOnlyHint: false, destructiveHint: false },
             inputSchema: z.object({ reason: REASON, input: creation.input ?? z.object({}) }),
           },
@@ -127,7 +129,7 @@ export function handleMcp(kernel: Kernel, agent: Agent, req: Request): Promise<R
         server.registerTool(
           `propose_${r.name}_${key}`,
           {
-            description: `Ask a person to approve: ${a.label} (${r.label}). ${a.description}${keysFor(r, a, agent, kernel)}${notForAgents(r, a)}`,
+            description: `Ask a person to approve: ${a.label} (${r.label}). ${a.description}${keysFor(r, a, agent, kernel)}${notForAgents(r, a, agent, kernel)}`,
             annotations: { readOnlyHint: false, destructiveHint: false },
             inputSchema: z.object({
               id: z.string(),

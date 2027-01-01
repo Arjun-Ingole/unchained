@@ -179,6 +179,12 @@ export class Actions {
       await this.store.audit.write({ ...base, kind: "denied", detail: "Sensitive field" });
       throw new AppError("forbidden", "Agents can't change sensitive fields.");
     }
+    const [other] = this.access.notTheirs(actor, r, a, input);
+    if (other !== undefined) {
+      const label = r.all.get(other)?.label ?? other;
+      await this.store.audit.write({ ...base, kind: "denied", detail: `Tried to set ${label}` });
+      throw new AppError("forbidden", `You don't have permission to change "${label}".`);
+    }
     this.access.used(actor, a.access);
     return { input, reason };
   }

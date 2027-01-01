@@ -18,6 +18,7 @@ export: { access: ["lead"] },
 | `read` | Who may see the resource. Everything else needs this too |
 | `access` | Who may use an action, an export, an import or an endpoint |
 | `by`, in `approval` | Who may approve it |
+| `only`, in `edit` | Who may change a field, out of those in `access` |
 | `sensitive` | Who may see a column |
 | `auditors`, in `app.ts` | Who may read the whole audit log |
 | `admins`, in `app.ts` | Who may add people and give them roles |

@@ -51,7 +51,7 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | `defaults` | none | What new records get in columns [nobody typed in](tables.md#keys-and-times-your-app-fills-in) |
 | `touch` | none | What every change sets, such as `{ updated_at: now }` |
 | `create` | nobody | `{ fields, access }`, and `approval`, `agents`, `mfa` |
-| `edit` | nobody | The same, and `bulk` |
+| `edit` | nobody | The same, and `bulk`, [`only` and `available`](resources.md#adding-and-editing) |
 | `archive` | nobody | `{ set, access }`, and `approval`, `agents`, `mfa`, `bulk` |
 | `export` | nobody | `{ access }`, and `mfa` |
 | `import` | nobody | `{ access }`, and `approval`, `mfa`. See [importing](resources.md#importing) |

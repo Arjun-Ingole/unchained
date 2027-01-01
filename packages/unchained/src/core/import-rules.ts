@@ -30,15 +30,19 @@ export function checkImport(r: ResourceDef, fail: (message: string) => never): v
 export interface ImportRights {
   create: Rule | null;
   edit: Rule | null;
+  /** What they may change on a record that exists. */
+  editable: string[];
 }
 
 export function rightsOf(access: Access, h: Human, r: Resource): ImportRights | null {
   // Typed as a person, but this is what keeps agents out, so don't rely on that.
   if (h.kind !== "human" || !access.canImport(h, r)) return null;
   const { creation, allActions } = r;
+  const edit = allActions.edit && access.canAct(h, r, allActions.edit) ? allActions.edit : null;
   const rights = {
     create: creation && access.canAct(h, r, creation) ? creation : null,
-    edit: allActions.edit && access.canAct(h, r, allActions.edit) ? allActions.edit : null,
+    edit,
+    editable: (edit && r.edit?.fields.filter((f) => access.canFill(h, r, edit, f))) ?? [],
   };
   return rights.create || rights.edit ? rights : null;
 }
@@ -72,7 +76,7 @@ export const approversOf = (r: ResourceDef): Role[] =>
   common([r.import?.approval, r.create?.approval, r.edit?.approval]);
 
 /** Whether someone has to confirm who they are before importing or approving this. */
-export const mfaRule = (r: Resource, rights: ImportRights) => ({
+export const mfaRule = (r: Resource, rights: Omit<ImportRights, "editable">) => ({
   label: "Import",
   mfa: !!(r.import?.mfa || rights.create?.mfa || rights.edit?.mfa),
 });
@@ -117,5 +121,5 @@ export const keysOf = (r: Resource): string[] => [
 export const fieldsOf = (r: Resource, mode: ImportMode, rights: ImportRights): Set<string> =>
   new Set([
     ...(mode !== "update" && rights.create ? (r.create?.fields ?? []) : []),
-    ...(mode !== "create" && rights.edit ? (r.edit?.fields ?? []) : []),
+    ...(mode !== "create" ? rights.editable : []),
   ]);

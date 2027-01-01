@@ -138,7 +138,9 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
    */
   const form = (r: Resource, a: Rule): Field[] | null => {
     const all = fields(r, a);
-    const usable = all.filter((f) => !f.link || canOpen(f.link));
+    const usable = all.filter(
+      (f) => (!f.link || canOpen(f.link)) && kernel.access.canFill(actor, r, a, f.name),
+    );
     const broken = all.some((f) => f.required && !usable.includes(f));
     return broken || (all.length && !usable.length) ? null : usable;
   };

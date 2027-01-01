@@ -224,7 +224,11 @@ export class ImportRequests {
       if (!rule) {
         throw new AppError("conflict", "The requester no longer has permission to do this.");
       }
-      return { ...x, input: parseInput(rule, x.input) };
+      const input = parseInput(rule, x.input);
+      if (this.access.notTheirs(requester as Human, r, rule, input).length) {
+        throw new AppError("conflict", "The requester no longer has permission to do this.");
+      }
+      return { ...x, input };
     });
     const { contents: _, ...input } = p.input ?? {};
     const approval = { id: p.id, by: h };

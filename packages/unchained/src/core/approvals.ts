@@ -178,6 +178,9 @@ export class Approvals {
       throw new AppError("conflict", "The requester no longer has permission to do this.");
     }
     const input = parseInput(a, p.input);
+    if (this.access.notTheirs(requester, r, a, input).length) {
+      throw new AppError("conflict", "The requester no longer has permission to do this.");
+    }
     const approval = { id: p.id, by: h };
     const change = { actor: requester, resource: r, input, reason: p.reason, approval };
     return (await this.changes.execute({ ...change, ...this.target(r, p) })).reply;

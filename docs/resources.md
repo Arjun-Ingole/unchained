@@ -93,6 +93,20 @@ edit: { fields: ["name", "email", "country"], access: ["support"], bulk: true },
 
 Both also take `approval`, `agents` and `mfa`, as any [action](actions.md) does.
 
+An edit can have two limits of its own:
+
+<!-- in: orders -->
+```ts
+edit: {
+  fields: ["note", "total"],
+  access: ["support", "lead"],
+  only: { total: ["lead"] }, // others don't get this field
+  available: (order) => order.status === "open", // after that, nobody can edit it
+},
+```
+
+If one field has other conditions than the rest, make it an [action](actions.md).
+
 ## Archiving
 
 There is no delete. `archive` sets columns that mark a record as gone:

@@ -32,7 +32,10 @@ export class RecordRequests {
   /** Who may decide: an approver other than the requester, or the owner of an agent's request. */
   canDecide(h: Human, { p, r, a, peer }: Loaded): boolean {
     if (p.status !== "pending" || !this.access.canRead(h, r)) return false;
-    return !this.access.isOwnRequest(h, p, peer) && hasRole(h, this.access.deciders(a, peer));
+    if (this.access.isOwnRequest(h, p, peer)) return false;
+    // Without a second role, whoever agrees to what an agent asks could also do it themselves.
+    if (!peer && this.access.notTheirs(h, r, a, p.input ?? {}).length) return false;
+    return hasRole(h, this.access.deciders(a, peer));
   }
 
   /** People keep seeing what they decided, because they have to know how it ended. */
