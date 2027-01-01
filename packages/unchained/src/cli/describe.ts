@@ -1,0 +1,225 @@
+import type { ColumnInfo, TableInfo } from "../db/inspect.ts";
+import { type Names, words } from "./names.ts";
+import { sensitivityIn } from "./sensitive.ts";
+import { pointsTo, unusable } from "./tables.ts";
+
+/** Longer definitions stop being readable. The rest can be added by hand. */
+const MAX_COLUMNS = 30;
+const MAX_SEARCH = 4;
+/** Above this, sorting by a column without an index is too slow to open a list with. */
+const MANY_ROWS = 1_000_000;
+
+export type Archive =
+  { how: "set"; column: string; value: string | boolean } | { how: "date"; column: string };
+
+/** Everything a definition file says about a table. */
+export interface Draft {
+  names: Names;
+  table: TableInfo;
+  title: string;
+  columns: string[];
+  secrets: string[];
+  /** Columns of a type that can't be shown, such as files. */
+  binary: string[];
+  /** How many more columns there are than we list. */
+  unlisted: number;
+  links: Record<string, string>;
+  search: string[];
+  sort: { column: string; direction: "asc" | "desc" };
+  large: boolean;
+  personal: string[];
+  write: Write | null;
+}
+export interface Write {
+  create: string[] | null;
+  /** Required columns that stop records from being added, because a person can't fill them in. */
+  blocked: string[];
+  edit: string[];
+  archive: Archive | null;
+}
+export interface Target {
+  key: string;
+  table: TableInfo;
+}
+
+const BINARY = /bytea|blob|binary|tsvector|tsquery|vector|geometry|geography|raster|image/i;
+const isText = (c: ColumnInfo) => /char|text|string|clob/i.test(c.type) && !c.type.endsWith("[]");
+const named = (c: ColumnInfo) => words(c.name).join(" ");
+const isLong = (c: ColumnInfo) =>
+  /(^| )(description|body|content|notes?|comments?|message|url|address|bio|html|markdown|path)$/.test(
+    named(c),
+  );
+const CREATED =
+  /^(created|inserted|added|date created|creation|registered|placed|ordered)( (at|on|date|time|datetime))?$/;
+const TOUCHED =
+  /^(updated|modified|last modified|changed|deleted|archived|discarded)( (at|on|date|time))?$/;
+
+/** From the best name for a record's title to the worst that is still readable. */
+const TITLES = [
+  /^((full|display|legal|trading) )?name$/,
+  /^(title|subject|label|headline|summary)$/,
+  /(^| )(name|nm|title)$/,
+  /(^| )(number|no|nr|num|reference|ref|code|sku)$/,
+  /^(user ?name|login|handle|slug|identifier)$/,
+  /(^| )e ?mail( address)?$/,
+];
+
+/** Codes and numbers that many records share, or that say nothing about which one this is. */
+const SHARED =
+  /(^| )(phone|mobile|fax|postal|post|zip|country|currency|language|area|region|version|first|middle|file)( |$)/;
+
+function chooseTitle(t: TableInfo, usable: ColumnInfo[], pk: string): string {
+  const rest = usable.filter((c) => c.name !== pk && isText(c) && !SHARED.test(named(c)));
+  const own = words(t.name);
+  // Of a first and a last name, the last says more.
+  const last = rest.find((c) => /^(last|family|sur) ?name$/.test(named(c)));
+  if (last && !rest.some((c) => TITLES[0]?.test(named(c)))) return last.name;
+  for (const pattern of TITLES) {
+    const fits = rest.filter((c) => pattern.test(named(c)));
+    const best = fits.find((c) => own.some((w) => w.startsWith(words(c.name)[0] as string)));
+    const found = best ?? fits[0];
+    if (found) return found.name;
+  }
+  return rest.find((c) => !c.nullable && !isLong(c))?.name ?? pk;
+}
+
+/** Where a column belongs in a list: what identifies and describes a record comes first. */
+function place(c: ColumnInfo, d: { title: string; links: object; personal: string[] }): number {
+  if (c.name === d.title) return 0;
+  if (Object.hasOwn(d.links, c.name) || c.kind === "enum") return 1;
+  if (c.kind === "json") return 6;
+  if (TOUCHED.test(named(c))) return 5;
+  if (isLong(c) || d.personal.includes(c.name)) return 4;
+  return CREATED.test(named(c)) ? 3 : 2;
+}
+
+const sameType = (a: string, b: string) => {
+  const family = (type: string) =>
+    /^(smallint|integer|bigint)$/.test(type)
+      ? "integer"
+      : /^(text|character varying)$/.test(type)
+        ? "text"
+        : type;
+  return family(a) === family(b);
+};
+
+function findLinks(t: TableInfo, usable: ColumnInfo[], targets: Target[]): Record<string, string> {
+  const links = usable.flatMap((c) => {
+    for (const f of t.foreignKeys) {
+      if (f.columns.length !== 1 || f.columns[0] !== c.name) continue;
+      const to = targets.find((x) => pointsTo(f, t, x.table));
+      const key = to?.table.columns.find((x) => x.name === to.table.primaryKey[0]);
+      if (!to || !key || f.references[0] !== key.name || !sameType(c.type, key.type)) continue;
+      return [[c.name, to.key]];
+    }
+    return [];
+  });
+  return Object.fromEntries(links);
+}
+
+const ARCHIVED = /^(archived|inactive|deactivated|disabled|deleted)$/i;
+
+function findArchive(usable: ColumnInfo[]): Archive | null {
+  const writable = usable.filter((c) => !c.generated);
+  const at = writable.find(
+    (c) =>
+      c.kind === "datetime" &&
+      c.nullable &&
+      /^(soft )?(deleted|archived|discarded|deactivated) (at|on|date)$/.test(named(c)),
+  );
+  if (at) return { how: "date", column: at.name };
+  const flag = (pattern: RegExp) =>
+    writable.find((c) => c.kind === "boolean" && pattern.test(named(c)));
+  const gone = flag(/^(is )?(archived|deleted|discarded|inactive)$/);
+  if (gone) return { how: "set", column: gone.name, value: true };
+  for (const c of writable) {
+    if (!/(^| )(status|state)$/.test(named(c))) continue;
+    const value = c.options?.find((o) => ARCHIVED.test(o));
+    if (value) return { how: "set", column: c.name, value };
+  }
+  const active = flag(/^(is )?(active|enabled)$/);
+  return active ? { how: "set", column: active.name, value: false } : null;
+}
+
+/** Columns the app behind the database fills in, so a person shouldn't have to. */
+const automatic = (c: ColumnInfo, pk: string) =>
+  c.name === pk ||
+  ((c.kind === "datetime" || c.kind === "date") &&
+    (CREATED.test(named(c)) || TOUCHED.test(named(c))));
+
+function findWrites(d: Omit<Draft, "write">, listed: ColumnInfo[], pk: string): Write {
+  const required = d.table.columns.filter((c) => !c.nullable && !c.hasDefault && !c.generated);
+  const byHand = (c: ColumnInfo) =>
+    !c.generated &&
+    !automatic(c, pk) &&
+    c.kind !== "json" &&
+    (isText(c) || c.kind !== "text" || c.type === "uuid");
+  const archive = findArchive(listed);
+  const blocked = required.filter((c) => !listed.includes(c) || !byHand(c)).map((c) => c.name);
+  const fields = listed.filter(byHand);
+  const edit = fields.filter((c) => !d.personal.includes(c.name));
+  // Nobody adds a record that is archived from the start.
+  const create = fields.filter((c) => c.kind !== "boolean" || c.name !== archive?.column);
+  return {
+    create: blocked.length || !create.length ? null : create.map((c) => c.name),
+    blocked,
+    edit: edit.map((c) => c.name),
+    archive,
+  };
+}
+
+/** Decides what a table's definition should say. `targets` are the tables it may link to. */
+export function describe(table: TableInfo, names: Names, targets: Target[], write: boolean): Draft {
+  const pk = table.primaryKey[0] as string;
+  const secrets = table.columns.filter((c) => sensitivityIn(table, c) === "secret");
+  const binary = table.columns.filter((c) => BINARY.test(c.type) && !secrets.includes(c));
+  const shown = table.columns.filter(
+    (c) => !secrets.includes(c) && !binary.includes(c) && !unusable(c),
+  );
+  const personal = shown.filter((c) => sensitivityIn(table, c) === "personal").map((c) => c.name);
+  const open = shown.filter((c) => !personal.includes(c.name));
+  const links = findLinks(table, open, targets);
+  const unlinked = open.filter((c) => !Object.hasOwn(links, c.name));
+  const title = chooseTitle(table, unlinked, pk);
+  const ordered = shown
+    .filter((c) => c.name !== pk || title === pk)
+    .toSorted(
+      (a, b) => place(a, { title, links, personal }) - place(b, { title, links, personal }),
+    );
+  const listed = ordered.slice(0, MAX_COLUMNS);
+  const has = (name: string) => listed.some((c) => c.name === name);
+  const large = (table.estimatedRows ?? 0) > MANY_ROWS;
+  const isOpen = (c: ColumnInfo) => !personal.includes(c.name);
+
+  const created = listed.find((c) => c.kind === "datetime" && CREATED.test(named(c)) && isOpen(c));
+  const recent =
+    created ??
+    listed.find((c) => /^date/.test(c.kind) && !c.nullable && isOpen(c) && !TOUCHED.test(named(c)));
+  const sort = large
+    ? { column: pk, direction: "desc" as const }
+    : recent
+      ? { column: recent.name, direction: "desc" as const }
+      : { column: title, direction: "asc" as const };
+
+  const findable = listed.filter(
+    (c) =>
+      isText(c) &&
+      isOpen(c) &&
+      !isLong(c) &&
+      (c.name === title || TITLES.some((t) => t.test(named(c)))),
+  );
+  const draft: Omit<Draft, "write"> = {
+    ...{ names, table, title, large, sort },
+    columns: listed.map((c) => c.name),
+    secrets: secrets.map((c) => c.name),
+    binary: binary.map((c) => c.name),
+    unlisted: ordered.length - listed.length,
+    links: Object.fromEntries(Object.entries(links).filter(([name]) => has(name))),
+    search: (large ? findable.filter((c) => c.name === title) : findable)
+      .slice(0, MAX_SEARCH)
+      .map((c) => c.name),
+    personal: personal.filter(has),
+  };
+  const all = table.columns.filter((c) => has(c.name));
+  return { ...draft, write: write ? findWrites(draft, all, pk) : null };
+}
