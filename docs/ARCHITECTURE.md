@@ -7,6 +7,7 @@ packages/unchained/src
   store/     Unchained's own records, one file per kind
   server/    HTTP: handler (security), routes/ (one file per feature), UI build
   mcp/       The same kernel, offered to AI agents
+  cli/       The command that makes a project over an existing database
   ui/
     components/  Shared building blocks. No data fetching.
     features/    One folder per feature: its pages, dialogs and hooks
@@ -15,7 +16,7 @@ packages/unchained/src
 examples/ops     A complete app, used by the tests
 ```
 
-Imports point one way: `ui → server types → core → store → db`. `core` never imports `server`, `mcp` or `ui`. The only thing `store` takes from `core` is types.
+Imports point one way: `ui → server types → core → store → db`. `core` never imports `server`, `mcp` or `ui`. The only thing `store` takes from `core` is types. `cli` only uses `db`, and nothing imports it.
 
 ## Rules that keep it safe
 
@@ -46,6 +47,14 @@ Checks that must still be true when something is saved run in the same transacti
 
 - **Custom pages** run in the same page as the rest of the app, with the full access of whoever is signed in: they can call any API that person can. Review them like server code, and never load one from somewhere else.
 - **Actions and endpoints** can run any SQL their database user can.
+
+## The setup command
+
+- **Names, comments and choices in a database are untrusted.** In generated files they are only written by `cli/print.ts`, as string literals and comments. In the terminal they only appear through `` say`` ``, which takes out control characters.
+- **It only reads**, and never prints or repeats the database's address.
+- **It never replaces a file.** Everything is written with a flag that fails if the file exists.
+- **Guesses fail on the careful side.** What looks like a secret is left out, and what isn't known is said in a comment.
+- Publishing under another name only takes a change to `package.json`: generated projects use the name, version and command from there.
 
 ## Adding a feature
 

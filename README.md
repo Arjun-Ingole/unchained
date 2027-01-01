@@ -23,6 +23,22 @@ Development mode lets you pick who to be:
 
 A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve it and find it in the audit log. Delete `examples/ops/.data` to start over.
 
+## Start with your own database
+
+```sh
+bun run new ../my-tools
+```
+
+It asks for the address of a Postgres database, or takes it from `DATABASE_URL`, lets you choose tables and starts an app over them. Without a database it makes one up. You get a small project of your own, with one readable file per table.
+
+- It only reads your database. The address goes into `.env` and nowhere else.
+- Nobody can change data unless you say so, and the app only runs on your computer until you set up sign-in.
+- Columns that look like secrets are left out, and personal data is for admins only. This goes by the names, so check the files.
+- Tables need a primary key of one column.
+- In the new project, `bun run unchained add <table>` writes a file for another table. It never changes yours.
+
+`bun run new --help` lists the options for running it without questions.
+
 ## Define a tool
 
 ```ts
