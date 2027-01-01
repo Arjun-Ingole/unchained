@@ -163,7 +163,8 @@ function findWrites(
     !c.generated &&
     !automatic(c, pk) &&
     c.kind !== "json" &&
-    (isText(c) || c.kind !== "text" || c.type === "uuid");
+    // A link is picked from a list, whatever its key looks like.
+    (isText(c) || c.kind !== "text" || c.type === "uuid" || Object.hasOwn(d.links, c.name));
   const archive = findArchive(listed);
   const blocked = required.filter((c) => !listed.includes(c) || !byHand(c)).map((c) => c.name);
   const fields = listed.filter(byHand);

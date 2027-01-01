@@ -147,6 +147,12 @@ describe("a generated project type-checks, starts and shows", () => {
       const log = await p.file("resources/door-log.ts");
       expect(log).toContain("can't be changed here: only tables with transactions");
       expect(log).not.toMatch(/\b(create|edit):/);
+      const [course] = JSON.parse(p.pages.courses ?? "").rows;
+      const input = { course_id: course.id, student: "Zara Khan", seats: "1" };
+      const added = await (await p.editor())("/api/r/enrolments", {
+        ...{ input, reason: "Signed up at the desk" },
+      });
+      expect(added).toMatchObject({ status: 200 });
       expect(await change(p, "courses", "edit", { level: "it's hard" })).toMatchObject({
         level: "it's hard",
       });
