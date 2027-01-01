@@ -53,9 +53,11 @@ function Item({ call: c, named }: { call: UnsettledCall; named: boolean }) {
             {c.answered ? ": not saved here" : ": outcome unknown"}
           </p>
           <p className="text-ink-2">
-            {c.bare
-              ? "Its record or action is gone, or you don't have access to it. Check in the other service how it ended."
-              : c.note}
+            {!c.bare
+              ? c.note
+              : c.canSettle
+                ? "Nobody who may run this can look into it any more. Check in the other service how it ended."
+                : "You can't look into this. Someone who may run it has to say how it ended."}
           </p>
           <p className="text-ink-2">
             {c.actor ? `Started by ${c.actor.name}` : "Started"}{" "}

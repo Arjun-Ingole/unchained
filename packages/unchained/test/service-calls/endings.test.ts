@@ -178,6 +178,89 @@ describe("a call that nobody can look into any more", () => {
   });
 });
 
+describe("seeing a call gives no right to settle it", () => {
+  const lost = async (read: string[] = []) => {
+    await open((def) => {
+      const { orders } = def.resources;
+      if (orders) orders.read = [...orders.read, ...read];
+      return { ...def, admins: ["admin"] };
+    });
+    pay.mood = "drops";
+    await expect(t.act(t.sam, 1)).rejects.toMatchObject(UNKNOWN);
+  };
+  const settle = async (who: Human, done = false) =>
+    t.kernel.unsettled.settle(who, await idOf(1, t.aud), { done, reason: REASON });
+  const leave = async (...people: Human[]) => {
+    for (const h of people) {
+      await t.kernel.store.transaction((tx) => t.kernel.store.people.activate(tx, h.id, false));
+    }
+  };
+
+  test("while someone who may run it can, whether or not an auditor sees the record", async () => {
+    for (const read of [[], ["auditor", "admin"]]) {
+      await lost(read);
+      const admin = await t.as("admin");
+      for (const who of [t.aud, admin]) {
+        expect(await t.waiting(1, who)).toMatchObject({ canSettle: false, canRetry: false });
+        for (const done of [true, false]) {
+          await expect(settle(who, done)).rejects.toMatchObject({ code: "forbidden" });
+        }
+        const retry = t.kernel.unsettled.retry(who, await idOf(1, who));
+        await expect(retry).rejects.toMatchObject({ code: "forbidden" });
+      }
+      expect(pay.seen).toHaveLength(1);
+      expect(await t.kinds(1)).toEqual(["started", "unknown"]);
+      pay.seen.length = 0;
+      await settle(t.sam);
+    }
+  });
+
+  test("until nobody active has the role, and then only to say how it ended", async () => {
+    for (const read of [[], ["auditor"]]) {
+      await lost(read);
+      await leave(t.sam);
+      // A manager may run it too.
+      await expect(settle(t.aud)).rejects.toMatchObject({ code: "forbidden" });
+      await leave(t.mia);
+      expect(await t.waiting(1, t.aud)).toMatchObject({ canSettle: true, canRetry: false });
+      const retry = t.kernel.unsettled.retry(t.aud, await idOf(1, t.aud));
+      await expect(retry).rejects.toMatchObject({ code: read.length ? "forbidden" : "conflict" });
+      // Someone gets the role back, so it is up to them again.
+      const ben = await t.as("support", "ben@shop.test");
+      await expect(settle(t.aud)).rejects.toMatchObject({ code: "forbidden" });
+      await leave(ben);
+      await settle(t.aud);
+      expect(await t.waiting(1, t.aud)).toBeUndefined();
+    }
+  });
+
+  test("until its record is outside the rows of everyone who may run it", async () => {
+    await lost();
+    await t.company.write((tx) => tx.query("UPDATE orders SET region = 'south' WHERE id = 1"));
+    expect(await t.waiting(1, t.sam)).toBeUndefined();
+    // Managers see every region.
+    await expect(settle(t.aud)).rejects.toMatchObject({ code: "forbidden" });
+    await leave(t.mia);
+    await settle(t.aud, true);
+    expect((await t.story(1)).at(-1)).toMatchObject({ kind: "succeeded" });
+  });
+
+  test("also for a custom page's endpoint", async () => {
+    await open((def) => ({ ...def, admins: ["admin"] }));
+    pay.mood = "drops";
+    const input = { email: "jo@example.test", cents: 500 };
+    const call = t.kernel.endpoints.call(t.sam, "send_voucher", { input, reason: REASON });
+    await expect(call).rejects.toMatchObject(UNKNOWN);
+    const end = async () =>
+      t.kernel.unsettled.settle(t.aud, await idOf("send_voucher", t.aud), {
+        ...{ done: false, reason: REASON },
+      });
+    await expect(end()).rejects.toMatchObject({ code: "forbidden" });
+    await leave(t.sam, t.mia);
+    await end();
+  });
+});
+
 describe("a server that was paused just before sending", () => {
   /** Another server gives up on the call and someone says it wasn't done, all during the pause. */
   const takeOver = async () => {
