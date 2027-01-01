@@ -1,4 +1,5 @@
 import { Params } from "../db/dialect.ts";
+import type { Tx } from "../db/types.ts";
 import { auditActor } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
 import type { Access } from "./access.ts";
@@ -9,8 +10,9 @@ import { AppError } from "./errors.ts";
 import { type ExportFile, type ExportFormat, MAX_EXPORT, toFile } from "./export.ts";
 import { needsPeer, parseReason } from "./input.ts";
 import { type Links, textOf } from "./links.ts";
-import { orderSql, type Selection, type Sorting, whereSql } from "./query.ts";
-import { at, type Rows } from "./rows.ts";
+import { inOrder, type Sorting, sortOf } from "./order.ts";
+import { type Selection, whereSql } from "./query.ts";
+import type { Rows } from "./rows.ts";
 
 export interface ListQuery extends Selection, Sorting {
   offset?: number;
@@ -49,10 +51,19 @@ export class Records {
   private async select(actor: Actor, r: Resource, q: ListQuery, limit: number, offset = 0) {
     const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, r, q, params);
-    const order = orderSql(r, q);
+    const sort = sortOf(r, q);
     if (where === null) return [];
-    const tail = `${where} ${order} LIMIT ${limit} OFFSET ${offset}`;
-    return this.rows.guard(() => r.reader.read((tx) => this.rows.select(tx, r, tail, params)));
+    return this.rows.guard(() =>
+      r.reader.read((tx) =>
+        inOrder(
+          r,
+          sort,
+          { limit, offset },
+          (more, tail) => this.rows.select(tx, r, `${where}${more} ${tail}`, params),
+          (more) => this.rows.count(tx, r, where + more, params),
+        ),
+      ),
+    );
   }
 
   /** Counts up to a limit, so a huge table costs no more than a small one. */
@@ -65,16 +76,9 @@ export class Records {
     const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, r, q, params);
     if (where === null) return { count: 0, more: false };
-    const [found] = await this.rows.guard(() =>
-      r.reader.read((tx) =>
-        tx.query<{ n: number | string }>(
-          `SELECT count(*) AS n FROM
-             (SELECT 1 FROM ${r.tableSql} b WHERE ${where} LIMIT ${MAX_COUNT + 1}) t`,
-          params.values,
-        ),
-      ),
+    const n = await this.rows.guard(() =>
+      r.reader.read((tx) => this.rows.count(tx, r, where, params, MAX_COUNT + 1)),
     );
-    const n = Number(found?.n ?? 0);
     return { count: Math.min(n, MAX_COUNT), more: n > MAX_COUNT };
   }
 
@@ -103,14 +107,16 @@ export class Records {
     const where = whereSql(this.rows, actor, searchable, { search }, params);
     if (where === null) return [];
     const key = textOf(r, r.pk.name);
+    const read = (tx: Tx) => (more: string, tail: string) =>
+      tx.query<{ id: string; title: string }>(
+        `SELECT ${key} AS id, COALESCE(${textOf(r, r.title)}, ${key}) AS title
+         FROM ${r.tableSql} b WHERE ${where}${more} ${tail}`,
+        params.values,
+      );
+    const sort = sortOf(r, { sort: r.title, dir: "asc" });
     const found = await this.rows.guard(() =>
       r.reader.read((tx) =>
-        tx.query<{ id: string; title: string }>(
-          `SELECT ${key} AS id, COALESCE(${textOf(r, r.title)}, ${key}) AS title
-           FROM ${r.tableSql} b WHERE ${where}
-           ORDER BY ${r.dialect.order(at(r, r.title), "ASC")}, ${at(r, r.pk.name)} LIMIT ${MAX_CHOICES}`,
-          params.values,
-        ),
+        inOrder(r, sort, { limit: MAX_CHOICES, offset: 0 }, read(tx), async () => 0),
       ),
     );
     await this.logAgentRead(actor, r, { search }, `Listed ${found.length} records`);

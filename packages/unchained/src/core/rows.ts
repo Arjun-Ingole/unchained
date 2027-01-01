@@ -112,6 +112,16 @@ export class Rows {
     return rows.map((row) => ({ ...row, $version: this.sign(`${r.name}\n${row.$version}`) }));
   }
 
+  /** Counts what matches. With a limit, it stops there. */
+  async count(tx: Tx, r: Resource, where: string, params: Params, limit?: number) {
+    const some = limit ? ` LIMIT ${limit}` : "";
+    const [found] = await tx.query<{ n: number | string }>(
+      `SELECT count(*) AS n FROM (SELECT 1 FROM ${r.tableSql} b WHERE ${where}${some}) t`,
+      params.values,
+    );
+    return Number(found?.n ?? 0);
+  }
+
   view(actor: Actor, r: Resource, row: Row, reveal: boolean): RecordView {
     const values: Row = {};
     for (const c of r.cols) {

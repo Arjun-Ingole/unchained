@@ -71,8 +71,24 @@ The same tests run on every database in the table above. These hold on all of th
 - If a statement in an action fails, the whole action is undone, even if the code catches the error.
 - Errors shown or logged by Unchained don't contain the values of a statement.
 
-## What differs
+## Large tables
 
+A list reads 50 rows and is as fast as its indexes. Measured on tables of 500,000 rows, on one computer:
+
+| What | Time | What helps |
+| --- | --- | --- |
+| A page in the order of an indexed column, either way, also if values are missing | 1 to 3 ms | An ordinary index on that column. No `DESC` or `NULLS LAST` needed |
+| A page in the order of a column without an index | 20 to 180 ms, and grows with the table | An index. Otherwise set `sort` to a column that has one |
+| The number of records | 1 ms | Counting stops at 1,000 |
+| Search or "contains" that finds a lot | 1 to 2 ms | |
+| Search or "contains" that finds little or nothing | 60 to 760 ms, and grows with the table | On Postgres, a trigram index: `CREATE EXTENSION pg_trgm; CREATE INDEX ON orders USING gin (number gin_trgm_ops)`. Elsewhere there is nothing like it, so keep `search` to short columns |
+| "Is", "before" and "after" on an indexed column | 1 to 2 ms | An index |
+| Filters on a column without an index | 45 to 190 ms, and grows with the table | An index |
+| The 10,000th page | up to 550 ms | Filter instead: every row before the page is read |
+
+Statements stop after 10 seconds, except on SQLite. Lists, counts and exports can use a read `replica`.
+
+## What differs
 ### In SQL you write yourself
 
 The `sql` tag sends your SQL as it is, so write it for the database it runs on. Lists and objects can only be bound on Postgres. Elsewhere, use `JSON.stringify()` and `json_each()` or `JSON_TABLE()`.

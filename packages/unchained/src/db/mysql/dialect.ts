@@ -33,6 +33,7 @@ export const mysqlDialect: Dialect = {
   isEmpty: values.isEmpty,
   text: values.text,
   order: (expression, direction) => `${expression} IS NULL, ${expression} ${direction}`,
+  nullsLast: (direction) => direction === "DESC",
 
   bucket: (col, c, interval) =>
     `CASE WHEN ${values.isEmpty(col, c)} THEN NULL ELSE ${PERIOD[interval](col)} END`,

@@ -4,6 +4,7 @@ import type { Row, Tx } from "./types.ts";
 
 export type Interval = "day" | "week" | "month";
 export type Operator = "<" | "<=" | ">" | ">=";
+export type Direction = "ASC" | "DESC";
 export type Measure = "sum" | "avg" | "min" | "max";
 
 /** A read of whole rows. The table is always called `b`. */
@@ -67,8 +68,10 @@ export interface Dialect {
   isEmpty(col: string, c: ColumnInfo): string;
   /** The value as the text people see and links use. */
   text(col: string, c: ColumnInfo): string;
-  /** A term for ORDER BY that puts missing values last in both directions. */
-  order(expression: string, direction: "ASC" | "DESC"): string;
+  /** A term for ORDER BY that puts missing values last, whether or not an index can help. */
+  order(expression: string, direction: Direction): string;
+  /** Whether plain ORDER BY puts missing values last in this direction. That can use an index. */
+  nullsLast(direction: Direction): boolean;
 
   /** The first day of the period a date is in, in UTC, as YYYY-MM-DD. Weeks start on Monday. */
   bucket(col: string, c: ColumnInfo, interval: Interval): string;

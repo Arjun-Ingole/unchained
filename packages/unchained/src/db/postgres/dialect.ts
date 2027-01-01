@@ -36,6 +36,7 @@ export const postgresDialect: Dialect = {
   isEmpty: values.isEmpty,
   text: values.text,
   order: (expression, direction) => `${expression} ${direction} NULLS LAST`,
+  nullsLast: (direction) => direction === "ASC",
 
   bucket(col, c, interval) {
     const utc = c.type === "timestamp with time zone" ? " AT TIME ZONE 'UTC'" : "::timestamp";
@@ -52,9 +53,11 @@ export const postgresDialect: Dialect = {
     const list = columns.map(
       (c) => `${values.selected(`b.${ident(c.name)}`, c)} AS ${ident(c.name)}`,
     );
+    // The innermost part picks the rows, so versions are only computed for those.
     const rows = await tx.query<{ j: string }>(
       `SELECT row_to_json(t)::text AS j FROM
-         (SELECT ${DIGEST} AS "$version", ${list.join(", ")} FROM ${table} b WHERE ${tail}) t`,
+         (SELECT ${DIGEST} AS "$version", ${list.join(", ")}
+          FROM (SELECT b.* FROM ${table} b WHERE ${tail}) b) t`,
       params.values,
     );
     return rows.map((x) => JSON.parse(x.j) as Row);

@@ -47,6 +47,7 @@ export const sqliteDialect: Dialect = {
   isEmpty: values.isEmpty,
   text: values.text,
   order: (expression, direction) => `${expression} ${direction} NULLS LAST`,
+  nullsLast: (direction) => direction === "DESC",
 
   bucket: (col, _, interval) => PERIOD[interval](values.dateOf(col)),
   measure: (measure, col) => (measure === "avg" ? `round(avg(${col}), 6)` : `${measure}(${col})`),

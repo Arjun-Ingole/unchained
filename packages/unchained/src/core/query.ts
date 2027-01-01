@@ -11,10 +11,6 @@ export interface Selection {
   search?: string;
   filters?: Filters;
 }
-export interface Sorting {
-  sort?: string;
-  dir?: "asc" | "desc";
-}
 
 const MAX_VALUES = 100;
 const MAX_LENGTH = 1000;
@@ -55,12 +51,6 @@ export function whereSql(
 }
 
 export const searchTerm = (q: Selection) => q.search?.trim().slice(0, 200) ?? "";
-
-export function orderSql(r: Resource, q: Sorting): string {
-  const sort = q.sort ? open(r, q.sort).name : (r.sort?.column ?? r.pk.name);
-  const dir = (q.sort ? q.dir : r.sort?.direction) === "desc" ? "DESC" : "ASC";
-  return `ORDER BY ${r.dialect.order(at(r, sort), dir)}, ${at(r, r.pk.name)}`;
-}
 
 function conditionSql(r: Resource, c: Column, condition: Condition, params: Params): string[] {
   const d = r.dialect;

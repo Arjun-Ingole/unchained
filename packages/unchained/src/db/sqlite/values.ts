@@ -73,6 +73,18 @@ const isDate = (col: string) =>
   `(typeof(${col}) = 'text' AND ${col} GLOB '${DATE}' AND date(${col}) IS NOT NULL)`;
 const isDated = (c: ColumnInfo) => c.kind === "date" || c.kind === "datetime";
 
+/**
+ * Narrows a comparison down to about the right days, which an index can do: dates written as text
+ * sort by day. A day's margin leaves room for values written in another time zone.
+ */
+function near(col: string, operator: Operator, date: string, params: Params): string {
+  const day = (by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString();
+  // Years outside 0 to 9999 are written differently.
+  const edge = operator.startsWith(">") ? day(-1) : day(2);
+  if (!/^\d{4}-/.test(edge)) return "true";
+  return `${col} ${operator.startsWith(">") ? ">=" : "<"} ${params.add(edge.slice(0, 10))}`;
+}
+
 /** Every way the same moment is commonly written, so that looking one up can use an index. */
 function spellings(raw: string): string[] {
   const { date, time, fraction } = check.moment(raw);
@@ -112,12 +124,15 @@ export function compare(
   raw: string,
   params: Params,
 ): string {
-  if (c.kind === "date") {
-    return `(${isDate(col)} AND substr(${col}, 1, 10) ${operator} ${params.add(typed(c, raw))})`;
-  }
-  if (c.kind === "datetime") {
+  if (isDated(c)) {
+    const about = near(col, operator, check.moment(raw).date, params);
+    if (c.kind === "date") {
+      const day = params.add(typed(c, raw));
+      return `(${about} AND ${isDate(col)} AND substr(${col}, 1, 10) ${operator} ${day})`;
+    }
     const at = (x: string) => `strftime('%Y-%m-%d %H:%M:%f', ${x})`;
-    return `(${isDate(col)} AND ${at(col)} ${operator} ${at(params.add(typed(c, raw)))})`;
+    const moment = at(params.add(typed(c, raw)));
+    return `(${about} AND ${isDate(col)} AND ${at(col)} ${operator} ${moment})`;
   }
   // Text in a number column is larger than any number.
   return `(${col} ${operator} ${params.add(typed(c, raw))} AND typeof(${col}) <> 'text')`;
