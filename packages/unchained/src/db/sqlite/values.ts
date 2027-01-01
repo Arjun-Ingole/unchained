@@ -135,8 +135,8 @@ export function compare(
     const moment = at(params.add(typed(c, raw)));
     return `(${about} AND ${isDate(col)} AND ${at(col)} ${operator} ${moment})`;
   }
-  // Text in a number column is larger than any number.
-  return `(${col} ${operator} ${params.add(typed(c, raw))} AND typeof(${col}) <> 'text')`;
+  // Text and bytes in a number column are larger than any number.
+  return `(${col} ${operator} ${params.add(typed(c, raw))} AND typeof(${col}) IN ('integer', 'real'))`;
 }
 
 /** The value as the text people see, which only equals the same text. */

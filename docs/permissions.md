@@ -45,7 +45,7 @@ scope: (person): Scope => {
 
 - It applies everywhere: lists, search, charts, exports, imports, links, changes, approvals and agents. A shared [saved view](resources.md#saved-views) shows each person their own rows.
 - **Conditions** are those of a [filter](dashboards.md#filters), without `contains`: `is`, `not`, `in`, `gt`, `gte`, `lt`, `lte`, `empty` and `filled`. All in one object must hold. With a list of objects, one of them is enough.
-- **`not` includes records without a value.** To leave those out, add `filled: true`.
+- **`not` leaves out exactly what `is` lets in.** So `not: "north"` lets `North` through, even in a column that ignores letter case, and records without a value too. To leave those out, add `filled: true`. Prefer to name what people may see.
 - **A missing value matches nothing.** `{ region: undefined }`, `{}` as a condition and an empty `in` never show more than you meant. What can't be understood, such as a price below "cheap", is an error.
 - You get the person's `id`, `email`, `name` and `roles`. For "only their own", compare a column: `{ owner_email: person.email }`.
 - New records get plain values by themselves, unless there are several ways to be inside. A new record or an edit that would end up outside is undone. Your own actions can move a record out.

@@ -33,6 +33,7 @@ describe("SQLite", () => {
         (2, 'number', 5, 1, '2026-01-02', '2026-01-02T03:04:05Z', 1767323045001, '7'),
         (3, 'net', '5abc', 0, 2460000, '2026-01-02 03:04:05.1234567', NULL, x'37'),
         (4, 'plain', NULL, NULL, NULL, '2026-01-02 03:04:05', NULL, NULL);
+      UPDATE odds SET any_number = x'39' WHERE id = 4;
       CREATE TABLE notes (odd INTEGER REFERENCES odds, body text);
       CREATE VIEW many AS SELECT * FROM odds;
       CREATE TABLE stops (id INTEGER PRIMARY KEY, name text);
@@ -75,6 +76,8 @@ describe("SQLite", () => {
     expect(await list({ n: "5" })).toEqual(["2"]);
     expect(await list({ n: "0" })).toEqual([]);
     expect(await list({ n: { gt: "1" } })).toEqual(["2"]);
+    // To SQLite, bytes are larger than any number.
+    expect(await list({ any_number: { gt: "1" } })).toEqual([]);
     expect(await list({ flag: "true" })).toEqual(["2"]);
     // Record 3 holds the byte that the text "7" is made of.
     expect((await read(3)).loose).toBe("37");

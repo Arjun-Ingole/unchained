@@ -9,7 +9,7 @@ export type ScopeValue = string | number | boolean;
 /** What a column has to be. Several operators must all hold. */
 export interface ScopeCondition {
   is?: ScopeValue;
-  /** Anything else, also no value at all. */
+  /** Anything but exactly this, also no value at all: not "north" lets "North" through. */
   not?: ScopeValue;
   in?: ScopeValue[];
   gt?: ScopeValue;
@@ -94,11 +94,12 @@ function textOf(c: Column, op: ScopeOperator, raw: unknown, wrong: (why: string)
     if (c.kind === "date") return date(text);
     if (c.kind === "datetime") return canonical(text);
   } catch {
-    throw wrong(`can't be ${JSON.stringify(text)}, because it is ${c.type}`);
+    // Without the value, because this ends up in the log, and it can be about a person.
+    throw wrong(`has a value that doesn't fit, because it is ${c.type}`);
   }
   // Where there is no such choice, everything would be something else.
   if (op === "not" && c.options && !c.options.includes(text)) {
-    throw wrong(`excludes ${JSON.stringify(text)}, which isn't one of its choices`);
+    throw wrong("excludes something that isn't one of its choices");
   }
   return text;
 }
@@ -160,8 +161,11 @@ function holds({ column: c, op, values }: Limit, row: Row): Verdict {
 type Order = number | "different" | null;
 const differs = (x: Order): Verdict => (x === null ? null : x !== 0);
 
-/** Types whose text is equal only when it is the same. Others, such as uuid, have more spellings. */
-const EXACT = /^(text|varchar|character varying|tinytext|mediumtext|longtext)\b/i;
+/**
+ * Types whose text is equal only when it is the same, whatever their own collation says. The SQL of
+ * every dialect sees to that. Others can write one value in several ways, or aren't known here.
+ */
+const EXACT = /^(text|citext|n?varchar|character varying|tinytext|mediumtext|longtext)\b/i;
 
 function compare(c: Column, a: string, b: string): Order {
   if (a === b) return 0;
