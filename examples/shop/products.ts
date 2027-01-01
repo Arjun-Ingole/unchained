@@ -65,7 +65,7 @@ export const stockMovements = resource({
   label: "Stock movements",
   group: "Catalogue",
   table: "stock_movements",
-  title: "id",
+  title: ["product_id", "cause"],
   columns: ["product_id", "change", "cause", "made_by", "created_at"],
   links: { product_id: "products" },
   sort: { column: "created_at", direction: "desc" },

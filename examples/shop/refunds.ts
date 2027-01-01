@@ -67,10 +67,11 @@ export const refunds = resource({
   group: "Sales",
   description: "Money that went back to customers.",
   table: "refunds",
-  title: "payment_refund_id",
-  columns: ["payment_refund_id", "order_id", "amount", "cause", "requested_by", "created_at"],
+  // Its number at the payment service means nothing to anyone here.
+  title: (refund, links) => `$${refund.amount} for ${links.order_id}`,
+  columns: ["order_id", "amount", "cause", "payment_refund_id", "requested_by", "created_at"],
   display: {
-    payment_refund_id: { label: "Refund", help: "Its number at the payment service" },
+    payment_refund_id: { label: "Payment number", help: "Its number at the payment service" },
     amount: { format: { currency: "USD" } },
   },
   links: { order_id: "orders" },

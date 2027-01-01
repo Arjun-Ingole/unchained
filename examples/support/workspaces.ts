@@ -3,6 +3,7 @@ import { z } from "zod";
 
 /** More credit than this many dollars in total needs a second person. */
 const CREDIT_LIMIT = 100;
+const FEATURES = ["new_editor", "audit_export", "single_sign_on", "api_v2"] as const;
 
 export const workspaces = resource({
   label: "Workspaces",
@@ -56,9 +57,7 @@ export const workspaces = resource({
       access: ["support"],
       agents: "propose",
       bulk: true,
-      input: z.object({
-        feature: z.enum(["new_editor", "audit_export", "single_sign_on", "api_v2"]),
-      }),
+      input: z.object({ feature: z.enum(FEATURES) }),
       run: async ({ record, input, sql }) => {
         await sql`INSERT INTO workspace_features (workspace_id, feature, enabled)
                   VALUES (${record.id}, ${input.feature}, true)
@@ -73,8 +72,9 @@ export const features = resource({
   group: "Accounts",
   description: "Features that were switched on or off for one workspace.",
   table: "workspace_features",
-  title: "feature",
+  title: ["feature", "workspace_id"],
   columns: ["feature", "workspace_id", "enabled", "changed_at"],
+  choices: { feature: [...FEATURES] },
   links: { workspace_id: "workspaces" },
   search: ["feature"],
   sort: { column: "changed_at", direction: "desc" },
