@@ -62,6 +62,7 @@ Never give it `FILE` or `SUPER`: `SELECT … INTO OUTFILE` writes a file even in
 The same tests run on every database in the table above. These hold on all of them:
 
 - Values are bound parameters, also in the `sql` tag of actions and endpoints.
+- A date and time is stored in UTC, and shown and entered in the time zone of whoever looks at it. A column whose type has no time zone counts as UTC. A date without a time is the same day for everyone.
 - Reads run in a transaction in which the database itself refuses to write.
 - A change locks the record, checks that it is still the version the person saw, and is saved as a whole or not at all.
 - Two texts are equal only if they are identical. A scope of `north` doesn't match `North`, `nörth` or `north` with a space behind it, even if the column's collation says they are equal. The same goes for keys, filters and groups.
@@ -80,12 +81,13 @@ MySQL and SQLite return large whole numbers as text, and smaller ones as numbers
 
 ### Postgres
 
-- A `timestamp` without a time zone is shown and saved without one. Prefer `timestamptz`.
+- **A `timestamp` without a time zone counts as UTC**, because it doesn't say which zone it is in. That is what Prisma, Drizzle and Rails store. If your app stores local time in such a column, it is shown hours off: use `timestamptz` instead.
+- **Every transaction runs in UTC**, whatever the server's own time zone. So `now()` fills a `timestamp` correctly, and `::date` in your own SQL gives the day in UTC.
 
 ### MySQL and MariaDB
 
 - **Changes need InnoDB.** MyISAM and other engines without transactions can only be read. Views can't be changed either.
-- **`DATETIME` counts as UTC**, because it has no time zone of its own. `TIMESTAMP` is always exact.
+- **`DATETIME` counts as UTC**, like every type without a time zone. `TIMESTAMP` is always exact.
 - **`TINYINT(1)` and `BIT(1)` are yes or no**, where anything but zero is yes. Use `TINYINT` for small numbers.
 - **Zero dates** such as `0000-00-00` are shown as empty and can't be entered. Existing ones stay until someone changes that field.
 - **Binary columns** are shown and entered as hexadecimal digits. This includes `BINARY(16)` keys.

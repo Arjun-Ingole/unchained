@@ -10,6 +10,13 @@ const dayThisYear = new Intl.DateTimeFormat(undefined, { day: "numeric", month: 
 
 export const time = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
+const shown = (date: Date, format: Intl.DateTimeFormat, otherwise: string) =>
+  Number.isNaN(date.getTime()) ? otherwise : format.format(date);
+/** A moment in local time, or the text itself when it isn't one, such as "infinity". */
+export const moment = (text: string, format = time) => shown(new Date(text), format, text);
+/** A date without a time, which is the same day everywhere. */
+export const calendarDay = (text: string) => shown(new Date(`${text}T00:00:00`), day, text);
+
 /** "just now", "5m ago", "3h ago", then a date, with the year only when it isn't this one. */
 export function relative(at: string | Date, now = Date.now()): string {
   const date = new Date(at);

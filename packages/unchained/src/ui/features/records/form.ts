@@ -18,7 +18,8 @@ export function toLocal(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
   const date = `${String(d.getFullYear()).padStart(4, "0")}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-  return `${date}T${two(d.getHours())}:${two(d.getMinutes())}`;
+  const seconds = d.getSeconds() ? `:${two(d.getSeconds())}` : "";
+  return `${date}T${two(d.getHours())}:${two(d.getMinutes())}${seconds}`;
 }
 export const fromLocal = (local: string) => new Date(local).toISOString();
 

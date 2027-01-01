@@ -4,8 +4,12 @@ import { databaseError } from "./errors.ts";
 
 export type Query = (text: string, params: unknown[]) => Promise<unknown[]>;
 
-/** One statement, because every extra one costs a round trip on every read and write. */
+/**
+ * One statement, because every extra one costs a round trip on every read and write. In UTC,
+ * now() also fills a timestamp without a time zone with what we read it as.
+ */
 const PREPARE = `SELECT set_config('transaction_read_only', $1, true),
+  set_config('TimeZone', 'UTC', true),
   set_config('statement_timeout', '10s', true), set_config('lock_timeout', '3s', true)`;
 
 /** Runs `fn` in a transaction that `begin` starts, whichever client that belongs to. */

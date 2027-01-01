@@ -1,4 +1,4 @@
-import { day, digits, time } from "../lib/format.ts";
+import { calendarDay, day, digits, moment, time } from "../lib/format.ts";
 import type { Column } from "../lib/types.ts";
 import { Status } from "./status.tsx";
 
@@ -28,11 +28,11 @@ export function Value({
     case "boolean":
       return <>{value === true || s === "true" ? "Yes" : "No"}</>;
     case "date":
-      return <span className="tabular-nums">{day.format(new Date(`${s}T00:00:00`))}</span>;
+      return <span className="tabular-nums">{calendarDay(s)}</span>;
     case "datetime":
       return (
-        <time dateTime={s} title={time.format(new Date(s))} className="tabular-nums">
-          {(exact ? time : day).format(new Date(s))}
+        <time dateTime={s} title={moment(s)} className="tabular-nums">
+          {moment(s, exact ? time : day)}
         </time>
       );
     case "number":

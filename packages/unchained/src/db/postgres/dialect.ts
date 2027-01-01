@@ -1,13 +1,11 @@
-import { type Dialect, likePattern } from "../dialect.ts";
+import { type Dialect, Params } from "../dialect.ts";
 import type { ColumnInfo } from "../inspect.ts";
 import type { Row } from "../types.ts";
 import { postgresRights } from "./rights.ts";
 import { postgresTables } from "./tables.ts";
+import * as values from "./values.ts";
 
-const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
-
-/** 64-bit and decimal numbers travel as text: JSON numbers would lose precision. */
-const exact = (c: ColumnInfo) => (/^(bigint|numeric)/.test(c.type) ? "::text" : "");
+const { ident } = values;
 
 const DIGEST = "encode(sha256(convert_to(row_to_json(b)::text, 'UTF8')), 'hex')";
 
@@ -19,10 +17,6 @@ const keyType = (c: ColumnInfo) =>
       ? "text"
       : c.type;
 
-/**
- * Values travel as text and Postgres converts them, so it is also what refuses a wrong format.
- * A type has no length here: a cast to varchar(3) would silently cut values.
- */
 export const postgresDialect: Dialect = {
   name: "postgres",
   ident,
@@ -33,17 +27,14 @@ export const postgresDialect: Dialect = {
   rights: postgresRights,
   keyType,
 
-  value: (c, text, params) => `${params.add(text)}::text::${c.type}`,
-  equals: (col, c, text, params) => `${col} = ${params.add(text)}::text::${c.type}`,
-  // One parameter, however many there are.
-  among: (col, c, texts, params) => `${col} = ANY(ARRAY(SELECT
-    jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb)::${c.type}))`,
+  value: values.value,
+  equals: (col, c, text, params) => `${col} = ${values.value(c, text, params)}`,
+  among: values.among,
   compare: (col, c, operator, text, params) =>
-    `${col} ${operator} ${params.add(text)}::text::${c.type}`,
-  contains: (col, _, term, params) =>
-    `${col}::text ILIKE ${params.add(likePattern(term))}::text ESCAPE '!'`,
-  isEmpty: (col, c) => (c.kind === "text" ? `COALESCE(${col}::text, '') = ''` : `${col} IS NULL`),
-  text: (col) => `${col}::text`,
+    `${col} ${operator} ${values.value(c, text, params)}`,
+  contains: values.contains,
+  isEmpty: values.isEmpty,
+  text: values.text,
   order: (expression, direction) => `${expression} ${direction} NULLS LAST`,
 
   bucket(col, c, interval) {
@@ -58,7 +49,9 @@ export const postgresDialect: Dialect = {
   cast: (expression) => `${expression}::text`,
 
   async select(tx, { table, columns, tail, params }) {
-    const list = columns.map((c) => `b.${ident(c.name)}${exact(c)} AS ${ident(c.name)}`);
+    const list = columns.map(
+      (c) => `${values.selected(`b.${ident(c.name)}`, c)} AS ${ident(c.name)}`,
+    );
     const rows = await tx.query<{ j: string }>(
       `SELECT row_to_json(t)::text AS j FROM
          (SELECT ${DIGEST} AS "$version", ${list.join(", ")} FROM ${table} b WHERE ${tail}) t`,
@@ -69,14 +62,14 @@ export const postgresDialect: Dialect = {
   async lock(tx, table, where, params) {
     await tx.query(`SELECT 1 FROM ${table} b WHERE ${where} FOR UPDATE`, params.values);
   },
-  async insert(tx, { table, key, values }) {
-    const params: unknown[] = values.map((v) => v.text);
-    const names = values.map((v) => ident(v.column.name)).join(", ");
-    const given = values.map((v, i) => `$${i + 1}::text::${v.column.type}`).join(", ");
+  async insert(tx, { table, key, values: given }) {
+    const params = new Params(postgresDialect);
+    const names = given.map((v) => ident(v.column.name)).join(", ");
+    const list = given.map((v) => values.value(v.column, v.text, params)).join(", ");
     const [added] = await tx.query<{ id: string }>(
-      `INSERT INTO ${table} AS b ${values.length ? `(${names}) VALUES (${given})` : "DEFAULT VALUES"}
-       RETURNING b.${ident(key.name)}::text AS id`,
-      params,
+      `INSERT INTO ${table} AS b ${given.length ? `(${names}) VALUES (${list})` : "DEFAULT VALUES"}
+       RETURNING ${values.text(`b.${ident(key.name)}`, key)} AS id`,
+      params.values,
     );
     return added?.id ?? null;
   },

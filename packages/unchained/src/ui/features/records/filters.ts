@@ -4,7 +4,7 @@ import {
   OPERATORS_BY_KIND,
   type Operator,
 } from "../../../core/filters.ts";
-import { day, digits, time, words } from "../../lib/format.ts";
+import { calendarDay, digits, moment, words } from "../../lib/format.ts";
 import type { Column } from "../../lib/types.ts";
 
 /** One chip: a single condition on a column. */
@@ -65,17 +65,12 @@ function shown(c: Column | undefined, value: string, titles: Titles): string {
     case "number":
       return digits(value);
     case "date":
-      return valid(`${value}T00:00:00`, (d) => day.format(d), value);
+      return calendarDay(value);
     case "datetime":
-      return valid(value, (d) => time.format(d), value);
+      return moment(value);
     default:
       return `“${value}”`;
   }
-}
-/** An address can hold anything, so a broken date is shown as it is. */
-function valid(text: string, format: (d: Date) => string, otherwise: string) {
-  const date = new Date(text);
-  return Number.isNaN(date.getTime()) ? otherwise : format(date);
 }
 
 /** For a column this person can't filter by, which an address may still mention. */

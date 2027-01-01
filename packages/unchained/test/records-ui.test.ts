@@ -123,6 +123,29 @@ describe("forms", () => {
     expect(startValues(fields, { name: "••••••" }, columns).name).toBe("");
   });
   test("times are shown in local time and sent with their zone", () => {
+    const seen = [field({ name: "seen", type: "datetime" })];
+    // Read from a column without a time zone, where it counts as UTC.
+    const record = { seen: "2026-07-01T00:01:07+00:00" };
+    const zones = {
+      "America/New_York": ["2026-06-30T20:01:07", "2026-06-30T20:09"],
+      "Asia/Kolkata": ["2026-07-01T05:31:07", "2026-07-01T05:39"],
+      "Pacific/Chatham": ["2026-07-01T12:46:07", "2026-07-01T12:54"],
+      UTC: ["2026-07-01T00:01:07", "2026-07-01T00:09"],
+    };
+    const before = process.env.TZ;
+    try {
+      for (const [zone, [shown, typed]] of Object.entries(zones)) {
+        process.env.TZ = zone;
+        const start = startValues(seen, record);
+        expect(start.seen).toBe(shown);
+        expect(toInput(seen, start, start, "edit")).toEqual({});
+        const sent = toInput(seen, { seen: typed as string }, start, "edit");
+        expect(sent).toEqual({ seen: "2026-07-01T00:09:00.000Z" });
+      }
+    } finally {
+      if (before === undefined) delete process.env.TZ;
+      else process.env.TZ = before;
+    }
     const at = "2027-03-04T05:06:00.000Z";
     expect(fromLocal(toLocal(at))).toBe(at);
     expect(toLocal("nonsense")).toBe("");
