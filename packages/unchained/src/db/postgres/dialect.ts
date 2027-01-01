@@ -1,6 +1,7 @@
 import { type Dialect, likePattern } from "../dialect.ts";
 import type { ColumnInfo } from "../inspect.ts";
 import type { Row } from "../types.ts";
+import { postgresRights } from "./rights.ts";
 import { postgresTables } from "./tables.ts";
 
 const ident = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -29,6 +30,7 @@ export const postgresDialect: Dialect = {
   tables: (tx, only) => postgresTables(tx, only?.map(ident).join(".")),
   // Every table takes part in transactions and can return the key of a new row.
   refuses: async () => null,
+  rights: postgresRights,
   keyType,
 
   value: (c, text, params) => `${params.add(text)}::text::${c.type}`,

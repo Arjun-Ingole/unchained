@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { database } from "../../src/index.ts";
+import { readRights } from "../../src/db/rights.ts";
+import { database, readSchema } from "../../src/index.ts";
 import { app } from "./app.ts";
 import { everyDatabase } from "./databases.ts";
 
@@ -19,6 +20,44 @@ const GRANTS = {
 
 everyDatabase(
   (target) => {
+    test("what a user may do is known without trying it", async () => {
+      const isPostgres = target.tables === "postgres";
+      const user = `asked_${crypto.randomUUID().slice(0, 8)}`;
+      const role = `${user}_role`;
+      const admin = (sql: string) => target.db.write((tx) => tx.query(sql));
+      await admin(
+        `CREATE ${isPostgres ? "ROLE" : "USER"} ${user} ${isPostgres ? "LOGIN PASSWORD" : "IDENTIFIED BY"} 'made-up'`,
+      );
+      await admin(`CREATE ROLE ${role}`);
+      await admin(`GRANT SELECT ON parcels TO ${user}`);
+      const url = new URL(target.url);
+      url.username = user;
+      url.password = "made-up";
+      if (!isPostgres) url.searchParams.set("sslmode", "prefer");
+      const ask = async () => {
+        const db = database(url.href);
+        try {
+          const [rights, tables] = [await readRights(db), await readSchema(db)];
+          return [rights.level, tables.filter(rights.canRead).map((t) => t.name)];
+        } finally {
+          await db.close();
+        }
+      };
+      try {
+        expect((await readRights(target.db)).level).toBe("everything");
+        expect(await ask()).toEqual(["read", ["parcels"]]);
+        await admin(`GRANT SELECT, DELETE ON depots TO ${role}`);
+        await admin(`GRANT ${role} TO ${user}`);
+        if (target.name === "MySQL") await admin(`SET DEFAULT ROLE ${role} TO ${user}`);
+        if (target.name === "MariaDB") await admin(`SET DEFAULT ROLE ${role} FOR ${user}`);
+        expect(await ask()).toEqual(["write", ["depots", "parcels"]]);
+      } finally {
+        if (isPostgres) await admin(`DROP OWNED BY ${user}, ${role}`);
+        await admin(`DROP ROLE ${role}`);
+        await admin(`DROP ${isPostgres ? "ROLE" : "USER"} ${user}`);
+      }
+    });
+
     test("the documented rights are enough, and don't allow anything else", async () => {
       const user = `limited_${crypto.randomUUID().slice(0, 8)}`;
       const isPostgres = target.tables === "postgres";

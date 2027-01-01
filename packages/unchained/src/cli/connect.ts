@@ -1,9 +1,9 @@
 import { lookup } from "node:dns/promises";
 import { readSchema, type TableInfo } from "../db/inspect.ts";
 import { postgres } from "../db/postgres.ts";
+import { type Rights, readRights } from "../db/rights.ts";
 import type { Db } from "../db/types.ts";
 import { type Address, redact } from "./address.ts";
-import { type Rights, readRights } from "./rights.ts";
 import { Problem } from "./terminal.ts";
 
 const WAIT = 10_000;

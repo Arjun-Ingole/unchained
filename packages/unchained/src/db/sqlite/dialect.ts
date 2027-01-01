@@ -35,6 +35,8 @@ export const sqliteDialect: Dialect = {
     );
     return table?.type === "table" ? null : "only ordinary tables can be changed, not views";
   },
+  // Whoever can open the file can do everything.
+  rights: async () => ({ level: null, canRead: () => true }),
   keyType: (c) => formOf(c),
 
   value: values.value,

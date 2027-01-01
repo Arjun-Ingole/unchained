@@ -2,6 +2,7 @@ import type { Dialect } from "../dialect.ts";
 import type { Row } from "../types.ts";
 import { approximate } from "../values.ts";
 import { keyType, mysqlInsert, mysqlRefuses } from "./insert.ts";
+import { mysqlRights } from "./rights.ts";
 import { mysqlTables } from "./tables.ts";
 import { formOf } from "./types.ts";
 import * as values from "./values.ts";
@@ -21,6 +22,7 @@ export const mysqlDialect: Dialect = {
   placeholder: () => "?",
   tables: mysqlTables,
   refuses: mysqlRefuses,
+  rights: mysqlRights,
   keyType,
 
   value: values.value,

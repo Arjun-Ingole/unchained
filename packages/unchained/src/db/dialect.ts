@@ -1,4 +1,5 @@
 import type { ColumnInfo, TableInfo } from "./inspect.ts";
+import type { Rights } from "./rights.ts";
 import type { Row, Tx } from "./types.ts";
 
 export type Interval = "day" | "week" | "month";
@@ -50,6 +51,8 @@ export interface Dialect {
    * starts. `namesKey` is false if records are added without saying what their key is.
    */
   refuses(tx: Tx, path: string[], key: string, namesKey: boolean): Promise<string | null>;
+  /** What the connection's user may do in this database. */
+  rights(tx: Tx): Promise<Rights>;
   /** What two columns must have in common to hold the same key, also across databases. */
   keyType(c: ColumnInfo): string;
 
