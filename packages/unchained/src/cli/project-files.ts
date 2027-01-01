@@ -69,7 +69,7 @@ export const app = (main: Db) =>
   defineApp({
     name: ${text(appName(p.folder))},
     databases: { main },
-    // The menu shows these in this order, and the app opens on the first.
+    // The menu shows these in this order.
     resources: {
 ${p.resources.map((n) => `      ${resourceEntry(n)},\n`).join("")}    },
     admins: ["admin"],
