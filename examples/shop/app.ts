@@ -1,21 +1,22 @@
-import { type Db, defineApp } from "unchained";
+import { type Db, defineApp, type Service } from "unchained";
 import { customers } from "./customers.ts";
 import { overview } from "./dashboard.ts";
 import { orderItems, orders } from "./orders.ts";
 import { products, stockMovements } from "./products.ts";
 import { refunds } from "./refunds.ts";
 
-export const shopApp = (main: Db) =>
+/** `payments` is the service that refunds go through. */
+export const shopApp = (main: Db, payments: Service) =>
   defineApp({
     name: "Shop",
     databases: { main },
     resources: {
-      orders,
-      products,
+      orders: orders(payments),
       customers,
       refunds,
-      stock_movements: stockMovements,
       order_items: orderItems,
+      products,
+      stock_movements: stockMovements,
     },
     dashboards: { overview },
     auditors: ["manager"],

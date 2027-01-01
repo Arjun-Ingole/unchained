@@ -1,14 +1,18 @@
-import { AppError, action, resource } from "unchained";
+import { AppError, action, now, resource } from "unchained";
 import { z } from "zod";
 
 export const products = resource({
   label: "Products",
+  group: "Catalogue",
   table: "products",
   title: "name",
   columns: ["name", "sku", "status", "category", "price", "stock", "created_at"],
+  display: { sku: { label: "SKU" }, price: { format: { currency: "USD" } } },
   search: ["name", "sku"],
   sort: { column: "name", direction: "asc" },
   read: ["staff"],
+  // The shop's own code sets this, not the database, so changes made here have to as well.
+  touch: { updated_at: now },
   // New products start as drafts, which is the default of the status column.
   create: {
     fields: ["name", "sku", "category", "price"],
@@ -16,6 +20,8 @@ export const products = resource({
     agents: "propose",
   },
   edit: { fields: ["name", "category", "price"], access: ["manager"], bulk: true },
+  // A price list from a spreadsheet, matched by SKU.
+  import: { access: ["manager"] },
   archive: { set: { status: "hidden" }, access: ["manager"], bulk: true },
   actions: {
     publish: action({
@@ -47,6 +53,7 @@ export const products = resource({
 
 export const stockMovements = resource({
   label: "Stock movements",
+  group: "Catalogue",
   table: "stock_movements",
   title: "id",
   columns: ["product_id", "change", "cause", "made_by", "created_at"],

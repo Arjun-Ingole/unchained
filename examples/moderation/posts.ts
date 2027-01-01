@@ -21,6 +21,7 @@ export const posts = resource({
     "reviewed_at",
     "body",
   ],
+  display: { user_id: { label: "Author" }, body: { format: "multiline" } },
   links: { user_id: "users" },
   search: ["title", "body"],
   sort: { column: "created_at", direction: "desc" },

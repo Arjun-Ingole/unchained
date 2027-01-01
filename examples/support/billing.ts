@@ -6,6 +6,7 @@ export const PRICES = { free: 0, team: 12, business: 29 };
 
 export const subscriptions = resource({
   label: "Subscriptions",
+  group: "Billing",
   description: "The plan each workspace is on.",
   table: "subscriptions",
   title: "reference",
@@ -20,6 +21,7 @@ export const subscriptions = resource({
     "created_at",
   ],
   links: { workspace_id: "workspaces" },
+  display: { monthly_price: { format: { currency: "USD" } } },
   search: ["reference"],
   sort: { column: "created_at", direction: "desc" },
   read: ["support"],
@@ -63,10 +65,12 @@ export const subscriptions = resource({
 
 export const invoices = resource({
   label: "Invoices",
+  group: "Billing",
   table: "invoices",
   title: "number",
   columns: ["number", "workspace_id", "status", "amount", "issued_on", "due_on"],
   links: { workspace_id: "workspaces" },
+  display: { amount: { format: { currency: "USD" } } },
   search: ["number"],
   sort: { column: "issued_on", direction: "desc" },
   read: ["support"],

@@ -19,23 +19,26 @@ bun examples/shop/main.ts    # http://localhost:3000
 
 1. Sign in as **Bo**. The dashboard shows which orders have waited longest.
 2. Open the first one and **mark it as shipped**. The button for changing the address is gone now.
-3. Find a delivered order of more than $200 and **refund** all of it. That waits for a manager.
+3. Find a delivered order of more than $200 and **refund** all of it. That waits for a manager. A smaller part, such as 20, goes through at once.
 4. Switch to **Carmen**, open **Requests** and approve it.
-5. In **Products**, choose a category with **Filter**, tick a few and change their price together.
+5. In **Products**, choose a category with **Filter**, tick a few and change their price together. Or **import** a spreadsheet with the columns `sku` and `price`.
 
-## Refunds and your payment provider
+## Refunds go through a fake payment service
 
-The refund here only changes the database: it is saved as pending, for the part of your shop that talks to your payment provider to send. [refunds.ts](refunds.ts) explains why the provider isn't called in the middle of it.
+`main.ts` starts [a fake one](fake-payments.ts) on your computer. **No money moves.** In your own app, leave that file out and give `service()` your provider's address and key. The refund itself stays the same.
+
+Refund exactly **4.04** to see what happens when an answer gets lost. Nobody knows then whether it worked, so the order takes no second refund until someone settles the first. Choose **Try again safely**: it uses the same key, so the customer is paid once. [Actions that call another service](../../docs/service-calls.md) explains the steps.
 
 ## Where to look
 
 | File | Shows |
 | --- | --- |
-| [refunds.ts](refunds.ts) | An action with a check, a limit and an approval, in a file of its own |
+| [refunds.ts](refunds.ts) | An action that calls another service, with a check, a limit and an approval |
 | [orders.ts](orders.ts) | Actions that only exist in some states of an order |
-| [products.ts](products.ts) | Creating, editing many at once, hiding, and keeping a list of stock changes |
+| [products.ts](products.ts) | Creating, editing many at once, importing prices, hiding, and keeping a list of stock changes |
+| [main.ts](main.ts) | Connecting the database and the payment service |
 | [dashboard.ts](dashboard.ts) | Numbers, charts and short lists |
 | [app.ts](app.ts) | Everything put together, and the people for development |
 | [shop.test.ts](shop.test.ts) | Testing who can do what |
 
-Delete `.data` to start over. `main.ts` starts the app and `sample-data.ts` only makes up the database.
+Delete `.data` to start over. `sample-data.ts` only makes up the database.

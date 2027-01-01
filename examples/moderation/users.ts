@@ -6,6 +6,7 @@ export const users = resource({
   table: "users",
   title: "username",
   columns: ["username", "status", "warnings_count", "created_at", "email"],
+  display: { email: { format: "email" } },
   search: ["username"],
   sort: { column: "created_at", direction: "desc" },
   read: ["moderator"],

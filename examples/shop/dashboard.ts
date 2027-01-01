@@ -22,10 +22,10 @@ export const overview: DashboardDef = {
     },
     {
       kind: "number",
-      label: "Refunds not sent yet",
-      resource: "refunds",
+      label: "Delivered, then partly refunded",
+      resource: "orders",
       measure: "count",
-      filters: { status: "pending" },
+      filters: { status: "delivered", refunded: { gt: "0" } },
     },
     {
       kind: "number",

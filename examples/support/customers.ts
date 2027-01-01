@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const customers = resource({
   label: "Customers",
+  group: "People",
   description: "Everyone with an account in our product.",
   table: "users",
   title: "name",
@@ -17,6 +18,7 @@ export const customers = resource({
     "created_at",
     "phone",
   ],
+  display: { email: { format: "email" } },
   links: { workspace_id: "workspaces" },
   search: ["name", "email"],
   sort: { column: "created_at", direction: "desc" },
@@ -57,10 +59,12 @@ export const customers = resource({
 
 export const notes = resource({
   label: "Notes",
+  group: "People",
   description: "What we talked about with customers.",
   table: "support_notes",
   title: "body",
   columns: ["body", "topic", "user_id", "author", "created_at"],
+  display: { user_id: { label: "Customer" }, body: { label: "Note", format: "multiline" } },
   links: { user_id: "customers" },
   search: ["body"],
   sort: { column: "created_at", direction: "desc" },

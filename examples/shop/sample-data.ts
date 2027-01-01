@@ -7,7 +7,6 @@ const SCHEMA = `
 CREATE TYPE product_status AS ENUM ('draft', 'active', 'hidden');
 CREATE TYPE product_category AS ENUM ('furniture', 'kitchen', 'lighting', 'textiles', 'garden');
 CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped', 'delivered', 'refunded', 'cancelled');
-CREATE TYPE refund_status AS ENUM ('pending', 'succeeded', 'failed');
 CREATE TYPE refund_cause AS ENUM ('damaged', 'late', 'returned', 'wrong_item');
 CREATE TYPE stock_cause AS ENUM ('delivery', 'count', 'damaged');
 CREATE TABLE customers (
@@ -26,6 +25,7 @@ CREATE TABLE products (
   status product_status NOT NULL DEFAULT 'draft',
   price decimal(10, 2) NOT NULL CHECK (price > 0),
   stock integer NOT NULL DEFAULT 0,
+  updated_at timestamptz(3) NOT NULL,
   created_at timestamptz(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE orders (
@@ -35,6 +35,7 @@ CREATE TABLE orders (
   status order_status NOT NULL DEFAULT 'pending',
   total decimal(10, 2) NOT NULL,
   refunded decimal(10, 2) NOT NULL DEFAULT 0,
+  payment_id text NOT NULL UNIQUE,
   shipping_address text NOT NULL,
   tracking_code text,
   placed_at timestamptz(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -56,7 +57,7 @@ CREATE TABLE refunds (
   order_id integer NOT NULL REFERENCES orders (id),
   amount decimal(10, 2) NOT NULL CHECK (amount > 0),
   cause refund_cause NOT NULL,
-  status refund_status NOT NULL DEFAULT 'pending',
+  payment_refund_id text NOT NULL UNIQUE,
   requested_by text NOT NULL,
   created_at timestamptz(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
@@ -109,6 +110,7 @@ export const fill = (db: Db) =>
           status: m.chance(0.88) ? "active" : m.pick(["draft", "hidden"]),
           price: Math.ceil(PRICES[category as keyof typeof PRICES] * m.between(0.5, 2)) - 0.05,
           stock: m.chance(0.07) ? m.number(0, 4) : m.number(5, 140),
+          updated_at: daysAgo(30),
           created_at: daysAgo(430 + c + t / 10),
         })),
       ),
@@ -159,7 +161,7 @@ export const fill = (db: Db) =>
           order_id: n + 1,
           amount: refunded,
           cause: m.pick(["damaged", "damaged", "returned", "returned", "late", "wrong_item"]),
-          status: asked < 5 ? "pending" : "succeeded",
+          payment_refund_id: `re_${10_001 + n}`,
           requested_by: m.pick(STAFF),
           created_at: daysAgo(asked),
         });
@@ -171,6 +173,7 @@ export const fill = (db: Db) =>
         status,
         total,
         refunded,
+        payment_id: `pay_${10_001 + n}`,
         shipping_address: `${m.number(1, 120)} ${m.pick(STREETS)}, ${city}, ${country}`,
         tracking_code: age > 2.5 && status !== "cancelled" ? `TRK${m.number(1e7, 9e7)}` : null,
         placed_at: daysAgo(age),

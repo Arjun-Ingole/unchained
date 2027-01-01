@@ -8,8 +8,8 @@ export const supportApp = (main: Db) =>
   defineApp({
     name: "Support",
     databases: { main },
-    // The menu shows them in this order.
-    resources: { customers, workspaces, subscriptions, invoices, credits, features, notes },
+    // The menu shows them in this order, under the group each of them names.
+    resources: { customers, workspaces, notes, features, subscriptions, invoices, credits },
     dashboards: { today },
     auditors: ["lead"],
     admins: ["admin"],

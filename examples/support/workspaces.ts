@@ -6,10 +6,12 @@ const CREDIT_LIMIT = 100;
 
 export const workspaces = resource({
   label: "Workspaces",
+  group: "People",
   description: "A company or team, with its own members and subscription.",
   table: "workspaces",
   title: "name",
   columns: ["name", "slug", "credit_balance", "created_at"],
+  display: { credit_balance: { label: "Credit", format: { currency: "USD" } } },
   search: ["name", "slug"],
   sort: { column: "created_at", direction: "desc" },
   read: ["support"],
@@ -52,6 +54,7 @@ export const workspaces = resource({
 
 export const features = resource({
   label: "Features",
+  group: "People",
   description: "Features that were switched on or off for one workspace.",
   table: "workspace_features",
   title: "feature",
@@ -65,10 +68,12 @@ export const features = resource({
 
 export const credits = resource({
   label: "Credits",
+  group: "Billing",
   description: "Money we gave back, and why.",
   table: "credits",
   title: "note",
   columns: ["note", "workspace_id", "amount", "given_by", "created_at"],
+  display: { amount: { format: { currency: "USD" } } },
   links: { workspace_id: "workspaces" },
   sort: { column: "created_at", direction: "desc" },
   read: ["support"],
