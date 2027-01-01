@@ -1,24 +1,21 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { SQL } from "bun";
 import { opsApp } from "../../../examples/ops/app.ts";
 import type { Human } from "../src/core/define.ts";
 import { type Db, Kernel, postgres } from "../src/index.ts";
+import { SERVERS, temporaryDatabase } from "./servers.ts";
 import { SECRET, setup } from "./setup.ts";
 
 /**
- * Runs against a full Postgres server, where transactions really overlap. Set TEST_POSTGRES_URL to
- * a server where databases may be created; each run makes two of its own and drops them afterwards.
+ * Runs against a full Postgres server, where transactions really overlap. Each run makes two
+ * databases of its own and drops them afterwards.
  */
-const url = process.env.TEST_POSTGRES_URL;
 const REASON = "Confirmed with the vendor by phone";
 
-describe.skipIf(!url)("a full Postgres server", () => {
-  const id = `unchained_test_${Date.now()}`;
-  const names = [`${id}_company`, `${id}_system`];
-  const at = (name: string) => Object.assign(new URL(url as string), { pathname: name }).href;
+describe.skipIf(!SERVERS.Postgres)("a full Postgres server", () => {
+  const made: Awaited<ReturnType<typeof temporaryDatabase>>[] = [];
   const open: Db[] = [];
-  const connect = (name: string) => {
-    const db = postgres(at(name));
+  const connect = (url: string, max = 10) => {
+    const db = postgres(url, { max });
     open.push(db);
     return db;
   };
@@ -27,10 +24,8 @@ describe.skipIf(!url)("a full Postgres server", () => {
   let other: Kernel;
 
   beforeAll(async () => {
-    const admin = new SQL(url as string);
-    for (const name of names) await admin.unsafe(`CREATE DATABASE ${name}`);
-    await admin.close();
-    const [company = "", system = ""] = names;
+    for (let i = 0; i < 2; i++) made.push(await temporaryDatabase("Postgres"));
+    const [company = "", system = ""] = made.map((m) => m.url);
     t = await setup(undefined, connect(company), { system: connect(system) });
     other = await Kernel.create(opsApp(connect(company)), {
       system: connect(system),
@@ -40,9 +35,7 @@ describe.skipIf(!url)("a full Postgres server", () => {
 
   afterAll(async () => {
     for (const db of open) await db.close();
-    const admin = new SQL(url as string);
-    for (const name of names) await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
-    await admin.close();
+    for (const { drop } of made) await drop();
   }, 60_000);
 
   const invoices = async (min: number) => {
@@ -245,9 +238,10 @@ describe.skipIf(!url)("a full Postgres server", () => {
   });
 
   test("both servers can start and set up their tables at the same moment", async () => {
-    const [company = "", system = ""] = names;
+    const [company = "", system = ""] = made.map((m) => m.url);
     const start = () =>
-      Kernel.create(opsApp(connect(company)), { system: connect(system), secret: SECRET });
+      // Few connections each, because a server only takes 100 and other tests use it too.
+      Kernel.create(opsApp(connect(company, 2)), { system: connect(system, 2), secret: SECRET });
     await Promise.all([start(), start(), start()]);
   });
 });

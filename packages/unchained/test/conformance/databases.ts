@@ -2,21 +2,10 @@ import { afterAll, beforeAll, describe } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SQL } from "bun";
 import { pglite } from "../../src/db/pglite.ts";
-import { type Db, mysql, postgres, sqlite, type TableInfo } from "../../src/index.ts";
+import { type Db, database, sqlite, type TableInfo } from "../../src/index.ts";
 import { emptyDatabase } from "../empty-database.ts";
-
-/**
- * Every database Unchained works with. The same tests run on all of them: see everyDatabase().
- * Those that need a server are skipped unless the variable holds the address of one where
- * databases may be created. Each test file makes its own and drops it afterwards.
- */
-const SERVERS = {
-  Postgres: { url: process.env.TEST_POSTGRES_URL, connect: postgres, tables: "postgres" },
-  MySQL: { url: process.env.TEST_MYSQL_URL, connect: mysql, tables: "mysql" },
-  MariaDB: { url: process.env.TEST_MARIADB_URL, connect: mysql, tables: "mysql" },
-} as const;
+import { SERVERS, type Server, temporaryDatabase } from "../servers.ts";
 
 export interface Target {
   name: string;
@@ -29,7 +18,10 @@ export interface Target {
   other: Db;
 }
 
-/** Runs the tests in `define` on every database, or those named, each with the tables below. */
+/**
+ * Runs the tests in `define` on every database Unchained works with, or those named, each with
+ * the tables below. On a server, each test file makes its own database and drops it afterwards.
+ */
 export function everyDatabase(define: (target: Target) => void, only?: string[]) {
   const wanted = (name: string) => !only || only.includes(name);
   describe.skipIf(!wanted("Embedded Postgres"))("Embedded Postgres", () => {
@@ -56,27 +48,21 @@ export function everyDatabase(define: (target: Target) => void, only?: string[])
     });
     define(target);
   });
-  for (const [name, { url, connect, tables }] of Object.entries(SERVERS)) {
-    describe.skipIf(!url || !wanted(name))(name, () => {
-      const database = `unchained_${crypto.randomUUID().replaceAll("-", "").slice(0, 20)}`;
-      const target = { name, tables } as Target;
-      const administer = async (statement: string) => {
-        const admin = new SQL((url as string).replace(/^mariadb:/, "mysql:"), { max: 1 });
-        await admin.unsafe(statement);
-        await admin.close();
-      };
+  for (const name of Object.keys(SERVERS) as Server[]) {
+    describe.skipIf(!SERVERS[name] || !wanted(name))(name, () => {
+      const target = { name, tables: name === "Postgres" ? "postgres" : "mysql" } as Target;
+      let drop: () => Promise<void>;
       beforeAll(async () => {
-        await administer(`CREATE DATABASE ${database}`);
-        const own = new URL(url as string);
-        own.pathname = `/${database}`;
-        target.url = own.href.replace(/^mariadb:/, "mysql:");
-        target.db = connect(own.href);
-        target.other = connect(own.href);
+        const own = await temporaryDatabase(name);
+        ({ drop } = own);
+        target.url = own.url;
+        target.db = database(own.url);
+        target.other = database(own.url);
         await create(target);
       }, 60_000);
       afterAll(async () => {
         await Promise.all([target.db?.close(), target.other?.close()]);
-        await administer(`DROP DATABASE IF EXISTS ${database}`);
+        await drop?.();
       }, 60_000);
       define(target);
     });
