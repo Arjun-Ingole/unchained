@@ -14,7 +14,7 @@ import {
   tempFolder,
   typecheck,
 } from "./project.ts";
-import { ATTACKS, clinic, hostile, legacy, library, saas, school, shop } from "./schemas.ts";
+import { ATTACKS, clinic, hostile, legacy, library, orm, saas, school, shop } from "./schemas.ts";
 
 const folder = await tempFolder();
 afterEach(stopAll);
@@ -84,13 +84,47 @@ const names = (me: Me) => me.resources.map((r) => r.name).sort();
 describe("a generated project type-checks, starts and shows", () => {
   test("a shop, with changes allowed", async () => {
     const p = await build("shop", shop, ["--write"]);
-    expect(names(p.me)).toEqual(["customers", "orders", "products"]);
-    expect(p.made.out).toContain("order_items: its key has 2 columns");
+    expect(names(p.me)).toEqual(["customers", "order_items", "orders", "products"]);
     expect(p.pages.customers).not.toContain("never-show-this");
     expect(p.pages.orders).toContain("Ada Berg");
     expect(p.pages.orders).not.toContain("4242");
     expect(await p.file("resources/products.ts")).toContain("archive: { set: { is_active: false }");
     expect(await p.file("resources/customers.ts")).toContain("nothing fills in password_hash");
+  });
+
+  test("tables whose keys and times the app fills in, a key of two columns and a view", async () => {
+    const p = await build("orm", orm, ["--write"]);
+    expect(names(p.me)).toEqual(["account", "regions", "seats", "tickets"]);
+    const editor = await p.editor();
+    const create = async (resource: string, input: object) => {
+      const made = await editor(`/api/r/${resource}`, { input, reason: "A new customer" });
+      expect([resource, made.status, made.text]).toEqual([resource, 200, expect.any(String)]);
+      const id = JSON.parse(made.text).record as string;
+      const at = `/api/r/${resource}/${encodeURIComponent(id)}`;
+      return { id, values: JSON.parse((await editor(at)).text).values };
+    };
+    const account = await create("account", { name: "Kestrel", plan: "team", tags: ["new"] });
+    expect(account.id).toMatch(/^c[0-9a-z]{24}$/);
+    expect(account.values).toMatchObject({ plan: "team", tags: ["new"] });
+    const moved = await change(p, "account", "edit", { name: "Harbour" });
+    expect(moved.updatedAt).not.toBe(moved.createdAt);
+    const ticket = await create("tickets", { subject: "Help", accountId: account.id });
+    expect(ticket.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(ticket.values.created_at).toBe(ticket.values.updated_at);
+    const seat = await create("seats", { account_id: account.id, ticket_id: ticket.id });
+    expect(seat.id).toBe(`${account.id},${ticket.id}`);
+    expect((await create("regions", { code: "N", name: "North" })).id).toBe("N");
+    const file = await p.file("resources/tickets.ts");
+    expect(file).toContain("import { now, resource, uuid } from");
+    expect(file).toContain("defaults: { id: uuid, created_at: now }");
+    expect(file).toContain("touch: { updated_at: now }");
+    expect(file).toContain('price_cents: { format: { currency: "currency", cents: true } }');
+
+    const view = await build("view", orm, ["--write", "--tables", "open_tickets"]);
+    expect(names(view.me)).toEqual(["open_tickets"]);
+    const code = await view.file("resources/open-tickets.ts");
+    expect(code).toContain('primaryKey: "id"');
+    expect(code).not.toMatch(/\b(create|edit|defaults|touch):/);
   });
 
   test("a SaaS with organisations, members and a second schema", async () => {
@@ -164,7 +198,7 @@ describe("a generated project type-checks, starts and shows", () => {
 
   test("a library in a SQLite file", async () => {
     const p = await build("library", library, ["--write"], "SQLite");
-    expect(names(p.me)).toEqual(["authors", "books", "branches", "loans", "members"]);
+    expect(names(p.me)).toEqual(["authors", "books", "branches", "loans", "members", "tags"]);
     expect(p.made.out).not.toContain("database user");
     expect(p.pages.members).not.toContain("never-show-this");
     expect(p.pages.books).toContain("Tove Lind");

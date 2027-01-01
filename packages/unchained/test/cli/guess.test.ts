@@ -122,14 +122,16 @@ describe("choosing tables", () => {
       ...own.map((name) => table(name)),
       table("good_job_executions"),
       table("jobs", { schema: "pgboss" }),
-      table("links", { primaryKey: ["a", "b"] }),
+      table("links", { primaryKey: ["a", "ssn"], columns: [column("a"), column("ssn")] }),
+      table("totals", { primaryKey: [], view: true, columns: [column("n")] }),
       table("log", { primaryKey: [] }),
       table("people_by_ssn", { primaryKey: ["ssn"], columns: [column("ssn")] }),
       table("orders"),
     ];
     expect(chosen(tables)).toEqual(["orders"]);
     const problems = Object.fromEntries(candidates(tables).map((c) => [c.name, c.problem]));
-    expect(problems.links).toContain("2 columns");
+    expect(problems.links).toContain("personal data");
+    expect(problems.totals).toContain("a view without a column called id");
     expect(problems.log).toContain("no primary key");
     expect(problems.people_by_ssn).toContain("personal data");
   });

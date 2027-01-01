@@ -23,12 +23,18 @@ export const property = (name: string): string => {
   return /^[A-Za-z_$][\w$]*$/.test(name) ? name : text(name);
 };
 
-export type Value = string | boolean | Value[] | { [name: string]: Value };
+/** Code we wrote ourselves, such as the name of a function. Never anything from a database. */
+export class Code {
+  constructor(readonly code: string) {}
+}
+
+export type Value = string | boolean | Code | Value[] | { [name: string]: Value };
 
 /** `used` is how much of the line is taken: the property name before it, the comma after it. */
 export function print(value: Value, indent = "", used = 0): string {
   if (typeof value === "string") return text(value);
   if (typeof value === "boolean") return String(value);
+  if (value instanceof Code) return value.code;
   const isList = Array.isArray(value);
   const [open, close] = isList ? ["[", "]"] : ["{", "}"];
   const inner = `${indent}  `;

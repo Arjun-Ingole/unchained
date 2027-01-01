@@ -107,7 +107,7 @@ async function unreachable(address: Address): Promise<Problem> {
 
 /** Reads what the command needs to know about a database. */
 export async function readSource(db: Db): Promise<Source> {
-  const [all, rights] = await Promise.all([readSchema(db), readRights(db)]);
+  const [all, rights] = await Promise.all([readSchema(db, { views: true }), readRights(db)]);
   const { name, keyType } = db.dialect;
   // Elsewhere a schema is the database itself, or always the same word.
   const tables = all

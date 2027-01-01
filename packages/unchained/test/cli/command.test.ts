@@ -122,7 +122,7 @@ describe("says what is wrong, and leaves nothing behind", () => {
     const empty = await database("SELECT 1");
     expect(await fails("c", { url: empty.url })).toContain("no tables here");
     const keyless = await database(
-      "CREATE TABLE log (what text); CREATE TABLE ab (a int, b int, PRIMARY KEY (a, b))",
+      "CREATE TABLE log (what text); CREATE VIEW logs AS SELECT what FROM log",
     );
     const out = await fails("c", { url: keyless.url });
     expect(out).toContain("None of these tables can be used yet");

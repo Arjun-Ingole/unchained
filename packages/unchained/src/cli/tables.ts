@@ -1,6 +1,6 @@
 import type { ColumnInfo, TableInfo } from "../db/inspect.ts";
 import { words } from "./names.ts";
-import { holdsSecrets, sensitivity } from "./sensitive.ts";
+import { holdsSecrets, sensitivityIn } from "./sensitive.ts";
 
 /** How many tables are chosen for you. More would be a menu nobody can read. */
 const PRESELECT = 20;
@@ -28,15 +28,24 @@ export interface Candidate {
 /** These names would collide with how rows are read, so their values can't be trusted. */
 export const unusable = (c: ColumnInfo): boolean => ["__proto__", "$version"].includes(c.name);
 
+/** What tells a table's records apart. A view doesn't say, so there it is a guess. */
+export function keyOf(t: TableInfo): string[] {
+  const id = t.view && t.columns.find((c) => c.name.toLowerCase() === "id");
+  return id ? [id.name] : t.primaryKey;
+}
+
 function problemWith(t: TableInfo): string | null {
-  const [key, ...more] = t.primaryKey;
-  if (!key) return "it has no primary key";
-  if (more.length) return `its key has ${t.primaryKey.length} columns, and only one is supported`;
+  const key = keyOf(t);
+  if (!key.length) {
+    return t.view ? "it is a view without a column called id" : "it has no primary key";
+  }
   if (t.name.includes(".") || t.schema.includes(".")) return "there is a dot in its name";
-  const column = t.columns.find((c) => c.name === key);
-  if (!column || unusable(column)) return "its key has a reserved name";
+  const columns = t.columns.filter((c) => key.includes(c.name));
+  if (columns.length < key.length || columns.some(unusable)) return "its key has a reserved name";
   // A record's key is in its address and in the audit log, so it can't be hidden.
-  if (sensitivity(column)) return "its key looks like a secret or personal data";
+  if (columns.some((c) => sensitivityIn(t, c))) {
+    return "its key looks like a secret or personal data";
+  }
   return null;
 }
 
@@ -62,7 +71,13 @@ export function candidates(tables: TableInfo[]): Candidate[] {
     const own =
       BOOKKEEPING.test(table.name.toLowerCase()) ||
       BOOKKEEPING_SCHEMA.test(table.schema.toLowerCase());
-    const note = own ? "kept by a framework" : holdsSecrets(table.name) ? "holds secrets" : null;
+    const note = own
+      ? "kept by a framework"
+      : holdsSecrets(table.name)
+        ? "holds secrets"
+        : table.view
+          ? "a view, which can only be read"
+          : null;
     return { table, name: tableName(table), problem, note, rank: importance(table, tables) };
   });
   const group = (c: (typeof rated)[number]) => (c.problem ? 2 : c.note ? 1 : 0);

@@ -57,6 +57,21 @@ export const clinic = `
     SELECT patient_id, 7, '2027-01-04 09:00Z', 'never-show-this' FROM patients;
   INSERT INTO rooms VALUES ('A101', 1);`;
 
+/** As several ORMs make them: the app fills in keys and times, and choices are checks or text. */
+export const orm = `
+  CREATE TABLE "Account" (id text PRIMARY KEY, name text NOT NULL, email text, "websiteUrl" text,
+    plan text NOT NULL CHECK (plan IN ('free', 'team')), tags text[] NOT NULL DEFAULT '{}',
+    "createdAt" timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" timestamp(3) NOT NULL);
+  CREATE TABLE tickets (id uuid PRIMARY KEY, subject varchar(20) NOT NULL, "accountId" text NOT NULL
+      REFERENCES "Account"(id), body text, price_cents integer, currency char(3), created_at timestamp,
+    updated_at timestamp);
+  CREATE TABLE seats (account_id text REFERENCES "Account"(id), ticket_id uuid REFERENCES tickets(id),
+    role varchar(20) NOT NULL DEFAULT 'viewer', PRIMARY KEY (account_id, ticket_id));
+  CREATE TABLE regions (code varchar(8) PRIMARY KEY, name text NOT NULL);
+  CREATE VIEW open_tickets AS SELECT id, subject FROM tickets;
+  CREATE VIEW totals AS SELECT count(*) AS n FROM tickets;
+  INSERT INTO "Account" VALUES ('a1', 'Harbor', 'a@example.test', NULL, 'free', '{x}', now(), now());`;
+
 /** No foreign keys to speak of, shouting names, names that are words in code, and no key at all. */
 export const legacy = `
   CREATE TABLE "TBL_CUSTOMER_MASTER" ("CUST_NO" integer PRIMARY KEY, "CUST_NM" varchar(80),
