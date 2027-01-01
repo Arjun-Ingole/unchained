@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach } from "bun:test";
 import { rename } from "node:fs/promises";
 import { join } from "node:path";
-import { PGlite } from "@electric-sql/pglite";
+import { type Extensions, PGlite } from "@electric-sql/pglite";
 
 /**
  * Creating a database from nothing takes almost a second and 1 GB of memory, copying an empty one
@@ -26,15 +26,15 @@ const shared: PGlite[] = [];
 let opened = shared;
 
 /** An empty database for a test that closes it itself, such as after the server in front of it. */
-export async function copyEmpty(): Promise<PGlite> {
+export async function copyEmpty(extensions: Extensions = {}): Promise<PGlite> {
   if (!(await Bun.file(blank).exists())) await createBlank();
-  return PGlite.create({ loadDataDir: Bun.file(blank) });
+  return PGlite.create({ loadDataDir: Bun.file(blank), extensions });
 }
 
 /** An empty database that closes by itself: an open one holds over 100 MB. */
-export async function emptyDatabase(): Promise<PGlite> {
+export async function emptyDatabase(extensions?: Extensions): Promise<PGlite> {
   const owner = opened;
-  const pg = await copyEmpty();
+  const pg = await copyEmpty(extensions);
   owner.push(pg);
   return pg;
 }

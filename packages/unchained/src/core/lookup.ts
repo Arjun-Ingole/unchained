@@ -24,10 +24,12 @@ const quietly = <T>(fn: () => T): T | null => {
 /** One spelling per value, so that "01" and "1" are the same number. */
 export function spelling(c: Column, text: string): string {
   if (c.kind === "number") return quietly(() => decimal(text).text) ?? text;
-  // Types such as uuid and citext compare without regard to letter case.
-  return /^(text|character|char|varchar|tinytext|mediumtext|longtext)/i.test(c.type)
-    ? text
-    : text.toLowerCase();
+  // These have one value that can be written with either. All other text is as it is written.
+  if (/^(uuid|bytea|inet|cidr|macaddr|(var)?binary|(tiny|medium|long)?blob)/i.test(c.type)) {
+    return text.toLowerCase();
+  }
+  // Fills up with spaces, which don't count.
+  return c.type === "bpchar" ? text.replace(/ +$/, "") : text;
 }
 
 /** Whether a record already holds the value that a file has as text. */

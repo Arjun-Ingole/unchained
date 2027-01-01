@@ -24,19 +24,56 @@ export function value(c: ColumnInfo, text: string | null, params: Params): strin
     THEN ARRAY(SELECT jsonb_array_elements_text(${given}::jsonb))::${c.type} END`;
 }
 
-/** Equal to any of these. One parameter, however many there are. */
-export const among = (col: string, c: ColumnInfo, texts: string[], params: Params) =>
-  `${col} = ANY(ARRAY(SELECT ${typed("x", c)}
-     FROM jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb) x))`;
+/**
+ * Types whose own "=" is right: what it calls equal is one value, perhaps written in two ways. All
+ * others are suspect. citext ignores letter case, a collation can ignore accents and spaces too,
+ * and a domain can be made from either of them.
+ */
+const EXACT =
+  /^(smallint|integer|bigint|numeric|real|double precision|boolean|date|uuid|bytea|timestamp .*)$/;
 
-export const contains = (col: string, c: ColumnInfo, term: string, params: Params) =>
-  c.kind === "list"
-    ? `${col} @> ARRAY[${params.add(term)}::text]::${c.type}`
-    : `${col}::text ILIKE ${params.add(likePattern(term))}::text ESCAPE '!'`;
+/** As text that only equals the same text. The collation of a column could say otherwise. */
+const plain = (sql: string) => `(${sql})::text COLLATE "C"`;
+
+/**
+ * What the column calls equal, which can use its index, and of those only what really is. Both
+ * sides are turned into text from the column's type, so a uuid may still be given in capitals.
+ */
+const exactly = (c: ColumnInfo, first: string, second: () => string) =>
+  EXACT.test(c.type) ? first : `(${first} AND ${second()})`;
+
+export function equals(col: string, c: ColumnInfo, text: string, params: Params): string {
+  const given = value(c, text, params);
+  return exactly(c, `${col} = ${given}`, () => `${plain(col)} = ${plain(given)}`);
+}
+
+/** Equal to any of these. One parameter, however many there are. */
+export function among(col: string, c: ColumnInfo, texts: string[], params: Params): string {
+  const given = `jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb) x`;
+  const one = typed("x", c);
+  const any = (left: string, right: string) =>
+    `${left} = ANY(ARRAY(SELECT ${right} FROM ${given}))`;
+  return exactly(c, any(col, one), () => any(plain(col), plain(one)));
+}
+
+/** A search ignores letter case its own way, which the collation of a column may not allow. */
+export function contains(col: string, c: ColumnInfo, term: string, params: Params): string {
+  if (c.kind !== "list") {
+    const pattern = params.add(likePattern(term));
+    return `(${col}::text COLLATE "default") ILIKE ${pattern}::text ESCAPE '!'`;
+  }
+  const given = `${params.add(term)}::text`;
+  const item = { ...c, type: c.type.slice(0, -2) };
+  return exactly(
+    item,
+    `${col} @> ARRAY[${given}]::${c.type}`,
+    () => `${plain(given)} = ANY(${col}::text[])`,
+  );
+}
 
 export function isEmpty(col: string, c: ColumnInfo): string {
   if (c.kind === "list") return `COALESCE(cardinality(${col}), 0) = 0`;
-  return c.kind === "text" ? `COALESCE(${col}::text, '') = ''` : `${col} IS NULL`;
+  return c.kind === "text" ? `COALESCE(${plain(col)}, '') = ''` : `${col} IS NULL`;
 }
 
 /** How a column is selected. 64-bit and decimal numbers would lose precision as JSON numbers. */
@@ -58,5 +95,7 @@ export function computed(sql: string, kind: Kind) {
 }
 
 /** Moments are written as they are in a record, because links and groups compare the two. */
-export const text = (col: string, c: ColumnInfo) =>
-  c.kind === "datetime" ? `(to_json(${selected(col, c)}) #>> '{}')` : `${col}::text`;
+export function text(col: string, c: ColumnInfo): string {
+  if (c.kind === "datetime") return `(to_json(${selected(col, c)}) #>> '{}')`;
+  return EXACT.test(c.type) ? `${col}::text` : plain(col);
+}

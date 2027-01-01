@@ -29,7 +29,7 @@ export const postgresDialect: Dialect = {
 
   computed: values.computed,
   value: values.value,
-  equals: (col, c, text, params) => `${col} = ${values.value(c, text, params)}`,
+  equals: values.equals,
   among: values.among,
   compare: (col, c, operator, text, params) =>
     `${col} ${operator} ${values.value(c, text, params)}`,
