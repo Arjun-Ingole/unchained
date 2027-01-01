@@ -58,7 +58,7 @@ describe("service()", () => {
     for (const url of [gone.url, "http://nobody.invalid/"]) {
       const e = await problem(refund(client({ url })));
       expect(e).toBeInstanceOf(AppError);
-      expect(e?.message).toBe("Can't reach Payments. Nothing was sent.");
+      expect(e?.message).toBe("Payments can't be reached. Nothing was sent.");
     }
   });
 

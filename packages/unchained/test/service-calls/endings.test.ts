@@ -5,8 +5,9 @@ import { createHandler } from "../../src/server/index.ts";
 import { browser } from "../browser.ts";
 import { emptyDatabase } from "../empty-database.ts";
 import { ORIGIN } from "../setup.ts";
+import { createShop, REASON } from "./app.ts";
 import { type Payments, paymentService } from "./payments.ts";
-import { createShop, REASON, type Shop, shop } from "./shop.ts";
+import { type Shop, shop } from "./shop.ts";
 
 setDefaultTimeout(30_000);
 const UNKNOWN = { code: "unknown" };
@@ -184,6 +185,10 @@ describe("approvals", () => {
     await expect(t.kernel.approvals.decide(ben, id, true)).rejects.toMatchObject({
       code: "conflict",
     });
+    // Who decided keeps seeing it. Others with the same role don't.
+    expect(await t.kernel.approvals.get(ben, id)).toMatchObject({ status: "unknown" });
+    const kim = await t.as("manager", "kim@shop.test");
+    await expect(t.kernel.approvals.get(kim, id)).rejects.toMatchObject({ code: "not_found" });
     pay.mood = "fine";
     await t.kernel.unsettled.retry(ben, await idOf(LARGE, ben));
     expect(pay.refunds).toHaveLength(1);

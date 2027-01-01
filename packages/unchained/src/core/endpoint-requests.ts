@@ -77,7 +77,8 @@ export class EndpointRequests {
       const x = this.load(h, p);
       if (!x) return [];
       const canDecide = this.allowed(h, x);
-      if (!canDecide && p.requester.id !== h.id && !this.access.isAuditor(h)) return [];
+      const own = [p.requester.id, p.decidedById].includes(h.id);
+      if (!canDecide && !own && !this.access.isAuditor(h)) return [];
       const { roles: _, ...requester } = p.requester;
       const { e, peer } = x;
       return {

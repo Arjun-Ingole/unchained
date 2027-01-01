@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { AppDef } from "../../src/core/define.ts";
 import { everyDatabase } from "../conformance/databases.ts";
+import { createShop, REASON } from "./app.ts";
 import { ACCESS_KEY, type Payments, paymentService } from "./payments.ts";
-import { createShop, REASON, type Shop, shop } from "./shop.ts";
+import { type Shop, shop } from "./shop.ts";
 
 const UNKNOWN = { code: "unknown" };
 

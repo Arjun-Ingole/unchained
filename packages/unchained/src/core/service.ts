@@ -70,9 +70,9 @@ export function service(o: ServiceOptions): Service {
       text = await res.text();
     } catch (e) {
       if (NOT_CONNECTED.has((e as { code?: string }).code ?? "")) {
-        throw new AppError("unavailable", `Can't reach ${o.name}. Nothing was sent.`);
+        throw new AppError("unavailable", `${o.name} can't be reached. Nothing was sent.`);
       }
-      throw new ServiceError(`The connection to ${o.name} broke before it answered.`);
+      throw new ServiceError(`${o.name} closed the connection without an answer.`);
     }
     const data = parse(text);
     if (status >= 400 && status < 500 && status !== 408) {
@@ -96,7 +96,7 @@ export function service(o: ServiceOptions): Service {
 function addressOf(name: string, base: URL, path: string): string {
   const wanted = base.href + path.replace(/^\//, "");
   if (!URL.canParse(wanted) || new URL(wanted).href !== wanted) {
-    throw new AppError("invalid", `This can't be sent to ${name}: a value doesn't fit an address.`);
+    throw new AppError("invalid", `${name} can't be asked this: a value doesn't fit an address.`);
   }
   return wanted;
 }

@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type Db, database, Kernel } from "../../src/index.ts";
 import { SERVERS, type Server, temporaryDatabase } from "../servers.ts";
 import { SECRET } from "../setup.ts";
+import { createShop, REASON, shopApp } from "./app.ts";
 import { type Payments, paymentService } from "./payments.ts";
-import { createShop, REASON, type Shop, shop, shopApp } from "./shop.ts";
+import { type Shop, shop } from "./shop.ts";
 
 /**
  * Two copies of the app, as behind a balancer, with their records on a full Postgres server and

@@ -35,8 +35,10 @@ export class RecordRequests {
     return !this.access.isOwnRequest(h, p, peer) && hasRole(h, this.access.deciders(a, peer));
   }
 
+  /** People keep seeing what they decided, because they have to know how it ended. */
   isShown(h: Human, x: Loaded): boolean {
-    return this.canDecide(h, x) || x.p.requester.id === h.id || this.access.isAuditor(h);
+    const own = [x.p.requester.id, x.p.decidedById].includes(h.id);
+    return own || this.canDecide(h, x) || this.access.isAuditor(h);
   }
 
   /** The hidden input fields this person may ask to see. */
