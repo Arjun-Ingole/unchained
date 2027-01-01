@@ -24,7 +24,7 @@ import {
 } from "../src/ui/features/records/form.ts";
 import { prepare } from "../src/ui/features/records/prepare.ts";
 import { cleanTerm, ownAddress } from "../src/ui/features/search/term.ts";
-import { sameQuery } from "../src/ui/features/views/use-views.ts";
+import { sameQuery } from "../src/ui/features/views/address.ts";
 import { ApiError } from "../src/ui/lib/api.ts";
 import { textDiff } from "../src/ui/lib/text-diff.ts";
 import type { AuditEntry, Column, Field, Resource } from "../src/ui/lib/types.ts";

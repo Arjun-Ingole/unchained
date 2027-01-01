@@ -14,7 +14,8 @@ import {
   showOption,
 } from "../search/result-list.tsx";
 import { useSearch } from "../search/use-search.ts";
-import { useViews, viewPath } from "../views/use-views.ts";
+import { viewPath } from "../views/address.ts";
+import { useViews } from "../views/use-views.ts";
 
 /** Where to start: one box that finds any record, and the way to everything else. */
 export function HomePage({ me }: { me: Me }) {

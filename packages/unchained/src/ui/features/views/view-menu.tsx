@@ -14,7 +14,8 @@ import { ask, Button, Menu, MenuGroup, MenuItem, MenuSeparator } from "../../com
 import { useCommands } from "../../lib/commands.ts";
 import { go } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
-import { allPath, useViewChanges, type View, viewPath } from "./use-views.ts";
+import { allPath, viewPath } from "./address.ts";
+import { useViewChanges, type View } from "./use-views.ts";
 import { ViewDialog } from "./view-dialog.tsx";
 
 /** Opens, saves and arranges the views of one list. */

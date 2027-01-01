@@ -2,7 +2,8 @@ import { useEffect } from "react";
 import { PageHeader, SkeletonRows } from "../../components/index.ts";
 import { go, useUrl } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
-import { useViews, viewPath } from "../views/use-views.ts";
+import { viewPath } from "../views/address.ts";
+import { useViews } from "../views/use-views.ts";
 import { ResourceList } from "./resource-list.tsx";
 
 interface Props {

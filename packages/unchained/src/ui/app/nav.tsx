@@ -1,7 +1,7 @@
 import { ChevronRight, type LucideIcon, Search } from "lucide-react";
 import { Fragment, type ReactNode } from "react";
 import { cx, Icon, Kbd, Link, Skeleton } from "../components/index.ts";
-import { VIEW } from "../features/views/use-views.ts";
+import { VIEW } from "../features/views/address.ts";
 import { useUrl } from "../lib/router.ts";
 import { useSaved } from "../lib/saved.ts";
 import type { Me } from "../lib/types.ts";

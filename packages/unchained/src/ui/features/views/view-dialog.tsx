@@ -4,7 +4,8 @@ import { Button, Checkbox, Dialog, FormError, TextField } from "../../components
 import { api } from "../../lib/api.ts";
 import { go } from "../../lib/router.ts";
 import type { Resource } from "../../lib/types.ts";
-import { reloadViews, type View, viewPath } from "./use-views.ts";
+import { viewPath } from "./address.ts";
+import { reloadViews, type View } from "./use-views.ts";
 
 const FORM = "view-form";
 

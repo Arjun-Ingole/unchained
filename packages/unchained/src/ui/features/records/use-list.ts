@@ -4,7 +4,7 @@ import { type Filters, filterParams, parseFilters } from "../../../core/filters.
 import { api } from "../../lib/api.ts";
 import { go, useUrl } from "../../lib/router.ts";
 import type { RecordView, Resource } from "../../lib/types.ts";
-import { ALL, VIEW } from "../views/use-views.ts";
+import { ALL, VIEW } from "../views/address.ts";
 import { type FilterItem, filtersOf, itemsOf } from "./filters.ts";
 import { rememberTitles } from "./titles.ts";
 

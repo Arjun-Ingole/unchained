@@ -28,7 +28,8 @@ import { PeoplePage } from "../features/people/people-page.tsx";
 import { ResourcePage } from "../features/records/resource-page.tsx";
 import { RequestsPage } from "../features/requests/requests-page.tsx";
 import { useRequests } from "../features/requests/use-requests.ts";
-import { allPath, type View, viewPath } from "../features/views/use-views.ts";
+import { allPath, viewPath } from "../features/views/address.ts";
+import type { View } from "../features/views/use-views.ts";
 import type { Me } from "../lib/types.ts";
 
 /** A page of the app. Add a feature by adding its page here. */
