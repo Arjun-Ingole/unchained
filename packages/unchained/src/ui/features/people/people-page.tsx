@@ -1,7 +1,8 @@
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   Button,
+  Empty,
   PageBody,
   PageHeader,
   Problem,
@@ -102,6 +103,12 @@ export function PeoplePage({ me, rest: [id] }: { me: Me; rest: string[] }) {
                 search={search}
                 onClear={() => setSearch("")}
               />
+              {q.data.people.length === 1 && (
+                <Empty icon={Users} title="It's only you so far">
+                  Add the people you work with and choose what each of them may do. They sign in
+                  with the email address you give here.
+                </Empty>
+              )}
             </>
           )}
         </Tabs>

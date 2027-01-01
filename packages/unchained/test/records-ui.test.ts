@@ -23,6 +23,8 @@ import {
   toLocal,
 } from "../src/ui/features/records/form.ts";
 import { prepare } from "../src/ui/features/records/prepare.ts";
+import { cleanTerm, ownAddress } from "../src/ui/features/search/term.ts";
+import { sameQuery } from "../src/ui/features/views/use-views.ts";
 import { ApiError } from "../src/ui/lib/api.ts";
 import { textDiff } from "../src/ui/lib/text-diff.ts";
 import type { AuditEntry, Column, Field, Resource } from "../src/ui/lib/types.ts";
@@ -244,4 +246,39 @@ describe("text differences", () => {
     expect(textDiff("one two three", "something else entirely here")).toBeNull();
     expect(textDiff("a ".repeat(500), "a")).toBeNull();
   });
+});
+
+describe("search terms", () => {
+  test("lose what came along when they were copied", () => {
+    const same: [string, string][] = [
+      [" ann@mail.test ", "ann@mail.test"],
+      ["Ann Lee <ann@mail.test>,", "ann@mail.test"],
+      ["mailto:ann@mail.test", "ann@mail.test"],
+      ["“10455”,", "10455"],
+      ["#10455", "10455"],
+      ["Order #INV-2007", "INV-2007"],
+      ["\u200bINV-2007\u00a0", "INV-2007"],
+      ["Smith & Co", "Smith & Co"],
+      ["C#", "C#"],
+      ["100% cotton", "100% cotton"],
+      ["#", "#"],
+      ["", ""],
+    ];
+    for (const [given, wanted] of same) expect([given, cleanTerm(given)]).toEqual([given, wanted]);
+  });
+
+  test("that are links to this app lead there, and no others do", () => {
+    const origin = "https://tools.example.com";
+    expect(ownAddress(`${origin}/r/orders/7?view=full `, origin)).toBe("/r/orders/7?view=full");
+    for (const text of ["https://evil.test/r/x", "javascript:alert(1)", "//evil.test", "r/x", ""]) {
+      expect(ownAddress(text, origin)).toBeNull();
+    }
+    // A path that starts with two slashes would lead to another site.
+    expect(ownAddress(`${origin}//evil.test`, origin)).toBeNull();
+  });
+});
+
+test("the same filters in another order are the same view", () => {
+  expect(sameQuery("f.a=1&sort=b&dir=asc", "sort=b&dir=asc&f.a=1")).toBe(true);
+  expect(sameQuery("f-in.a=1&f-in.a=2", "f-in.a=1")).toBe(false);
 });

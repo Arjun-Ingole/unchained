@@ -13,8 +13,10 @@ import {
 } from "../../components/index.ts";
 import { ApiError } from "../../lib/api.ts";
 import { type Command, useCommands } from "../../lib/commands.ts";
-import { go } from "../../lib/router.ts";
+import { go, useUrl } from "../../lib/router.ts";
 import type { Action, Resource, RecordView as Row } from "../../lib/types.ts";
+import { sameQuery, useViews, viewPath } from "../views/use-views.ts";
+import { ViewMenu } from "../views/view-menu.tsx";
 import { BulkBar, BulkDialog } from "./bulk.tsx";
 import { recordPath } from "./cell.tsx";
 import { useColumns } from "./columns.ts";
@@ -34,10 +36,40 @@ const BESIDE = 3;
 
 type Open = "create" | "export" | { bulk: Action; records: Row[] } | null;
 
-export function ResourcePage({ resource, id }: { resource: Resource; id?: string | undefined }) {
+interface Props {
+  resource: Resource;
+  id?: string | undefined;
+}
+
+/** A list without anything in its address opens with the view this person chose for that. */
+export function ResourcePage(props: Props) {
+  const views = useViews();
+  const { search } = useUrl();
+  const plain = !props.id && !search;
+  const first = views.data?.find((v) => v.resource === props.resource.name && v.first);
+  const to = plain && first ? viewPath(first) : null;
+  useEffect(() => {
+    if (to) go(to, true);
+  }, [to]);
+  if (to || (plain && views.isPending)) {
+    return (
+      <>
+        <PageHeader title={props.resource.label} />
+        <SkeletonRows />
+      </>
+    );
+  }
+  return <ResourceList {...props} />;
+}
+
+function ResourceList({ resource, id }: Props) {
   const r = useMemo(() => prepare(resource), [resource]);
-  const list = useList(r);
-  const columns = useColumns(r);
+  const all = useViews();
+  const views = all.data?.filter((v) => v.resource === r.name) ?? [];
+  const first = views.find((v) => v.first);
+  const list = useList(r, { opensWithView: !!first });
+  const view = views.find((v) => v.id === list.view);
+  const columns = useColumns(r, view);
   const beside = useWide();
   const [dialog, setDialog] = useState<Open>(null);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -55,13 +87,13 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
     if (cursor >= 0) revealRow(cursor);
   }, [id, cursor]);
 
-  const view = `${list.selection} ${list.sort} ${list.dir}`;
-  const seen = useRef(view);
+  const records = `${list.selection} ${list.sort} ${list.dir}`;
+  const seen = useRef(records);
   useEffect(() => {
     // Other records now, so the old place in the list means nothing.
-    if (seen.current !== view) setCursor(-1);
-    seen.current = view;
-  }, [view]);
+    if (seen.current !== records) setCursor(-1);
+    seen.current = records;
+  }, [records]);
 
   const open = (to: string | null, at = new URLSearchParams(location.search)) => {
     if (!to) at.delete("view");
@@ -161,6 +193,9 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
     onSearch: list.setSearch,
     onLeave: () => rows.length && setCursor(0),
   };
+  const shown = new URLSearchParams(list.query);
+  shown.delete("offset");
+  const content = { query: shown.toString(), columns: columns.chosen };
   const chosen = rows.filter((x) => selection.selected.has(x.id));
   return (
     <div className="flex min-h-0 flex-1">
@@ -197,7 +232,24 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
             <SearchBox {...search} className="" />
           </div>
         )}
-        <FilterBar resource={r} list={list} columns={columns} />
+        <FilterBar
+          resource={r}
+          list={list}
+          columns={columns}
+          views={
+            <ViewMenu
+              resource={r}
+              views={views}
+              view={view}
+              content={content}
+              changed={
+                view
+                  ? !sameQuery(content.query, view.query) || columns.changed
+                  : content.query !== "" || columns.changed
+              }
+            />
+          }
+        />
         {page.error instanceof ApiError && page.error.status === 422 && list.filtered ? (
           <Empty
             title="This filter can't be used"
@@ -242,7 +294,7 @@ export function ResourcePage({ resource, id }: { resource: Resource; id?: string
           row={rows[openedAt]}
           mode={alone ? "page" : "panel"}
           position={openedAt < 0 ? undefined : `${offset + openedAt + 1} of ${total ?? "…"}`}
-          backTo={`/r/${r.name}${list.query ? `?${list.query}` : ""}`}
+          backTo={`/r/${r.name}${list.address ? `?${list.address}` : ""}`}
           onStep={(by) => void step(by)}
           onClose={() => open(null)}
           onResize={beside ? () => list.setFull(!list.full) : undefined}

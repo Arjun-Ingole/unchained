@@ -1,9 +1,11 @@
 import { ChevronRight, type LucideIcon, Search } from "lucide-react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cx, Icon, Kbd, Link, Skeleton } from "../components/index.ts";
+import { VIEW } from "../features/views/use-views.ts";
+import { useUrl } from "../lib/router.ts";
 import { useSaved } from "../lib/saved.ts";
 import type { Me } from "../lib/types.ts";
-import { type Page, type Place, slots } from "./pages.tsx";
+import { type Group, type Page, type Place, slots } from "./pages.tsx";
 
 const Item = ({
   to,
@@ -42,21 +44,50 @@ const Item = ({
   );
 };
 
-const PageItem = ({ page, here }: { page: Page; here: string }) => (
-  <Item
-    to={`/${page.path}`}
-    label={page.label}
-    icon={page.icon}
-    here={here}
-    count={page.useCount?.() ?? 0}
-  />
-);
+/** Shown once there is a use for it, and always while someone is on it, so they aren't lost. */
+function PageItem({ page, me, here }: { page: Page; me: Me; here: string }) {
+  const to = `/${page.path}`;
+  const wanted = page.useWanted?.(me) ?? true;
+  const count = page.useCount?.() ?? 0;
+  if (!wanted && here !== to) return null;
+  return <Item to={to} label={page.label} icon={page.icon} here={here} count={count} />;
+}
+
+/** The named views of a list. They line up with its name, without icons of their own. */
+function Views({ place, here }: { place: Place; here: string }) {
+  const { searchParams } = useUrl();
+  const open = here === place.to ? searchParams.get(VIEW) : null;
+  if (!place.views?.length) return null;
+  return (
+    <li>
+      <ul className="space-y-px">
+        {place.views.map((v) => (
+          <li key={v.id}>
+            <Link
+              to={v.to}
+              aria-current={v.id === open ? "page" : undefined}
+              className={cx(
+                "flex h-control items-center rounded-md pl-8 pr-2",
+                v.id === open
+                  ? "bg-active font-medium text-ink"
+                  : "text-ink-3 hover:bg-active/60 hover:text-ink",
+              )}
+            >
+              <span className="truncate">{v.label}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
 
 /** A heading that folds its items away. The current page stays visible, so people aren't lost. */
-function Section({ label, items, here }: { label: string; items: Place[]; here: string }) {
-  const [closed, setClosed] = useSaved(`menu.${label}`, false);
-  const shown = closed ? items.filter((i) => i.to === here) : items;
-  if (!items.length) return null;
+function Section({ group: { key, label, places }, here }: { group: Group; here: string }) {
+  const [closed, setClosed] = useSaved(`menu.${key}`, false);
+  const { searchParams } = useUrl();
+  const shown = closed ? places.filter((i) => i.to === here) : places;
+  if (!places.length) return null;
   return (
     <div className="mt-4">
       <button
@@ -65,7 +96,7 @@ function Section({ label, items, here }: { label: string; items: Place[]; here: 
         onClick={() => setClosed(!closed)}
         className="group mb-px flex h-control-sm w-full items-center gap-1 rounded-md px-2 text-small text-ink-3 hover:text-ink"
       >
-        {label}
+        <span className="truncate">{label}</span>
         <Icon
           of={ChevronRight}
           className={cx(
@@ -77,9 +108,15 @@ function Section({ label, items, here }: { label: string; items: Place[]; here: 
         />
       </button>
       <ul className="space-y-px">
-        {shown.map((i) => (
-          <Item key={i.to} to={i.to} label={i.label} icon={i.icon} here={here} />
-        ))}
+        {shown.map((i) => {
+          const inView = i.to === here && i.views?.some((v) => v.id === searchParams.get(VIEW));
+          return (
+            <Fragment key={i.to}>
+              <Item to={i.to} label={i.label} icon={i.icon} here={inView ? "" : here} />
+              <Views place={i} here={here} />
+            </Fragment>
+          );
+        })}
       </ul>
     </div>
   );
@@ -108,7 +145,7 @@ export function Nav({
 }: {
   me: Me;
   pages: Page[];
-  sections: { label: string; places: Place[] }[];
+  sections: Group[];
   here: string;
   onSearch: () => void;
   person: ReactNode;
@@ -133,11 +170,11 @@ export function Nav({
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2.5 pb-4">
         <ul className="space-y-px">
           {pages.map((p) => (
-            <PageItem key={p.path} page={p} here={here} />
+            <PageItem key={p.path} page={p} me={me} here={here} />
           ))}
         </ul>
         {sections.map((s) => (
-          <Section key={s.label} label={s.label} here={here} items={s.places} />
+          <Section key={s.key} group={s} here={here} />
         ))}
       </div>
       <div className="shrink-0 p-2">{person}</div>

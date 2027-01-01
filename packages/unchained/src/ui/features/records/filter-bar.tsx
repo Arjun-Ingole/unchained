@@ -1,5 +1,5 @@
 import { Columns3, ListFilter } from "lucide-react";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import {
   Button,
   Chip,
@@ -187,10 +187,13 @@ export function FilterBar({
   resource: r,
   list,
   columns,
+  views,
 }: {
   resource: Resource;
   list: List;
   columns: Columns;
+  /** The menu of named views, next to the one for columns. */
+  views: ReactNode;
 }) {
   const { items } = list;
   const titles = useTitles(linkedKeys(items, r.columns));
@@ -201,7 +204,14 @@ export function FilterBar({
   const own = items.filter((x) => x.column === quick?.name);
   const chips = quick && isQuick(own, quick) ? items.filter((x) => !own.includes(x)) : items;
   return (
-    <Toolbar end={<ColumnMenu columns={columns} />}>
+    <Toolbar
+      end={
+        <>
+          {views}
+          <ColumnMenu columns={columns} />
+        </>
+      }
+    >
       {quick && (
         <>
           <Quick column={quick} list={list} />

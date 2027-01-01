@@ -4,6 +4,7 @@ import { type Filters, filterParams, parseFilters } from "../../../core/filters.
 import { api } from "../../lib/api.ts";
 import { go, useUrl } from "../../lib/router.ts";
 import type { RecordView, Resource } from "../../lib/types.ts";
+import { ALL, VIEW } from "../views/use-views.ts";
 import { type FilterItem, filtersOf, itemsOf } from "./filters.ts";
 import { rememberTitles } from "./titles.ts";
 
@@ -21,13 +22,16 @@ function readFilters(params: URLSearchParams): Filters | null {
 }
 
 /** The list as the address describes it, so that sharing the address shares the view. */
-export function useList(r: Resource) {
+export function useList(r: Resource, { opensWithView = false } = {}) {
   const { search: address } = useUrl();
   const client = useQueryClient();
   const state = useMemo(() => {
     const params = new URLSearchParams(address);
     const full = params.get("view") === "full";
     params.delete("view");
+    const at = params.toString();
+    const view = params.get(VIEW);
+    params.delete(VIEW);
     const filters = readFilters(params);
     const selection = new URLSearchParams(params);
     for (const key of ["offset", "sort", "dir"]) selection.delete(key);
@@ -41,6 +45,10 @@ export function useList(r: Resource) {
       dir: dir === "desc" ? ("desc" as const) : ("asc" as const),
       offset: Math.max(0, Math.trunc(Number(params.get("offset"))) || 0),
       query: params.toString(),
+      /** The query with the view it belongs to, for a way back to this list. */
+      address: at,
+      /** The id of the view in the address. */
+      view,
       selection: selection.toString(),
     };
   }, [address, r]);
@@ -70,6 +78,8 @@ export function useList(r: Resource) {
     const params = new URLSearchParams(location.search);
     if (!keepPage) params.delete("offset");
     edit(params);
+    // An address without anything in it opens with their first view, which may have filters.
+    if (!params.size && opensWithView) params.set(VIEW, ALL);
     const next = params.size ? `?${params}` : "";
     if (next !== location.search) go(location.pathname + next, replace);
   };

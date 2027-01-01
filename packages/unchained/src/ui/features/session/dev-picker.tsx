@@ -1,9 +1,15 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { Avatar, FormError, Icon, Problem, Skeleton } from "../../components/index.ts";
+import { Avatar, Button, FormError, Icon, Problem, Skeleton } from "../../components/index.ts";
 import { api, queryClient } from "../../lib/api.ts";
 import { words } from "../../lib/format.ts";
 import { EntryPage } from "./entry-page.tsx";
+
+const FIRST_PERSON = `await kernel.store.people.upsert({
+  email: "you@example.com",
+  name: "You",
+  roles: ["admin"],
+});`;
 
 /** Development only: anyone can be anyone. The server refuses this in production. */
 export function DevPicker() {
@@ -16,6 +22,25 @@ export function DevPicker() {
     onSuccess: () => queryClient.resetQueries(),
   });
   if (people.error) return <Problem error={people.error} retry={() => people.refetch()} />;
+  if (people.data && !people.data.length) {
+    return (
+      <EntryPage
+        title="Nobody can sign in yet"
+        text="Add the first person in the code that starts your app, then start it again:"
+      >
+        <pre className="overflow-x-auto rounded-lg bg-panel p-3 font-mono text-small shadow-[0_0_0_1px_var(--line-strong)]">
+          {FIRST_PERSON}
+        </pre>
+        <p className="mt-3 text-ink-2">
+          With a role from <code className="font-mono text-small">admins</code> in your definition,
+          they can add everyone else here in the app.
+        </p>
+        <Button className="mt-4" onClick={() => void people.refetch()}>
+          Check again
+        </Button>
+      </EntryPage>
+    );
+  }
   return (
     <EntryPage title="Sign in" text="Development mode: choose who to be. There are no passwords.">
       <ul className="overflow-hidden rounded-lg bg-panel shadow-[0_0_0_1px_var(--line-strong)]">

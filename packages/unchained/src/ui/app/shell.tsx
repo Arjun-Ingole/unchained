@@ -12,6 +12,7 @@ import {
   SkeletonRows,
 } from "../components/index.ts";
 import { UNREAD_DOT, useUnread } from "../features/notifications/use-notifications.ts";
+import { useViews } from "../features/views/use-views.ts";
 import { useCommands } from "../lib/commands.ts";
 import { go, useUrl } from "../lib/router.ts";
 import { useSaved } from "../lib/saved.ts";
@@ -93,12 +94,10 @@ export function Shell({ me }: { me: Me }) {
   const [section = "", ...rest] = url.pathname.slice(1).split("/").map(decodeURIComponent);
   const allowed = pages.filter((p) => p.show?.(me) ?? true);
   const page = allowed.find((p) => p.path === section);
-  const groups = sections(me);
+  const groups = sections(me, useViews().data);
   const places = groups.flatMap((g) => g.places);
-  // Without a home page of its own, the app starts at the first resource.
-  const place = section
-    ? places.find((p) => p.to === `/${section}/${rest[0]}`)
-    : places.find((p) => p.to.startsWith("/r/"));
+  // With one thing to open there is no home page, and the app starts there.
+  const place = section ? places.find((p) => p.to === `/${section}/${rest[0]}`) : places[0];
   const here = page ? `/${section}` : (place?.to ?? url.pathname);
   const title = page?.label ?? place?.label ?? (section ? "Page not found" : "Home");
 
