@@ -74,7 +74,8 @@ const EXAMPLES: Record<string, { email: string; screens: Screen[] }> = {
       { path: "/d/overview", picture: "shop-dashboard" },
       { path: "/r/orders?f.status=paid", open: openFirst },
       { path: "/r/products?f.category=kitchen" },
-      { path: "/r/refunds" },
+      { path: "/r/refunds", open: openFirst },
+      { path: "/import/products" },
     ],
   },
   moderation: {

@@ -14,7 +14,7 @@ import {
   Tr,
   Value,
 } from "../../components/index.ts";
-import { compact, words } from "../../lib/format.ts";
+import { compact, optionLabel, words } from "../../lib/format.ts";
 import { go } from "../../lib/router.ts";
 import type { Resource, WidgetResult } from "../../lib/types.ts";
 import { timeline } from "./series.ts";
@@ -61,7 +61,7 @@ function Bars({ widget: w, resource: r }: { widget: Of<"bar">; resource: Resourc
   const nameOf = (group: string | null) => {
     if (group === null) return "None";
     if (column?.kind === "boolean") return group === "true" ? "Yes" : "No";
-    return column?.kind === "enum" ? words(group) : group;
+    return column?.options ? optionLabel(column, group) : group;
   };
   const hidden = w.rows.length - MAX_BARS;
   return (
