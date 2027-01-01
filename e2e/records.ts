@@ -1,5 +1,6 @@
 /*
- * Drives the example app in a real browser: create, edit, filter, bulk, approval and export.
+ * Drives the example app in a real browser: create, edit, filter, bulk, approval,
+ * export, import, views and search.
  *
  *   bun e2e/records.ts
  *
@@ -7,7 +8,7 @@
  * looked up in the usual place; set CHROME to use another one. A step that fails leaves a
  * screenshot, and the exit code is 1.
  */
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import puppeteer, { type ElementHandle, type Page } from "puppeteer-core";
@@ -85,6 +86,21 @@ async function fill(page: Page, field: string, text: string) {
   await box?.click({ count: 3 });
   await box?.type(text);
 }
+const pressLabel = (page: Page, text: string) =>
+  page.evaluate((t) => {
+    const all = [...document.querySelectorAll("label")];
+    all.find((l) => l.textContent?.startsWith(t))?.click();
+  }, text);
+/** Pastes into the field that has the focus, as the browser would. */
+const paste = (page: Page, text: string) =>
+  page.evaluate((t) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData("text", t);
+    const event = { clipboardData, bubbles: true, cancelable: true };
+    if (document.activeElement?.dispatchEvent(new ClipboardEvent("paste", event))) {
+      document.execCommand("insertText", false, t);
+    }
+  }, text);
 const shift = async (page: Page, key: "J") => {
   await page.keyboard.down("Shift");
   await page.keyboard.press(key);
@@ -247,6 +263,93 @@ try {
     // 12 from the start and the two put on hold above.
     if (lines.length !== 15) throw new Error(`Expected 15 lines, got ${lines.length}`);
     if (!lines.slice(1).every((l) => l.includes("on_hold"))) throw new Error("Wrong records");
+  });
+  await step("import a file, leaving out the rows with problems", priya, async () => {
+    const path = join(folder, "due.csv");
+    const rows = [
+      "Number;Vendor;Amount;Currency;Due date",
+      'E2E-20;Halden Cloud;"1.234,50";EUR;31/03/2027',
+      "INV-2010;;;;30/04/2027",
+      "E2E-21;Nobody Ltd;12,00;EUR;01/04/2027",
+    ];
+    await writeFile(path, rows.join("\r\n"));
+    await priya.goto(`${ORIGIN}/import/invoices`);
+    const input = (await priya.waitForSelector(
+      "input[type=file]",
+    )) as ElementHandle<HTMLInputElement>;
+    await input.uploadFile(path);
+    await sees(priya, "What goes where");
+    await press(priya, "Check the file");
+    await sees(priya, "1 record to add, 1 to change");
+    await sees(priya, "Not found, or you don't have access to it.");
+    await press(priya, "Download rows with problems");
+    const text = await until("the file with problems", async () => {
+      const name = (await readdir(folder)).find((f) => f === "due-problems.csv");
+      return name && (await readFile(join(folder, name), "utf8"));
+    });
+    if (!text.includes("E2E-21") || text.includes("E2E-20")) throw new Error("Wrong rows");
+    await fill(priya, "reason", "Dates agreed with the vendors");
+    await press(priya, "Import 2 records");
+    await sees(priya, "1 record added, 1 record changed");
+    await open(priya, "/r/invoices?search=E2E-20");
+    await sees(priya, "1,234.50");
+    await sees(priya, "Mar 31, 2027");
+  });
+
+  await step("have a file approved after looking at it", lena, async () => {
+    const path = join(folder, "vendors.csv");
+    await writeFile(path, "Name,Country\nTern Glassworks,DK\n");
+    await priya.goto(`${ORIGIN}/import/vendors`);
+    const input = (await priya.waitForSelector(
+      "input[type=file]",
+    )) as ElementHandle<HTMLInputElement>;
+    await input.uploadFile(path);
+    await press(priya, "Check the file");
+    await sees(priya, "1 record to add");
+    await fill(priya, "reason", "New supplier for the office");
+    await press(priya, "Send 1 record for approval");
+    await sees(priya, "Sent for approval");
+    await lena.goto(`${ORIGIN}/requests`);
+    await sees(lena, "vendors.csv");
+    await sees(lena, "Tern Glassworks");
+    await lena.keyboard.press("a");
+    await sees(lena, "Approved and done");
+    await open(priya, "/r/vendors?search=Tern");
+  });
+
+  await step("save a view, share it and open the list with it", priya, async () => {
+    await open(priya, "/r/invoices?f.status=on_hold&sort=amount&dir=desc");
+    await press(priya, "Save view");
+    await fill(priya, "view-name", "Largest on hold");
+    await pressLabel(priya, "Share it");
+    await pressLabel(priya, "Open invoices with this view");
+    await press(priya, "Save view");
+    await priya.waitForFunction(() => location.search.includes("v="));
+    await open(priya, "/r/invoices");
+    await priya.waitForFunction(() => location.search.includes("f.status=on_hold"));
+    await press(priya, "All invoices");
+    await priya.waitForFunction(() => location.search === "?v=all");
+    await priya.waitForFunction(() => document.querySelectorAll("tbody tr").length === 50);
+    await open(lena, "/r/vendors");
+    await press(lena, "Largest on hold");
+    await sees(lena, "On hold");
+    await lena.waitForFunction(() => location.search.includes("sort=amount"));
+  });
+
+  await step("find one record from the home page and from anywhere", priya, async () => {
+    await priya.goto(ORIGIN);
+    await priya.waitForSelector("input[aria-label='Find a record']:focus");
+    await paste(priya, "Halden <billing@halden-cloud.test>");
+    await priya.waitForFunction(() => location.pathname === "/r/vendors/2");
+    const mod = process.platform === "darwin" ? "Meta" : "Control";
+    await priya.keyboard.down(mod);
+    await priya.keyboard.press("k");
+    await priya.keyboard.up(mod);
+    await priya.waitForSelector("[role=dialog] input:focus");
+    // Enter comes before the answer does.
+    await priya.keyboard.type("#INV-2007");
+    await priya.keyboard.press("Enter");
+    await priya.waitForFunction(() => location.pathname === "/r/invoices/7");
   });
 } finally {
   await browser.close();
