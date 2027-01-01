@@ -37,7 +37,7 @@ export interface Inserting {
  * `col` is an SQL expression for a column and `c` describes that column.
  */
 export interface Dialect {
-  name: "postgres" | "mysql";
+  name: "postgres" | "mysql" | "sqlite";
   /** Quotes an identifier. Values never go through here. */
   ident(name: string): string;
   /** Where the nth bound value goes, counting from 1. */

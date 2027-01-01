@@ -1,7 +1,10 @@
 import { afterAll, beforeAll, describe } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { SQL } from "bun";
 import { pglite } from "../../src/db/postgres/pglite.ts";
-import { type Db, mysql, postgres, type TableInfo } from "../../src/index.ts";
+import { type Db, mysql, postgres, sqlite, type TableInfo } from "../../src/index.ts";
 
 /**
  * Every database Unchained works with. The same tests run on all of them: see everyDatabase().
@@ -36,6 +39,20 @@ export function everyDatabase(define: (target: Target) => void, only?: string[])
       await create(target);
     }, 60_000);
     afterAll(() => target.db.close());
+    define(target);
+  });
+  describe.skipIf(!wanted("SQLite"))("SQLite", () => {
+    const target = { name: "SQLite", tables: "sqlite", url: "" } as Target;
+    const folder = mkdtempSync(join(tmpdir(), "unchained-"));
+    beforeAll(async () => {
+      target.db = sqlite(join(folder, "company.db"), { create: true });
+      target.other = sqlite(join(folder, "company.db"));
+      await create(target);
+    });
+    afterAll(async () => {
+      await Promise.all([target.db?.close(), target.other?.close()]);
+      rmSync(folder, { recursive: true });
+    });
     define(target);
   });
   for (const [name, { url, connect, tables }] of Object.entries(SERVERS)) {
@@ -93,6 +110,19 @@ const TABLES = {
        due date, seen_at datetime(6), details json, note text, pin varchar(40),
        double_pieces int GENERATED ALWAYS AS (pieces * 2) STORED,
        \`odd \`\`"' $1 ? name\` text, FOREIGN KEY (depot) REFERENCES depots(code))`,
+  ],
+  sqlite: [
+    `CREATE TABLE depots (code varchar(40) PRIMARY KEY NOT NULL COLLATE NOCASE,
+       name varchar(100) NOT NULL, region text NOT NULL COLLATE NOCASE)`,
+    `CREATE TABLE parcels (
+       id INTEGER PRIMARY KEY, label varchar(40) NOT NULL UNIQUE,
+       region text NOT NULL DEFAULT 'north' COLLATE NOCASE,
+       status text NOT NULL DEFAULT 'waiting',
+       depot varchar(40) REFERENCES depots, price decimal(12,2), serial bigint,
+       pieces int NOT NULL DEFAULT 1, weight double, fragile boolean NOT NULL DEFAULT false,
+       due date, seen_at datetime, details json, note text COLLATE RTRIM, pin text,
+       double_pieces int GENERATED ALWAYS AS (pieces * 2) STORED,
+       "odd \`""' $1 ? name" text)`,
   ],
 } as const;
 export const ODD = `odd \`"' $1 ? name`;

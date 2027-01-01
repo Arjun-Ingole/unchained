@@ -39,6 +39,7 @@ function exactDecimal(raw: string, params: Params): string {
 
 function moment(raw: string): string {
   const { date, time, fraction } = check.moment(raw);
+  if (fraction.length > 6) throw check.wrongFormat();
   return `${date} ${time}${fraction && `.${fraction}`}`;
 }
 

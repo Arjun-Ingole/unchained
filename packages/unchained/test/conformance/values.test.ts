@@ -95,8 +95,10 @@ everyDatabase((target) => {
 
   test("the database's own defaults, keys and computed values come back", async () => {
     const id = await t.create(t.manager, "parcels", { label: "Defaults" });
-    expect(await t.values(id)).toMatchObject({
-      ...{ id, region: "north", status: "waiting", pieces: 1, double_pieces: 2, note: null },
+    const row = await t.values(id);
+    expect(String(row.id)).toBe(id);
+    expect(row).toMatchObject({
+      ...{ region: "north", status: "waiting", pieces: 1, double_pieces: 2, note: null },
     });
     const code = "Ünder/the %_ 'bridge'";
     expect(await t.create(t.manager, "depots", { code, name: "Bridge", region: "north" })).toBe(

@@ -103,7 +103,10 @@ export async function app(company: Db, change: (def: AppDef) => AppDef = (d) => 
     endpoints: { sneaky },
     auditors: ["manager"],
   };
-  const kernel = await Kernel.create(change(def), { system, secret: SECRET });
+  const kernel = await Kernel.create(change(def), { system, secret: SECRET }).catch(async (e) => {
+    await system.close();
+    throw e;
+  });
   const as = async (role: string) => {
     const { id: _, mfa: __, kind: ___, ...who } = person(role);
     await kernel.store.people.upsert(who);

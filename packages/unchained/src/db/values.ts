@@ -56,9 +56,9 @@ export function hex(text: string): string {
 }
 
 const MOMENT =
-  /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,6}))?)?(?:Z|([+-])(\d\d):?(\d\d)?)?)?$/i;
+  /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)(?::(\d\d)(?:\.(\d{1,9}))?)?(?:Z|([+-])(\d\d):?(\d\d)?)?)?$/i;
 
-/** A moment as "YYYY-MM-DD HH:MM:SS.ffffff" in UTC. Without a zone it already is in UTC. */
+/** A moment in UTC, with its fraction of a second apart. Without a zone it already is in UTC. */
 export function moment(text: string): { date: string; time: string; fraction: string } {
   const m = MOMENT.exec(text.trim());
   if (!m) throw wrongFormat();

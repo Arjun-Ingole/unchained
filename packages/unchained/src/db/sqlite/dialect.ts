@@ -1,0 +1,80 @@
+import { createHash } from "node:crypto";
+import { type Dialect, Params } from "../dialect.ts";
+import type { Row } from "../types.ts";
+import { approximate } from "../values.ts";
+import { sqliteTables } from "./tables.ts";
+import { formOf } from "./types.ts";
+import * as values from "./values.ts";
+
+const { ident } = values;
+
+const PERIOD = {
+  day: (at: string) => `strftime('%Y-%m-%d', ${at})`,
+  // On to Sunday, unless it is one, and then back to the Monday before.
+  week: (at: string) => `date(${at}, 'weekday 0', '-6 days')`,
+  month: (at: string) => `strftime('%Y-%m-01', ${at})`,
+};
+
+/** A value together with its type and length, so that no two rows give the same text. */
+function signature(raw: unknown): string {
+  if (raw == null) return "-";
+  const text = raw instanceof Uint8Array ? Buffer.from(raw).toString("hex") : String(raw);
+  return `${raw instanceof Uint8Array ? "bytes" : typeof raw}:${text.length}:${text}`;
+}
+
+export const sqliteDialect: Dialect = {
+  name: "sqlite",
+  ident,
+  placeholder: () => "?",
+  tables: sqliteTables,
+  async refuses(tx, path) {
+    const [name] = path.toReversed();
+    const [table] = await tx.query<{ type: string }>(
+      "SELECT type FROM pragma_table_list WHERE schema = 'main' AND name = ? COLLATE NOCASE",
+      [name],
+    );
+    return table?.type === "table" ? null : "only ordinary tables can be changed, not views";
+  },
+  keyType: (c) => formOf(c),
+
+  value: values.value,
+  equals: (col, c, text, params) => values.among(col, c, [text], params),
+  among: values.among,
+  compare: values.compare,
+  contains: values.contains,
+  isEmpty: values.isEmpty,
+  text: values.text,
+  order: (expression, direction) => `${expression} ${direction} NULLS LAST`,
+
+  bucket: (col, _, interval) => PERIOD[interval](values.dateOf(col)),
+  measure: (measure, col) => (measure === "avg" ? `round(avg(${col}), 6)` : `${measure}(${col})`),
+  number: (_, text) => (/^-?\d+$/.test(text) ? text : approximate(text)),
+  cast: (expression) => `CAST(${expression} AS TEXT)`,
+
+  async select(tx, { table, columns, all, tail, params }) {
+    const list = all.map((c, i) => `b.${ident(c.name)} AS c${i}`).join(", ");
+    const rows = await tx.query(`SELECT ${list} FROM ${table} b WHERE ${tail}`, params.values);
+    const wanted = columns.map((c) => ({ c, i: all.findIndex((x) => x.name === c.name) }));
+    return rows.map((raw) => {
+      // SQLite runs in this process and can't hash, so the whole row is read here. Only the
+      // wanted columns and the digest go any further.
+      const whole = all.map((_, i) => signature(raw[`c${i}`])).join("\n");
+      const row: Row = { $version: createHash("sha256").update(whole).digest("hex") };
+      for (const { c, i } of wanted) row[c.name] = values.decode(c, raw[`c${i}`]);
+      return row;
+    });
+  },
+  // A transaction that writes keeps every other one out from its start.
+  lock: async () => {},
+  async insert(tx, { table, key, values: given }) {
+    const params = new Params(sqliteDialect);
+    const names = given.map((v) => ident(v.column.name)).join(", ");
+    const list = given.map((v) => values.value(v.column, v.text, params)).join(", ");
+    const [added] = await tx.query<{ id: string | null }>(
+      `INSERT INTO ${table} ${given.length ? `(${names}) VALUES (${list})` : "DEFAULT VALUES"}
+       RETURNING ${values.text(ident(key.name), key)} AS id`,
+      params.values,
+    );
+    return added?.id ?? null;
+  },
+};

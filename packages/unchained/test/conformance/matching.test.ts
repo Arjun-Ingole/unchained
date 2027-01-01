@@ -53,7 +53,10 @@ everyDatabase((target) => {
       expect(await t.labels({ search: "100%" })).toEqual(["P1"]);
       expect(await t.labels({ search: "thing!" })).toEqual(["P1"]);
       expect(await among("P", { note: { contains: "Sure" } })).toEqual(["P1", "P2"]);
-      expect(await among("L", { note: { contains: "É" } })).toEqual(["L3"]);
+      expect(await among("L", { note: { contains: "é" } })).toEqual(["L3"]);
+      // SQLite only knows the letter case of A to Z.
+      const capital = await among("L", { note: { contains: "É" } });
+      expect(capital).toEqual(target.tables === "sqlite" ? [] : ["L3"]);
     });
 
     test("is grouped by exact value", async () => {
@@ -73,6 +76,7 @@ everyDatabase((target) => {
   });
 
   test("choices sort in the order they were defined", async () => {
+    if (target.tables === "sqlite") return; // It has no type for choices.
     await add(target.db, "parcels", [
       { label: "S1", status: "sent", region: "s" },
       { label: "S2", status: "on_hold", region: "s" },
