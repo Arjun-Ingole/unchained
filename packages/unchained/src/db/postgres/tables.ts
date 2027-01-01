@@ -1,0 +1,67 @@
+import type { ColumnInfo, Kind, TableInfo } from "../inspect.ts";
+import type { Tx } from "../types.ts";
+
+/** What a Postgres type is to the interface and the filters. */
+function kindOf(type: string, isEnum: boolean): Kind {
+  if (isEnum) return "enum";
+  if (type === "boolean") return "boolean";
+  if (type === "date") return "date";
+  if (type.startsWith("timestamp") && !type.endsWith("[]")) return "datetime";
+  if (/^(smallint|integer|bigint|numeric|real|double precision)$/.test(type)) return "number";
+  if (type === "json" || type === "jsonb") return "json";
+  return "text";
+}
+
+/** Key columns in the order of the key, as a JSON list. */
+const names = (table: string, numbers: string) =>
+  `(SELECT json_agg(a.attname ORDER BY k.n) FROM unnest(${numbers}::int2[]) WITH ORDINALITY k(num, n)
+     JOIN pg_attribute a ON a.attrelid = ${table} AND a.attnum = k.num)`;
+
+const TABLES = `
+  SELECT json_build_object(
+    'schema', n.nspname, 'name', t.relname,
+    'estimatedRows', CASE WHEN t.reltuples >= 0 THEN t.reltuples::bigint END,
+    'primaryKey', COALESCE((SELECT ${names("t.oid", "c.conkey")} FROM pg_constraint c
+       WHERE c.conrelid = t.oid AND c.contype = 'p'), '[]'),
+    'foreignKeys', COALESCE((SELECT json_agg(json_build_object(
+         'columns', ${names("t.oid", "c.conkey")},
+         'table', CASE WHEN f.relnamespace = t.relnamespace THEN f.relname::text
+           ELSE fn.nspname || '.' || f.relname END,
+         'references', ${names("f.oid", "c.confkey")}) ORDER BY c.conname)
+       FROM pg_constraint c JOIN pg_class f ON f.oid = c.confrelid
+       JOIN pg_namespace fn ON fn.oid = f.relnamespace
+       WHERE c.conrelid = t.oid AND c.contype = 'f'), '[]'),
+    'columns', (SELECT json_agg(json_build_object(
+         'name', a.attname, 'type', format_type(a.atttypid, -1), 'nullable', NOT a.attnotnull,
+         'hasDefault', (a.atthasdef AND a.attgenerated = '') OR a.attidentity <> '',
+         'generated', a.attgenerated <> '' OR a.attidentity = 'a',
+         'options', (SELECT json_agg(e.enumlabel ORDER BY e.enumsortorder)
+            FROM pg_enum e WHERE e.enumtypid = a.atttypid)) ORDER BY a.attnum)
+       FROM pg_attribute a WHERE a.attrelid = t.oid AND a.attnum > 0 AND NOT a.attisdropped)
+  )::text AS info
+  FROM pg_class t JOIN pg_namespace n ON n.oid = t.relnamespace
+  WHERE `;
+const ALL = `t.relkind IN ('r', 'p', 'f') AND NOT t.relispartition
+    AND n.nspname !~ '^pg_' AND n.nspname NOT IN ('information_schema', 'unchained')
+  ORDER BY n.nspname, t.relname`;
+
+type Found = Omit<TableInfo, "columns"> & {
+  columns: (Omit<ColumnInfo, "kind" | "options"> & { options: string[] | null })[] | null;
+};
+
+/** Every table, or only the one with this quoted name, which may also be a view. */
+export async function postgresTables(tx: Tx, only?: string): Promise<TableInfo[]> {
+  const rows = await tx.query<{ info: string }>(
+    TABLES + (only ? "t.oid = to_regclass($1::text)" : ALL),
+    only ? [only] : [],
+  );
+  return rows.map(({ info }) => {
+    const t = JSON.parse(info) as Found;
+    const columns = (t.columns ?? []).map(({ options, ...c }) => ({
+      ...c,
+      kind: kindOf(c.type, !!options),
+      ...(options ? { options } : {}),
+    }));
+    return { ...t, columns };
+  });
+}

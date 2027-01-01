@@ -1,0 +1,88 @@
+import type { ColumnInfo, TableInfo } from "./inspect.ts";
+import type { Row, Tx } from "./types.ts";
+
+export type Interval = "day" | "week" | "month";
+export type Measure = "sum" | "avg" | "min" | "max";
+
+/** A read of whole rows. The table is always called `b`. */
+export interface Selecting {
+  table: string;
+  /** The columns to return. */
+  columns: ColumnInfo[];
+  /** Every column of the table, for the version. */
+  all: ColumnInfo[];
+  /** What follows WHERE, with its values already in `params`. */
+  tail: string;
+  params: Params;
+}
+export interface Inserting {
+  table: string;
+  key: ColumnInfo;
+  values: { column: ColumnInfo; text: string | null }[];
+}
+
+/**
+ * Everything that differs between databases. Code outside this folder builds its SQL from these
+ * parts and never writes syntax that only one database has.
+ *
+ * Three promises hold for every implementation, because permissions depend on them:
+ * - A value is only ever a bound parameter.
+ * - Two values are equal only if people would see the same text. Letter case, accents, trailing
+ *   spaces and "1abc" never match something else, whatever the column's collation.
+ * - A value that doesn't fit its column's type is an error, never cut, rounded to the nearest
+ *   possible value or read as zero.
+ *
+ * `col` is an SQL expression for a column and `c` describes that column.
+ */
+export interface Dialect {
+  name: "postgres";
+  /** Quotes an identifier. Values never go through here. */
+  ident(name: string): string;
+  /** Where the nth bound value goes, counting from 1. */
+  placeholder(n: number): string;
+
+  /** Describes the tables in this database, or only the one at this path. */
+  tables(tx: Tx, only?: string[]): Promise<TableInfo[]>;
+  /** What two columns must have in common to hold the same key, also across databases. */
+  keyType(c: ColumnInfo): string;
+
+  /** Binds a value given as text and turns it into the column's type. */
+  value(c: ColumnInfo, text: string | null, params: Params): string;
+  equals(col: string, c: ColumnInfo, text: string, params: Params): string;
+  /** Equal to any of these. */
+  among(col: string, c: ColumnInfo, texts: string[], params: Params): string;
+  /** Contains this text, in any letter case. */
+  contains(col: string, c: ColumnInfo, term: string, params: Params): string;
+  isEmpty(col: string, c: ColumnInfo): string;
+  /** The value as the text people see and links use. */
+  text(col: string, c: ColumnInfo): string;
+  /** A term for ORDER BY that puts missing values last in both directions. */
+  order(expression: string, direction: "ASC" | "DESC"): string;
+
+  /** The first day of the period a date is in, in UTC, as YYYY-MM-DD. Weeks start on Monday. */
+  bucket(col: string, c: ColumnInfo, interval: Interval): string;
+  /** Averages have six decimals. */
+  measure(measure: Measure, col: string, c: ColumnInfo): string;
+  /** Any other expression as text. */
+  cast(expression: string): string;
+
+  /** Reads rows, each with a digest of the whole row as `$version`. */
+  select(tx: Tx, q: Selecting): Promise<Row[]>;
+  /** Keeps others from changing these rows until the transaction ends. */
+  lock(tx: Tx, table: string, where: string, params: Params): Promise<void>;
+  /** Adds a row and returns its key as text, or null if nothing was added. */
+  insert(tx: Tx, row: Inserting): Promise<string | null>;
+}
+
+/** Collects bound values while a statement is put together, in the order they appear in it. */
+export class Params {
+  readonly values: unknown[] = [];
+  constructor(private dialect: Pick<Dialect, "placeholder">) {}
+  /** Adds a value and returns what stands for it in the SQL. */
+  add(value: unknown): string {
+    return this.dialect.placeholder(this.values.push(value));
+  }
+}
+
+/** Stands for any text in front of and behind a search term. Use with ESCAPE '!'. */
+export const likePattern = (term: string) => `%${term.replace(/[!%_]/g, "!$&")}%`;

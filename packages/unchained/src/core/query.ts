@@ -1,9 +1,9 @@
-import { ident } from "../db/types.ts";
+import type { Params } from "../db/dialect.ts";
 import type { Resource } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type Condition, type Filters, isOperator, OPERATORS_BY_KIND } from "./filters.ts";
-import type { Rows } from "./rows.ts";
+import { at, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
 
 /** Which records a list, count, chart or export is about. */
@@ -20,8 +20,6 @@ const MAX_VALUES = 100;
 const MAX_LENGTH = 1000;
 const COMPARE = { gt: ">", gte: ">=", lt: "<", lte: "<=" } as const;
 
-const likePattern = (term: string) => `%${term.replace(/[\\%_]/g, "\\$&")}%`;
-
 /** An exposed column that isn't sensitive. Anything else would leak values by guessing. */
 export function open(r: Resource, col: string): Column {
   const c = r.cols.find((x) => x.name === col);
@@ -35,7 +33,7 @@ export function whereSql(
   actor: Actor,
   r: Resource,
   q: Selection,
-  params: unknown[],
+  params: Params,
 ): string | null {
   const scope = rows.scope(actor, r, params);
   if (scope === null) return null;
@@ -43,14 +41,15 @@ export function whereSql(
   for (const [col, condition] of Object.entries(q.filters ?? {})) {
     const c = open(r, col);
     where.push(
-      ...conditionSql(c, typeof condition === "string" ? { is: condition } : condition, params),
+      ...conditionSql(r, c, typeof condition === "string" ? { is: condition } : condition, params),
     );
   }
   const term = searchTerm(q);
   if (term && r.search?.length) {
-    params.push(likePattern(term));
-    const n = params.length;
-    where.push(`(${r.search.map((c) => `b.${ident(c)}::text ILIKE $${n}`).join(" OR ")})`);
+    const found = r.search.map((name) =>
+      r.dialect.contains(at(r, name), open(r, name), term, params),
+    );
+    where.push(`(${found.join(" OR ")})`);
   }
   return where.join(" AND ");
 }
@@ -60,20 +59,17 @@ export const searchTerm = (q: Selection) => q.search?.trim().slice(0, 200) ?? ""
 export function orderSql(r: Resource, q: Sorting): string {
   const sort = q.sort ? open(r, q.sort).name : (r.sort?.column ?? r.pk.name);
   const dir = (q.sort ? q.dir : r.sort?.direction) === "desc" ? "DESC" : "ASC";
-  return `ORDER BY b.${ident(sort)} ${dir} NULLS LAST, b.${ident(r.pk.name)}`;
+  return `ORDER BY ${r.dialect.order(at(r, sort), dir)}, ${at(r, r.pk.name)}`;
 }
 
-function conditionSql(c: Column, condition: Condition, params: unknown[]): string[] {
-  const col = `b.${ident(c.name)}`;
+function conditionSql(r: Resource, c: Column, condition: Condition, params: Params): string[] {
+  const d = r.dialect;
+  const col = at(r, c.name);
   const text = (raw: unknown) => {
     if (typeof raw !== "string" || raw.length > MAX_LENGTH) {
       throw new AppError("invalid", `The filter on "${c.label}" needs a text value.`);
     }
     return raw;
-  };
-  const bind = (value: string) => {
-    params.push(value);
-    return `$${params.length}::text`;
   };
   return Object.entries(condition).map(([op, raw]) => {
     if (!isOperator(op) || !Object.hasOwn(OPERATORS_BY_KIND[c.kind], op)) {
@@ -81,23 +77,23 @@ function conditionSql(c: Column, condition: Condition, params: unknown[]): strin
     }
     switch (op) {
       case "is":
-        return `${col} = ${bind(text(raw))}::${c.pgType}`;
+        return d.equals(col, c, text(raw), params);
       case "not":
-        return `${col} IS DISTINCT FROM ${bind(text(raw))}::${c.pgType}`;
+        return `(${col} IS NULL OR NOT (${d.equals(col, c, text(raw), params)}))`;
       case "in": {
         if (!Array.isArray(raw) || !raw.length || raw.length > MAX_VALUES) {
           throw new AppError("invalid", `Choose 1 to ${MAX_VALUES} values for "${c.label}".`);
         }
-        return `${col} IN (${raw.map((v) => `${bind(text(v))}::${c.pgType}`).join(", ")})`;
+        return d.among(col, c, raw.map(text), params);
       }
       case "contains":
-        return `${col}::text ILIKE ${bind(likePattern(text(raw)))}`;
+        return d.contains(col, c, text(raw), params);
       case "empty":
-        return c.kind === "text" ? `COALESCE(${col}::text, '') = ''` : `${col} IS NULL`;
+        return d.isEmpty(col, c);
       case "filled":
-        return c.kind === "text" ? `COALESCE(${col}::text, '') <> ''` : `${col} IS NOT NULL`;
+        return `NOT (${d.isEmpty(col, c)})`;
       default:
-        return `${col} ${COMPARE[op]} ${bind(text(raw))}::${c.pgType}`;
+        return `${col} ${COMPARE[op]} ${d.value(c, text(raw), params)}`;
     }
   });
 }

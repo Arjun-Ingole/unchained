@@ -1,9 +1,11 @@
-import { ident, type Row } from "../db/types.ts";
+import { Params } from "../db/dialect.ts";
+import type { Row } from "../db/types.ts";
 import type { Access } from "./access.ts";
 import type { Resource } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError } from "./errors.ts";
-import type { Rows } from "./rows.ts";
+import { open } from "./query.ts";
+import { at, type Rows } from "./rows.ts";
 
 export interface Linked {
   resource: string;
@@ -12,6 +14,9 @@ export interface Linked {
 }
 /** By column. A link is left out if the person may not see the record it points to. */
 export type LinkMap = Record<string, Linked>;
+
+/** A column as the text people see. */
+export const textOf = (r: Resource, col: string) => r.dialect.text(at(r, col), open(r, col));
 
 /** Records that point to other records, possibly in another database. */
 export class Links {
@@ -55,17 +60,17 @@ export class Links {
     from: "conn" | "reader" = "conn",
   ): Promise<Map<string, string>> {
     if (!ids.length || !this.access.canRead(actor, target)) return new Map();
-    const params: unknown[] = [];
+    const params = new Params(target.dialect);
     const scope = this.rows.scope(actor, target, params);
     if (scope === null) return new Map();
-    const key = `b.${ident(target.pk.name)}::text`;
+    const key = textOf(target, target.pk.name);
     const found = await this.rows.guard(() =>
       target[from].read((tx) =>
         tx.query<{ id: string; title: string }>(
-          `SELECT ${key} AS id, COALESCE(b.${ident(target.title)}::text, ${key}) AS title
+          `SELECT ${key} AS id, COALESCE(${textOf(target, target.title)}, ${key}) AS title
            FROM ${target.tableSql} b
            WHERE ${scope} AND ${this.rows.among(target, ids, params)}`,
-          params,
+          params.values,
         ),
       ),
     );

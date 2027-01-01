@@ -1,5 +1,6 @@
 import { createHmac } from "node:crypto";
 import type { Actor } from "../core/define.ts";
+import { DatabaseError } from "../db/errors.ts";
 import type { Db, Tx } from "../db/types.ts";
 import { key, storable } from "./audit-schema.ts";
 
@@ -323,9 +324,6 @@ export class AuditLog {
   }
 }
 
-/** True if Postgres refused what we sent, rather than being unreachable, overloaded or too slow. */
-function isRefusal(e: unknown): boolean {
-  const { code, errno } = e as { code?: unknown; errno?: unknown };
-  const state = [errno, code].find((x) => typeof x === "string" && /^[0-9A-Z]{5}$/.test(x));
-  return typeof state === "string" && !/^(08|40|53|55|57|58)/.test(state);
-}
+/** True if the database refused what we sent, rather than being unreachable, overloaded or slow. */
+const isRefusal = (e: unknown) =>
+  e instanceof DatabaseError && e.problem !== "timeout" && e.problem !== "unavailable";

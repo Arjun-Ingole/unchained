@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
-import { postgres } from "../src/db/postgres.ts";
+import { postgres } from "../src/db/postgres/connect.ts";
 import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";
 

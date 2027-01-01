@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { type Db, ident } from "../db/types.ts";
+import type { Dialect } from "../db/dialect.ts";
+import type { Db } from "../db/types.ts";
 import type { AnyAction, AppDef, Database, ResourceDef } from "./define.ts";
 import { type Column, loadColumns } from "./schema.ts";
 
@@ -17,6 +18,8 @@ export interface Resource extends ResourceDef {
   conn: Db;
   /** The replica if there is one. May lag behind, so only for lists, counts and exports. */
   reader: Db;
+  /** The syntax of the database this table is in. */
+  dialect: Dialect;
   tableSql: string;
   pk: Column;
   /** Exposed columns, primary key first. */
@@ -82,10 +85,13 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (!/^[a-z][a-z0-9_]*$/.test(name)) fail("names must be lower_snake_case");
   const database = def.databases[r.db ?? "main"] ?? fail(`unknown database "${r.db ?? "main"}"`);
   const { conn, reader } = connections(database);
-  const tableSql = r.table.split(".").map(ident).join(".");
-  const all = await loadColumns(conn, tableSql, r.sensitive);
+  const { dialect } = conn;
+  if (reader.dialect !== dialect) fail("its replica is another kind of database");
+  const path = r.table.split(".");
+  const tableSql = path.map(dialect.ident).join(".");
+  const all = await loadColumns(conn, path, r.sensitive);
   if (!all.size) fail(`table ${r.table} does not exist`);
-  if (reader !== conn && !(await loadColumns(reader, tableSql)).size) {
+  if (reader !== conn && !(await loadColumns(reader, path)).size) {
     fail(`table ${r.table} does not exist on the replica`);
   }
 
@@ -132,7 +138,7 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (r.export && !r.export.access.length) fail("export has no roles in access");
   return {
     ...r,
-    ...{ name, conn, reader, tableSql, pk, cols, all, allActions, linked: new Map() },
+    ...{ name, conn, reader, dialect, tableSql, pk, cols, all, allActions, linked: new Map() },
     ...(creation ? { creation } : {}),
   };
 }
@@ -215,14 +221,6 @@ function compileCreate(
   };
 }
 
-/** Keys compare as text across databases, so both sides must write the same key the same way. */
-const keyType = (c: Column) =>
-  /^(smallint|integer|bigint)$/.test(c.pgType)
-    ? "integer"
-    : /^(text|character varying)$/.test(c.pgType)
-      ? "text"
-      : c.pgType;
-
 function connectLinks(resources: Map<string, Resource>, r: Resource): void {
   const fail: Fail = failer(r.name);
   for (const [col, to] of Object.entries(r.links ?? {})) {
@@ -230,8 +228,8 @@ function connectLinks(resources: Map<string, Resource>, r: Resource): void {
     // A linked title would say what the masked key is.
     if (c.sensitive) fail(`sensitive column "${col}" can't be a link`);
     const target = resources.get(to) ?? fail(`link "${col}" points to unknown resource "${to}"`);
-    if (keyType(c) !== keyType(target.pk)) {
-      fail(`link "${col}" is ${c.pgType}, but the key of "${to}" is ${target.pk.pgType}`);
+    if (r.dialect.keyType(c) !== target.dialect.keyType(target.pk)) {
+      fail(`link "${col}" is ${c.type}, but the key of "${to}" is ${target.pk.type}`);
     }
     r.linked.set(col, target);
   }

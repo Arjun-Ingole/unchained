@@ -21,6 +21,7 @@ function counted(db: Db) {
     (fn) =>
       run((tx) =>
         fn({
+          ...tx,
           query: (text, params) => {
             counter.queries++;
             return tx.query(text, params);
@@ -60,7 +61,7 @@ describe("linked records", () => {
   });
 
   test("take one query however long the list is", async () => {
-    const { pglite } = await import("../src/db/pglite.ts");
+    const { pglite } = await import("../src/db/postgres/pglite.ts");
     const { db, counter } = counted(pglite(await emptyDatabase()));
     const s = await setup(undefined, db);
     const cost = async (limit: number) => {

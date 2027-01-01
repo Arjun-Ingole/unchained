@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { pglite } from "../src/db/pglite.ts";
+import { pglite } from "../src/db/postgres/pglite.ts";
 import { type ColumnInfo, readSchema } from "../src/index.ts";
 
 test("reads tables, columns, keys and links without an app definition", async () => {

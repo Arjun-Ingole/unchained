@@ -1,9 +1,9 @@
-import { ident } from "../db/types.ts";
+import { Params } from "../db/dialect.ts";
 import type { Resource } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { open, type Selection, whereSql } from "./query.ts";
-import type { Rows } from "./rows.ts";
+import { at, type Rows } from "./rows.ts";
 
 export const MEASURES = ["count", "sum", "avg", "min", "max"] as const;
 export const INTERVALS = ["day", "week", "month"] as const;
@@ -39,25 +39,22 @@ function measureSql(r: Resource, q: AggregateQuery): string {
   if (q.measure === "count") return "count(*)";
   const c = open(r, q.column ?? "");
   if (c.kind !== "number") throw new AppError("invalid", `"${c.label}" isn't a number.`);
-  const value = `${q.measure}(b.${ident(c.name)}::numeric)`;
-  return q.measure === "avg" ? `trim_scale(round(${value}, 6))` : value;
+  return r.dialect.measure(q.measure, at(r, c.name), c);
 }
 
 function groupSql(r: Resource, q: AggregateQuery): string {
   if (!q.groupBy) {
     if (q.interval) throw new AppError("invalid", "An interval needs a date column to group by.");
-    return "NULL::text";
+    return "NULL";
   }
   const c = open(r, q.groupBy);
-  const col = `b.${ident(c.name)}`;
+  const col = at(r, c.name);
   const isDate = c.kind === "date" || c.kind === "datetime";
   if (c.kind === "json") throw new AppError("invalid", `Can't group by "${c.label}".`);
   if (isDate !== !!q.interval || (q.interval && !INTERVALS.includes(q.interval))) {
     throw new AppError("invalid", "Group date columns, and only those, by day, week or month.");
   }
-  if (!q.interval) return `${col}::text`;
-  const utc = c.pgType === "timestamp with time zone" ? " AT TIME ZONE 'UTC'" : "::timestamp";
-  return `to_char(date_trunc('${q.interval}', ${col}${utc}), 'YYYY-MM-DD')`;
+  return q.interval ? r.dialect.bucket(col, c, q.interval) : r.dialect.text(col, c);
 }
 
 /** Counts or measures records inside the actor's row scope. Sensitive columns are refused. */
@@ -69,25 +66,27 @@ export async function aggregate(
 ): Promise<Aggregate> {
   const value = measureSql(r, q);
   const group = groupSql(r, q);
-  const params: unknown[] = [];
+  const params = new Params(r.dialect);
   const where = whereSql(rows, actor, r, q, params);
   if (where === null) {
     const nothing = { group: null, value: q.measure === "count" ? "0" : null };
     return { rows: q.groupBy ? [] : [nothing], more: false };
   }
   const max = q.interval ? MAX_PERIODS : MAX_GROUPS;
+  const d = r.dialect;
+  const order = q.interval ? d.order("g", "DESC") : `${d.order("v", "DESC")}, g`;
   const found = await rows.guard(() =>
     r.reader.read((tx) =>
-      tx.query<AggregateRow>(
-        `SELECT g AS "group", v::text AS value FROM
+      tx.query<{ g: string | null; value: string | null }>(
+        `SELECT g, ${d.cast("v")} AS value FROM
            (SELECT ${group} AS g, ${value} AS v FROM ${r.tableSql} b WHERE ${where}
             ${q.groupBy ? "GROUP BY 1" : ""}) t
-         ORDER BY ${q.interval ? "g DESC NULLS LAST" : "v DESC NULLS LAST, g"} LIMIT ${max + 1}`,
-        params,
+         ORDER BY ${order} LIMIT ${max + 1}`,
+        params.values,
       ),
     ),
   );
-  const kept = found.slice(0, max).map(({ group, value }) => ({ group, value }));
+  const kept = found.slice(0, max).map(({ g, value }) => ({ group: g, value }));
   if (q.interval) kept.reverse();
   return { rows: kept, more: found.length > max };
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import type { AppDef, Human } from "../src/core/define.ts";
-import { pglite } from "../src/db/pglite.ts";
+import { pglite } from "../src/db/postgres/pglite.ts";
 import { createHandler } from "../src/server/index.ts";
 import { challengeOf } from "../src/store/oauth.ts";
 import { base32, matchTotp, stepAt, totpCode } from "../src/store/totp.ts";

@@ -1,6 +1,6 @@
 import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { AppDef, ResourceDef } from "../src/core/define.ts";
-import { pglite } from "../src/db/pglite.ts";
+import { pglite } from "../src/db/postgres/pglite.ts";
 import type { Db } from "../src/db/types.ts";
 import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";

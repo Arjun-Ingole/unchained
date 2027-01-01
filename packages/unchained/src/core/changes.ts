@@ -1,3 +1,4 @@
+import { Params } from "../db/dialect.ts";
 import { type Row, sqlTag, type Tx } from "../db/types.ts";
 import { auditActor } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
@@ -109,7 +110,7 @@ export class Changes {
     });
     // Plain edits stay in scope. Other actions may move a record out of it, such as a hand-over.
     if (action === r.allActions.edit) await this.inScope(tx, actor, r, id);
-    const params: unknown[] = [];
+    const params = new Params(r.dialect);
     const key = this.rows.equals(r, r.pk.name, id, params);
     const [after] = await this.rows.select(tx, r, key, params);
     return { record: id, changes: this.rows.diff(r, before, after ?? {}) };

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { Params } from "../db/dialect.ts";
 import { type Db, type Row, sqlTag, type Tx } from "../db/types.ts";
 import { type AuditEvent, auditActor } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
@@ -262,7 +263,7 @@ export class Endpoints {
     });
     const records: AuditEvent[] = [];
     for (const { r, id, before } of touched.values()) {
-      const params: unknown[] = [];
+      const params = new Params(r.dialect);
       const [after] = await this.rows.select(
         tx,
         r,

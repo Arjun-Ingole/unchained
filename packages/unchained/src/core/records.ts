@@ -1,4 +1,4 @@
-import { ident } from "../db/types.ts";
+import { Params } from "../db/dialect.ts";
 import { auditActor } from "../store/audit.ts";
 import type { Store } from "../store/index.ts";
 import type { Access } from "./access.ts";
@@ -8,9 +8,9 @@ import type { Actor, Human } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type ExportFile, type ExportFormat, MAX_EXPORT, toFile } from "./export.ts";
 import { needsPeer, parseReason } from "./input.ts";
-import type { Links } from "./links.ts";
+import { type Links, textOf } from "./links.ts";
 import { orderSql, type Selection, type Sorting, whereSql } from "./query.ts";
-import type { Rows } from "./rows.ts";
+import { at, type Rows } from "./rows.ts";
 
 export interface ListQuery extends Selection, Sorting {
   offset?: number;
@@ -47,7 +47,7 @@ export class Records {
   }
 
   private async select(actor: Actor, r: Resource, q: ListQuery, limit: number, offset = 0) {
-    const params: unknown[] = [];
+    const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, r, q, params);
     const order = orderSql(r, q);
     if (where === null) return [];
@@ -62,19 +62,19 @@ export class Records {
     q: Selection = {},
   ): Promise<{ count: number; more: boolean }> {
     const r = this.access.resource(actor, name);
-    const params: unknown[] = [];
+    const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, r, q, params);
     if (where === null) return { count: 0, more: false };
     const [found] = await this.rows.guard(() =>
       r.reader.read((tx) =>
-        tx.query<{ n: number }>(
-          `SELECT count(*)::int AS n FROM
+        tx.query<{ n: number | string }>(
+          `SELECT count(*) AS n FROM
              (SELECT 1 FROM ${r.tableSql} b WHERE ${where} LIMIT ${MAX_COUNT + 1}) t`,
-          params,
+          params.values,
         ),
       ),
     );
-    const n = found?.n ?? 0;
+    const n = Number(found?.n ?? 0);
     return { count: Math.min(n, MAX_COUNT), more: n > MAX_COUNT };
   }
 
@@ -99,17 +99,17 @@ export class Records {
   async choices(actor: Actor, name: string, search = "") {
     const r = this.access.resource(actor, name);
     const searchable = { ...r, search: r.search?.length ? r.search : [r.title] };
-    const params: unknown[] = [];
+    const params = new Params(r.dialect);
     const where = whereSql(this.rows, actor, searchable, { search }, params);
     if (where === null) return [];
-    const key = `b.${ident(r.pk.name)}`;
+    const key = textOf(r, r.pk.name);
     const found = await this.rows.guard(() =>
       r.reader.read((tx) =>
         tx.query<{ id: string; title: string }>(
-          `SELECT ${key}::text AS id, COALESCE(b.${ident(r.title)}::text, ${key}::text) AS title
+          `SELECT ${key} AS id, COALESCE(${textOf(r, r.title)}, ${key}) AS title
            FROM ${r.tableSql} b WHERE ${where}
-           ORDER BY b.${ident(r.title)}, ${key} LIMIT ${MAX_CHOICES}`,
-          params,
+           ORDER BY ${r.dialect.order(at(r, r.title), "ASC")}, ${at(r, r.pk.name)} LIMIT ${MAX_CHOICES}`,
+          params.values,
         ),
       ),
     );
