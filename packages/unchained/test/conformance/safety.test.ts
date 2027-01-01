@@ -230,6 +230,16 @@ everyDatabase((target) => {
       expect(await note(id)).toBe("before");
     });
 
+    test("isn't reported as saved when it was undone", async () => {
+      const id = await parcel({ note: "before" });
+      const swallowed = target.db.write(async (tx) => {
+        await tx.query("UPDATE parcels SET note = 'after'");
+        await tx.query("INSERT INTO no_such_table (a) VALUES (1)").catch(() => {});
+      });
+      await expect(swallowed).rejects.toThrow();
+      expect(await note(id)).toBe("before");
+    });
+
     test("that fails never puts a value in the error", async () => {
       const secret = "hunter2-hunter2";
       await add(target.db, "depots", [{ code: secret, name: "x", region: "x" }]);
