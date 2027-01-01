@@ -16,7 +16,7 @@ const TAKEN = new Set(
   `abstract any app arguments as async await boolean break case catch class const constructor
    continue db debugger declare default define delete do else enum eval export extends false
    finally for from function get if implements import in infer instanceof interface is keyof let
-   module namespace never new null number object of package private protected public readonly
+   main module namespace never new null number object of package private protected public readonly
    require resource return set static string super switch symbol this throw true try type
    typeof undefined unique unknown var void while with yield action people
    con prn aux nul`.split(/\s+/),

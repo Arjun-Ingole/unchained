@@ -56,6 +56,13 @@ describe("names", () => {
     expect(label("tbl_OrderItems")).toBe("Order items");
     expect(label("tbl_104")).toBe("Tbl 104");
   });
+
+  test("never take a word the generated code uses itself", () => {
+    for (const name of ["main", "app", "people", "resource"]) {
+      const { variable } = nameTable({ schema: "public", name }, new Set());
+      expect(variable).toBe(`${name}Table`);
+    }
+  });
 });
 
 describe("what a column holds", () => {
