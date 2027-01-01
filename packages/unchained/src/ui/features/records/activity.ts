@@ -2,7 +2,29 @@ import { words } from "../../lib/format.ts";
 import type { AuditEntry, Resource } from "../../lib/types.ts";
 
 export type ActivityItem =
-  { kind: "views"; entry: AuditEntry; times: number } | { kind: "entry"; entry: AuditEntry };
+  | { kind: "views"; entry: AuditEntry; times: number }
+  /** `given` is what the action was told and its changes don't say already. */
+  | { kind: "entry"; entry: AuditEntry; given: Record<string, unknown> };
+
+const same = (a: unknown, b: unknown) =>
+  typeof a === "object" || typeof b === "object"
+    ? JSON.stringify(a) === JSON.stringify(b)
+    : String(a) === String(b);
+
+/** An outcome is logged without what was asked, because the entry for its start has that. */
+function givenTo(entry: AuditEntry, started: AuditEntry | undefined): Record<string, unknown> {
+  const input = entry.input ?? started?.input;
+  if (!input || typeof input !== "object") return {};
+  const plain = entry.action === "create" || entry.action === "edit";
+  // Their changes say all of it, also where the database writes a value its own way.
+  if (plain && entry.kind === "succeeded") return {};
+  const { changes = {} } = entry;
+  return Object.fromEntries(
+    Object.entries(input).filter(
+      ([k, v]) => !(k in changes) || !(String(v).startsWith("••") || same(changes[k]?.to, v)),
+    ),
+  );
+}
 
 /**
  * The history as people read it, newest first. Views between two changes become one line per
@@ -10,13 +32,17 @@ export type ActivityItem =
  */
 export function activityOf(entries: AuditEntry[]): ActivityItem[] {
   const finished = new Set(entries.filter((e) => e.kind !== "started").map((e) => e.operation));
+  const starts = new Map(
+    entries.filter((e) => e.kind === "started").map((e) => [e.operation, e] as const),
+  );
   const items: ActivityItem[] = [];
   let views = new Map<string, ActivityItem & { kind: "views" }>();
   for (const entry of entries) {
     if (entry.kind === "started" && finished.has(entry.operation)) continue;
     if (entry.kind !== "read") {
       views = new Map();
-      items.push({ kind: "entry", entry });
+      const given = givenTo(entry, entry.operation ? starts.get(entry.operation) : undefined);
+      items.push({ kind: "entry", entry, given });
       continue;
     }
     const who = `${entry.actor.kind} ${entry.actor.id} ${entry.detail ?? ""}`;

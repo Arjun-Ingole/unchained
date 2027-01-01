@@ -1,23 +1,31 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Actor, Button, Changes, FormError, Skeleton, When } from "../../components/index.ts";
 import type { AuditEntry, Resource } from "../../lib/types.ts";
 import { type ActivityItem, activityOf, sentence } from "./activity.ts";
 import { Cell } from "./cell.tsx";
 import type { Titles } from "./filters.ts";
+import { Added, Given, linkedInput } from "./given.tsx";
 import { useTitles } from "./titles.ts";
 
 const FIRST = 8;
 /** What the server sends at most. */
 const MAX = 50;
 
-/** Keys of linked records in the changes, so they can be shown by title. */
-function linkedIn(entries: AuditEntry[], r: Resource) {
+/** Keys of other records that the entries mention, so they can be shown by title. */
+function linkedIn(items: ActivityItem[], r: Resource) {
   const keys: Record<string, string[]> = {};
-  for (const c of r.columns) {
-    if (!c.link) continue;
-    const ids = entries.flatMap((e) => [e.changes?.[c.name]?.from, e.changes?.[c.name]?.to]);
+  const add = (resource: string, ids: unknown[]) => {
     const found = ids.filter((v) => v != null).map(String);
-    if (found.length) keys[c.link] = [...new Set([...(keys[c.link] ?? []), ...found])];
+    if (found.length) keys[resource] = [...new Set([...(keys[resource] ?? []), ...found])];
+  };
+  for (const item of items) {
+    const { action, added = [], changes = {} } = item.entry;
+    for (const c of r.columns) {
+      if (c.link) add(c.link, [changes[c.name]?.from, changes[c.name]?.to]);
+    }
+    for (const x of added) add(x.resource, [x.record]);
+    if (item.kind === "views") continue;
+    for (const [link, id] of linkedInput(r, action, item.given)) add(link, [id]);
   }
   return keys;
 }
@@ -76,6 +84,10 @@ function Entry({
             <Changes changes={e.changes} columns={r.columns} show={show} />
           )
         )}
+        {item.kind === "entry" && (
+          <Given resource={r} action={e.action} given={item.given} titles={titles} />
+        )}
+        {e.added && <Added records={e.added} titles={titles} />}
       </div>
     </li>
   );
@@ -92,7 +104,8 @@ export function History({
   error: Error | null;
 }) {
   const [all, setAll] = useState(false);
-  const titles = useTitles(linkedIn(entries ?? [], r));
+  const items = useMemo(() => activityOf(entries ?? []), [entries]);
+  const titles = useTitles(linkedIn(items, r));
   if (error) {
     return (
       <div className="mt-2">
@@ -108,7 +121,6 @@ export function History({
       </div>
     );
   }
-  const items = activityOf(entries);
   if (!items.length) {
     return <p className="mt-1 text-ink-3">Nothing yet. Changes appear here with their reason.</p>;
   }
