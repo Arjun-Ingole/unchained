@@ -1,0 +1,124 @@
+import type { z } from "zod";
+import type { Db, Row, Sql } from "../db/types.ts";
+import type { Extensions } from "./extend.ts";
+
+export type Role = string;
+
+export interface Human {
+  kind: "human";
+  id: string;
+  email: string;
+  name: string;
+  roles: Role[];
+  /** True when this sign-in passed two-factor authentication. Set by the session, never stored. */
+  mfa?: boolean;
+}
+/** An agent always acts for a human and can never do more than that human can. */
+export interface Agent {
+  kind: "agent";
+  id: string;
+  name: string;
+  owner: Human;
+  resources: string[];
+  canPropose: boolean;
+}
+export type Actor = Human | Agent;
+
+export interface ActionContext<I = Record<string, unknown>> {
+  record: Row;
+  input: I;
+  reason: string;
+  /** The human responsible: the requester, or the owner of the agent that proposed this. */
+  requester: Human;
+  /** Parameterised SQL inside the action's transaction. */
+  sql: Sql;
+  /** Updates the current record. Column names are checked against the table. */
+  update(values: Row): Promise<void>;
+}
+
+export interface Approval {
+  /** Roles that may approve. The requester can never approve their own request. */
+  by: Role[];
+  /**
+   * Only require approval when this returns true. Omit to always require it.
+   * When creating, `record` holds the values of the new record.
+   */
+  when?: (ctx: { record: Row; input: Record<string, unknown> }) => boolean;
+}
+
+export interface ActionDef<S extends z.ZodObject = z.ZodObject> {
+  label: string;
+  description: string;
+  /** Roles that may run this. */
+  access: Role[];
+  input?: S;
+  approval?: Approval;
+  /** "never" (the default) hides the action from agents. Agents can only ever propose. */
+  agents?: "never" | "propose";
+  danger?: boolean;
+  /** Requires two-factor sign-in from whoever runs or approves this. */
+  mfa?: boolean;
+  /** Offer this for many selected records at once, each checked and logged on its own. */
+  bulk?: boolean;
+  /**
+   * Input fields that are masked in the audit log and in requests, and refused from agents. Fields
+   * named after a sensitive column already are. Only who may approve a request can reveal these.
+   * Don't write them to a column that isn't sensitive: everyone who sees the record would see it.
+   */
+  masked?: string[];
+  available?: (record: Row) => boolean;
+  run: (ctx: ActionContext<z.infer<S>>) => Promise<void>;
+}
+// biome-ignore lint/suspicious/noExplicitAny: actions with different inputs share one collection
+export type AnyAction = ActionDef<any>;
+export const action = <S extends z.ZodObject>(def: ActionDef<S>): AnyAction => def;
+
+type BuiltIn = Pick<ActionDef, "access" | "approval" | "agents" | "mfa" | "bulk">;
+
+export interface ResourceDef {
+  label: string;
+  description?: string;
+  db?: string;
+  /** Table name, optionally schema-qualified. */
+  table: string;
+  primaryKey?: string;
+  /** Columns to expose. Anything not listed is never read into the app. */
+  columns: string[];
+  /** Column used as the record's title. */
+  title: string;
+  search?: string[];
+  sort?: { column: string; direction: "asc" | "desc" };
+  /** Roles that may read this resource. */
+  read: Role[];
+  /** Columns masked for everyone except these roles. Always masked in lists, audit and agents. */
+  sensitive?: Record<string, Role[]>;
+  /** Row filter for the human involved. Return null to allow no rows. */
+  scope?: (human: Human) => Record<string, string | number | boolean> | null;
+  /** Columns that hold another resource's key, e.g. { vendor_id: "vendors" }. */
+  links?: Record<string, string>;
+  /** Adding records. New records must be inside the person's own row scope. */
+  create?: Omit<BuiltIn, "bulk"> & { fields: string[] };
+  edit?: BuiltIn & { fields: string[] };
+  /** Soft delete. There is deliberately no permanent delete. */
+  archive?: BuiltIn & { set: Row };
+  /** Downloading the list as a file. Omit it and nobody can. Agents never can. */
+  export?: { access: Role[]; mfa?: boolean };
+  actions?: Record<string, AnyAction>;
+}
+export const resource = (def: ResourceDef): ResourceDef => def;
+
+/** A database, optionally with a read-only copy that serves lists, counts, charts and exports. */
+export type Database = Db | { primary: Db; replica: Db };
+
+export interface AppDef extends Extensions {
+  name: string;
+  databases: Record<string, Database>;
+  resources: Record<string, ResourceDef>;
+  /** Roles that may read the full audit log. */
+  auditors: Role[];
+  /** Roles that may manage people and decide access requests. Without it, nobody can in the app. */
+  admins?: Role[];
+  /** Roles whose holders must pass two-factor authentication at every sign-in. */
+  requireMfa?: Role[];
+}
+export const defineApp = (def: AppDef): AppDef => def;

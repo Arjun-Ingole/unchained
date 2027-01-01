@@ -1,0 +1,62 @@
+# Architecture
+
+```
+packages/unchained/src
+  core/      The kernel: definitions, permissions, reading, changing, approvals
+  db/        Connections to your databases
+  store/     Unchained's own records, one file per kind
+  server/    HTTP: handler (security), routes/ (one file per feature), UI build
+  mcp/       The same kernel, offered to AI agents
+  ui/
+    components/  Shared building blocks. No data fetching.
+    features/    One folder per feature: its pages, dialogs and hooks
+    app/         Shell, menu and command palette
+    lib/         API client, router, formatting, types
+examples/ops     A complete app, used by the tests
+```
+
+Imports point one way: `ui → server types → core → store → db`. `core` never imports `server`, `mcp` or `ui`. The only thing `store` takes from `core` is types.
+
+## Rules that keep it safe
+
+1. **Your data is only reached through the kernel.** Routes, MCP tools and the UI never query it. A new capability is a method on a kernel service.
+2. **Deny by default.** Permission decisions live in `core/access.ts`. A missing role, scope or setting means no.
+3. **"Missing" and "no access" look the same** to the caller (`notFound()`).
+4. **Every change has a reason and an audit entry:** "started" before, the outcome after. Refused attempts are logged too.
+5. **Agents only propose.** No agent code path may execute a change, see a sensitive column or widen its owner's access.
+6. **Values are bound parameters.** Identifiers come from the compiled definition and go through `ident()`.
+7. **Secrets are stored hashed**, or encrypted if they must be read back. They never appear in logs, audit entries or errors.
+8. **Errors people see are `AppError`s.** Anything else becomes a generic message with a reference.
+9. **The content security policy stays strict:** no inline scripts or styles, no third-party hosts.
+
+## Locks
+
+Checks that must still be true when something is saved run in the same transaction, in the system database. Every transaction takes its locks in this order, so two can't wait for each other:
+
+1. **People**, advisory lock 7283911. `people.change()` holds it alone. `people.hold()` shares it, to keep access as it is while a change starts or a request is saved.
+2. **Agent** row. `agents.hold()` shares it; ending an agent holds it alone.
+3. **Requests of one person**, advisory lock 7283912, while saving a request.
+4. **Request** rows.
+5. **Audit log**, advisory lock 7283910. Always last, because everyone needs it.
+
+`core/run.ts` is the only way to make a change. It checks access, claims the request and logs "started" in one transaction. No lock in the system database is held while your own databases are being changed.
+
+## Code you trust
+
+- **Custom pages** run in the same page as the rest of the app, with the full access of whoever is signed in: they can call any API that person can. Review them like server code, and never load one from somewhere else.
+- **Actions and endpoints** can run any SQL their database user can.
+
+## Adding a feature
+
+- **Stored records:** a class and its schema statements in `store/<feature>.ts`, registered in `store/index.ts`. Statements must be safe to repeat. Add columns to existing tables with `ADD COLUMN IF NOT EXISTS`.
+- **API:** `server/routes/<feature>.ts`, registered in `server/routes/index.ts`. Use `route()`; `publicRoute()` is only for signing in.
+- **Screen:** `ui/features/<feature>/`, added to `ui/app/pages.tsx`.
+- **Server function for a custom page:** an `endpoint()` in the app's definition. Its `sql` isn't limited by roles or row scope, so it may return only what everyone in `access` may see. `agent` says which agent called it, or is null for a person. To let agents read it, set `agents: "read"` and list what they get in `output`: anything else is left out, and a sensitive column's name stops the app from starting. A column renamed in SQL can't be recognised.
+- **Tests:** `test/<feature>.test.ts`, including what must be refused.
+
+## Style
+
+- Small files with one purpose, about 250 lines at most. Split before that.
+- Comments explain why, not what. No dead code or unused options.
+- Prefer the platform and what is installed. A new dependency needs a strong reason.
+- Interface text is short, in sentence case, and names things the way the people using it would.

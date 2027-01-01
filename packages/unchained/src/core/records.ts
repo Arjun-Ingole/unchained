@@ -1,0 +1,197 @@
+import { ident } from "../db/types.ts";
+import { auditActor } from "../store/audit.ts";
+import type { Store } from "../store/index.ts";
+import type { Access } from "./access.ts";
+import { type Aggregate, type AggregateQuery, aggregate } from "./aggregate.ts";
+import type { Resource } from "./compile.ts";
+import type { Actor, Human } from "./define.ts";
+import { AppError } from "./errors.ts";
+import { type ExportFile, type ExportFormat, MAX_EXPORT, toFile } from "./export.ts";
+import { needsPeer, parseReason } from "./input.ts";
+import type { Links } from "./links.ts";
+import { orderSql, type Selection, type Sorting, whereSql } from "./query.ts";
+import type { Rows } from "./rows.ts";
+
+export interface ListQuery extends Selection, Sorting {
+  offset?: number;
+  limit?: number;
+}
+
+const MAX_COUNT = 1000;
+const MAX_CHOICES = 20;
+
+/** Reading records. Lists, counts, charts and exports may come from a replica. */
+export class Records {
+  constructor(
+    private access: Access,
+    private rows: Rows,
+    private links: Links,
+    private store: Store,
+  ) {}
+
+  async list(actor: Actor, name: string, q: ListQuery = {}) {
+    const r = this.access.resource(actor, name);
+    const limit = Math.min(100, Math.max(1, Math.trunc(q.limit ?? 50) || 50));
+    const offset = Math.min(1_000_000, Math.max(0, Math.trunc(q.offset ?? 0) || 0));
+    const found = await this.select(actor, r, q, limit + 1, offset);
+    const rows = found.slice(0, limit);
+    const links = await this.links.of(actor, r, rows, "reader");
+    await this.logAgentRead(actor, r, q, `Listed ${rows.length} records`);
+    return {
+      rows: rows.map((row, i) => ({
+        ...this.rows.view(actor, r, row, false),
+        links: links[i] ?? {},
+      })),
+      more: found.length > limit,
+    };
+  }
+
+  private async select(actor: Actor, r: Resource, q: ListQuery, limit: number, offset = 0) {
+    const params: unknown[] = [];
+    const where = whereSql(this.rows, actor, r, q, params);
+    const order = orderSql(r, q);
+    if (where === null) return [];
+    const tail = `${where} ${order} LIMIT ${limit} OFFSET ${offset}`;
+    return this.rows.guard(() => r.reader.read((tx) => this.rows.select(tx, r, tail, params)));
+  }
+
+  /** Counts up to a limit, so a huge table costs no more than a small one. */
+  async count(
+    actor: Actor,
+    name: string,
+    q: Selection = {},
+  ): Promise<{ count: number; more: boolean }> {
+    const r = this.access.resource(actor, name);
+    const params: unknown[] = [];
+    const where = whereSql(this.rows, actor, r, q, params);
+    if (where === null) return { count: 0, more: false };
+    const [found] = await this.rows.guard(() =>
+      r.reader.read((tx) =>
+        tx.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM
+             (SELECT 1 FROM ${r.tableSql} b WHERE ${where} LIMIT ${MAX_COUNT + 1}) t`,
+          params,
+        ),
+      ),
+    );
+    const n = found?.n ?? 0;
+    return { count: Math.min(n, MAX_COUNT), more: n > MAX_COUNT };
+  }
+
+  async aggregate(actor: Actor, name: string, q: AggregateQuery): Promise<Aggregate> {
+    const r = this.access.resource(actor, name);
+    const result = await aggregate(this.rows, actor, r, q);
+    const target = q.groupBy ? r.linked.get(q.groupBy) : undefined;
+    if (target) {
+      const ids = result.rows.flatMap((row) => row.group ?? []);
+      const titles = await this.links.titles(actor, target, ids, "reader");
+      for (const row of result.rows) {
+        const title = titles.get(row.group ?? "");
+        if (title !== undefined) row.title = title;
+      }
+    }
+    const what = [q.measure, q.column, q.groupBy && `by ${q.groupBy}`].filter(Boolean).join(" ");
+    await this.logAgentRead(actor, r, q, `Summarized ${what}`);
+    return result;
+  }
+
+  /** Keys and titles for choosing a linked record. Searches titles if nothing else is set up. */
+  async choices(actor: Actor, name: string, search = "") {
+    const r = this.access.resource(actor, name);
+    const searchable = { ...r, search: r.search?.length ? r.search : [r.title] };
+    const params: unknown[] = [];
+    const where = whereSql(this.rows, actor, searchable, { search }, params);
+    if (where === null) return [];
+    const key = `b.${ident(r.pk.name)}`;
+    const found = await this.rows.guard(() =>
+      r.reader.read((tx) =>
+        tx.query<{ id: string; title: string }>(
+          `SELECT ${key}::text AS id, COALESCE(b.${ident(r.title)}::text, ${key}::text) AS title
+           FROM ${r.tableSql} b WHERE ${where}
+           ORDER BY b.${ident(r.title)}, ${key} LIMIT ${MAX_CHOICES}`,
+          params,
+        ),
+      ),
+    );
+    await this.logAgentRead(actor, r, { search }, `Listed ${found.length} records`);
+    return found.map(({ id, title }) => ({ id, title }));
+  }
+
+  /** The selected records as a file. Sensitive columns stay masked, whoever asks. */
+  async export(
+    actor: Actor,
+    name: string,
+    q: Selection & Sorting,
+    options: { format: ExportFormat; reason: unknown },
+  ): Promise<ExportFile> {
+    const r = this.access.resource(actor, name);
+    const base = { actor: auditActor(actor), resource: name, action: "export" };
+    if (!this.access.canExport(actor, r)) {
+      await this.store.audit.write({ ...base, kind: "denied" });
+      throw new AppError("forbidden", `You don't have permission to export ${r.label}.`);
+    }
+    if (actor.kind === "human") this.access.requireMfa(actor, { label: "Export", ...r.export });
+    const reason = parseReason(options.reason);
+    this.access.used(actor, r.export?.access ?? []);
+    const found = await this.select(actor, r, q, MAX_EXPORT + 1);
+    if (found.length > MAX_EXPORT) {
+      const max = MAX_EXPORT.toLocaleString("en-US");
+      throw new AppError("invalid", `An export can have ${max} records at most. Add a filter.`);
+    }
+    const records = found.map((row) => this.rows.view(actor, r, row, false));
+    const columns = r.cols.map((c) => c.name);
+    const file = toFile(name, options.format, columns, records);
+    const { search, filters, sort, dir } = q;
+    await this.store.audit.write({
+      ...base,
+      kind: "exported",
+      reason,
+      input: { format: options.format, search, filters, sort, dir },
+      detail: `Exported ${file.rows} records as ${options.format.toUpperCase()}`,
+    });
+    return file;
+  }
+
+  async get(actor: Actor, name: string, id: string) {
+    const r = this.access.resource(actor, name);
+    const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
+    const [links = {}] = await this.links.of(actor, r, [row]);
+    const revealed = r.cols.filter((c) => c.sensitive && this.access.canSee(actor, r, c));
+    for (const c of revealed) this.access.used(actor, r.sensitive?.[c.name] ?? []);
+    if (actor.kind === "agent" || revealed.length) {
+      await this.store.audit.write({
+        kind: "read",
+        actor: auditActor(actor),
+        resource: name,
+        // The key as the database writes it: " 1" and "01" also find record 1.
+        record: String(row[r.pk.name]),
+        ...(revealed.length ? { detail: `Saw ${revealed.map((c) => c.label).join(", ")}` } : {}),
+      });
+    }
+    const actions = Object.entries(r.allActions)
+      .filter(([, a]) => this.access.canAct(actor, r, a) && (a.available?.(row) ?? true))
+      .map(([key, a]) => ({ key, needsApproval: needsPeer(a, row, {}, true) }));
+    return { ...this.rows.view(actor, r, row, true), links, actions };
+  }
+
+  async history(actor: Human, name: string, id: string) {
+    const r = this.access.resource(actor, name);
+    // Throws unless the person may see this record.
+    const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
+    return this.store.audit.list({ resource: name, record: String(row[r.pk.name]), limit: 50 });
+  }
+
+  /** Filters on sensitive columns were refused by now, so what was asked for can be logged. */
+  private async logAgentRead(actor: Actor, r: Resource, q: ListQuery, detail: string) {
+    if (actor.kind !== "agent") return;
+    const { search, filters, sort, dir, offset, limit } = q;
+    const asked = { search: search || undefined, filters, sort, dir, offset, limit };
+    await this.store.audit.write({
+      kind: "read",
+      actor: auditActor(actor),
+      resource: r.name,
+      ...(Object.values(asked).some((v) => v !== undefined) ? { input: asked } : {}),
+      detail,
+    });
+  }
+}

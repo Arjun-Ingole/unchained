@@ -1,0 +1,183 @@
+import { z } from "zod";
+import { human } from "./access.ts";
+import type { Resource, Rule } from "./compile.ts";
+import type { Actor } from "./define.ts";
+import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
+import { isHidden } from "./input.ts";
+import type { Kernel } from "./kernel.ts";
+import { type Column, humanize } from "./schema.ts";
+
+export interface Field {
+  name: string;
+  label: string;
+  type: "text" | "longtext" | "number" | "boolean" | "date" | "datetime" | "enum" | "json";
+  /** The input expects a real number rather than numeric text. */
+  numeric?: boolean;
+  required: boolean;
+  nullable: boolean;
+  options?: string[];
+  /** The resource to choose a record from. Get the choices from /api/choices/<resource>. */
+  link?: string;
+  /** A starting value, set when the person's own row scope already decides it. */
+  preset?: string;
+  /** Never logged, and hidden in requests. */
+  hidden?: boolean;
+}
+
+interface Json {
+  type?: string | string[];
+  format?: string;
+  enum?: string[];
+  anyOf?: Json[];
+  maxLength?: number;
+  description?: string;
+  properties?: Record<string, Json>;
+  required?: string[];
+}
+
+/**
+ * An input schema as JSON. Dates and times with an offset have no name in JSON schema, and dates
+ * parsed from text no type at all, so both are marked here.
+ */
+function describe(input: NonNullable<Rule["input"]>): Json {
+  return z.toJSONSchema(input, {
+    ...{ io: "input", unrepresentable: "any" },
+    override: ({ zodSchema, jsonSchema }) => {
+      const def = zodSchema._zod.def as { type: string; format?: string };
+      if (def.type === "date" || (def.type === "string" && def.format === "datetime")) {
+        Object.assign(jsonSchema, { type: "string", format: "date-time" });
+      }
+    },
+  }) as Json;
+}
+
+/** Takes "or null" off a schema, however it was written. */
+function withoutNull(prop: Json): { s: Json; nullable: boolean } {
+  if (Array.isArray(prop.type)) {
+    const types = prop.type.filter((t) => t !== "null");
+    const s = { ...prop, type: types.length === 1 ? (types[0] as string) : types };
+    return { s, nullable: types.length < prop.type.length };
+  }
+  const others = prop.anyOf?.filter((x) => x.type !== "null") ?? [];
+  const nullable = !!prop.anyOf && others.length < prop.anyOf.length;
+  return { s: nullable && others.length === 1 ? (others[0] as Json) : prop, nullable };
+}
+
+function typeOf(s: Json, kind: string | undefined): Field["type"] {
+  if (kind === "json") return "json";
+  if (s.enum) return "enum";
+  if (s.type === "boolean") return "boolean";
+  if (s.type === "number" || s.type === "integer" || kind === "number") return "number";
+  if (s.format === "date") return "date";
+  if (s.format === "date-time") return "datetime";
+  return (s.maxLength ?? 0) > 200 && !kind ? "longtext" : "text";
+}
+
+/** Describes an action's input so the UI can draw a form for it. */
+export function fields(r: Resource, a: Rule): Field[] {
+  if (!a.input) return [];
+  const schema = describe(a.input);
+  return Object.entries(schema.properties ?? {}).map(([name, prop]) => {
+    const { s, nullable } = withoutNull(prop);
+    const link = r.linked.get(name)?.name;
+    return {
+      name,
+      label: prop.description ?? humanize(name),
+      type: typeOf(s, r.all.get(name)?.kind),
+      numeric: s.type === "number" || s.type === "integer",
+      nullable,
+      required: !!schema.required?.includes(name),
+      ...(s.enum ? { options: s.enum } : {}),
+      ...(link ? { link } : {}),
+      ...(isHidden(r, a, name) ? { hidden: true } : {}),
+    };
+  });
+}
+
+function operators(c: Column) {
+  if (c.sensitive) return [];
+  const all = Object.entries(OPERATORS_BY_KIND[c.kind]) as [Operator, string][];
+  return all.map(([op, label]) => ({ op, label }));
+}
+
+const approval = (a: Rule) => (a.approval ? (a.approval.when ? "sometimes" : "always") : "never");
+
+/** What the UI needs to draw itself, limited to what this person may see and do. */
+export const manifest = (kernel: Kernel, actor: Actor) => {
+  const readable = kernel.access.readable(actor);
+  const canOpen = (name?: string) => readable.some((r) => r.name === name);
+  /**
+   * Leaves out links to records this person can't choose from, because saving would fail. Null
+   * if nothing useful is left of the form.
+   */
+  const form = (r: Resource, a: Rule): Field[] | null => {
+    const all = fields(r, a);
+    const usable = all.filter((f) => !f.link || canOpen(f.link));
+    const broken = all.some((f) => f.required && !usable.includes(f));
+    return broken || (all.length && !usable.length) ? null : usable;
+  };
+
+  const creating = (r: Resource) => {
+    const a = r.creation;
+    if (!a || !kernel.access.canAct(actor, r, a)) return null;
+    const open = form(r, a);
+    if (!open) return null;
+    const scope = r.scope?.(human(actor)) ?? {};
+    return {
+      label: a.label,
+      description: a.description,
+      approval: approval(a),
+      mfa: !!a.mfa,
+      fields: open.map((f) =>
+        Object.hasOwn(scope, f.name) ? { ...f, preset: String(scope[f.name]) } : f,
+      ),
+    };
+  };
+
+  return readable.map((r) => ({
+    name: r.name,
+    label: r.label,
+    description: r.description ?? "",
+    title: r.title,
+    searchable: !!r.search?.length,
+    sort: r.sort ?? { column: r.pk.name, direction: "asc" as const },
+    columns: r.cols.map((c) => ({
+      name: c.name,
+      label: c.label,
+      kind: c.kind,
+      sensitive: c.sensitive,
+      primary: c.name === r.pk.name,
+      operators: operators(c),
+      ...(c.options ? { options: c.options } : {}),
+      ...(canOpen(r.linked.get(c.name)?.name) ? { link: r.linked.get(c.name)?.name } : {}),
+    })),
+    actions: Object.entries(r.allActions).flatMap(([key, a]) => {
+      const fields = kernel.access.canAct(actor, r, a) ? form(r, a) : null;
+      if (!fields) return [];
+      return {
+        key,
+        label: a.label,
+        description: a.description,
+        danger: !!a.danger,
+        mfa: !!a.mfa,
+        bulk: !!a.bulk,
+        approval: approval(a),
+        fields,
+      };
+    }),
+    create: creating(r),
+    export: kernel.access.canExport(actor, r) ? { mfa: !!r.export?.mfa } : null,
+    /** Lists that point here. Filter that resource by `column` to get a record's own. */
+    related: readable.flatMap((other) =>
+      [...other.linked]
+        .filter(([, target]) => target === r)
+        .map(([column]) => ({
+          resource: other.name,
+          label: other.label,
+          column,
+          columnLabel: other.all.get(column)?.label ?? column,
+        })),
+    ),
+  }));
+};
+export type Manifest = ReturnType<typeof manifest>;

@@ -1,0 +1,5 @@
+{
+  "files": { "includes": ["**", "!**/node_modules", "!**/.data", "!**/*.css", "!**/*.md"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "rules": { "preset": "recommended" } }
+}

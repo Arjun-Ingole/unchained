@@ -1,0 +1,108 @@
+# Unchained (working name)
+
+A code-first TypeScript framework for internal tools. Describe a table you already have and get a fast UI, an HTTP API and an MCP server for AI agents, all behind the same permissions, approvals and audit log.
+
+Early and unreleased: read [Before production](#before-production) first. The goals are in [OBJECTIVE.md](OBJECTIVE.md).
+
+## Try it
+
+```sh
+bun install
+bun dev        # http://localhost:3000, with an embedded database and made-up data
+bun run check  # types, lint and tests
+```
+
+Development mode lets you pick who to be:
+
+| Person | Can |
+| --- | --- |
+| Sam, support | Read, edit vendors, put invoices on hold |
+| Priya, finance | Also pay, create and archive |
+| Lena, finance lead | Also approve and read the audit log |
+| Ana, admin | Manage people and their roles |
+
+A good first tour: as Priya, mark a large open invoice as paid. As Lena, approve it and find it in the audit log. Delete `examples/ops/.data` to start over.
+
+## Define a tool
+
+```ts
+const invoices = resource({
+  label: "Invoices",
+  table: "invoices",                    // an existing table; its schema is never changed
+  title: "number",
+  columns: ["number", "vendor_id", "status", "amount", "due_date"],
+  links: { vendor_id: "vendors" },      // another resource, even in another database
+  search: ["number"],
+  read: ["support", "finance"],
+  create: { fields: ["number", "vendor_id", "amount", "due_date"], access: ["finance"] },
+  edit: { fields: ["due_date"], access: ["finance"], agents: "propose", bulk: true },
+  export: { access: ["finance_lead"] },
+  actions: {
+    mark_paid: action({
+      label: "Mark as paid",
+      description: "Record that this invoice was paid.",
+      access: ["finance"],
+      approval: { by: ["finance_lead"], when: ({ record }) => Number(record.amount) > 1000 },
+      run: ({ update }) => update({ status: "paid" }),
+    }),
+  },
+});
+```
+
+Column types, options and keys come from the database. A misspelled column stops the app from starting. Also in the definition:
+
+- `scope`: which rows a person may see
+- `sensitive`: columns masked for everyone except some roles
+- `archive`: soft delete. There is no permanent delete.
+- `mfa: true`: an action that needs two-factor sign-in
+
+[examples/ops](examples/ops) is a complete app, including a [dashboard, a custom page and its server functions](examples/ops/reconcile.ts).
+
+## Run it
+
+```ts
+await serve(app, {
+  system: postgres(process.env.SYSTEM_DATABASE_URL), // where Unchained keeps its own records
+  secret: process.env.UNCHAINED_SECRET,              // openssl rand -hex 32
+  auth: google({ clientId, clientSecret, allowedDomains: ["example.com"] }),
+  origin: "https://tools.example.com",
+});
+```
+
+- **Sign-in:** `google()`, any OpenID Connect provider with `mode: "oidc"`, or your own with `mode: "custom"`. Register `<origin>/auth/callback` with the provider. Unknown people are refused unless you set `join`.
+- **The secret** signs the audit log and encrypts stored secrets. Keep it outside the database. If you lose or change it, the log can't be verified and people must set up two-factor again.
+- **People:** add the first admin from code with `kernel.store.people.upsert(...)`. Once an admin changes someone in the app, the app decides and code no longer overrides it.
+- **Databases** can have a read `replica`, used for lists, counts and exports, never for changes.
+
+## How it stays safe
+
+- **One path to the data.** The UI, API and agents all go through the same kernel.
+- **Nothing by default.** Roles, columns, actions, exports and agent access must all be listed.
+- **Agents propose, people approve.** An agent has part of its owner's access, never sees sensitive columns and can't run a change.
+- **No self-approval.** When an action needs approval, the requester can't give it, not even through an agent.
+- **No stale changes.** If a record changed after someone looked at it, their change stops.
+- **Every change has a reason.** The audit log records who, why, before and after. It is append-only, and each entry is signed together with the one before.
+
+Code you write in `run` is trusted and can execute any SQL its database user can. Give that user only the rights it needs. The full rules are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Before production
+
+- Sign-in was tested against a simulated provider, not a real Google, Okta or Entra account.
+- No outside security audit has been done. AI agents wrote and reviewed this code.
+- An admin can add a second account and approve their own work with it. That is logged, not prevented. Keep admins few.
+- Rate limits count per process, so several servers allow several times as much.
+- Keep audit checkpoints somewhere else with the `anchor` option. Without them, entries cut off the end of the log can go unnoticed.
+- There are no upgrade guarantees yet, and no invitation emails.
+
+## Working on it
+
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) explains the structure and [docs/UI.md](docs/UI.md) the components, which you can also see at `/_components` in development.
+
+```sh
+bun e2e/records.ts                                      # drives the app in Chrome
+TEST_POSTGRES_URL=postgres://... bun run test           # adds tests on a full Postgres server
+```
+
+## Licence
+
+[MIT](LICENSE)

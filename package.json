@@ -1,0 +1,28 @@
+{
+  "name": "unchained-workspace",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "bun@1.4.3",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "examples/*"
+  ],
+  "scripts": {
+    "dev": "bun --watch examples/ops/main.ts",
+    "test": "bun test --parallel=4 --timeout=30000",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "check": "bun run typecheck & a=$!; bun run lint & b=$!; bun test --parallel=4 --timeout=30000 & c=$!; wait $a && wait $b && wait $c"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@types/bun": "^1.5.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "puppeteer-core": "^26.3.0",
+    "typescript": "^7.1.2"
+  }
+}

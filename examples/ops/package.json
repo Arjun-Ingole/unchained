@@ -1,0 +1,9 @@
+{
+  "name": "ops-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "unchained": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}
