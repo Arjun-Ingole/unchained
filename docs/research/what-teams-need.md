@@ -1,6 +1,6 @@
 # What teams need from internal tools
 
-Research from 2027-01-01. Vote counts are from that day. It compares what people say they need with what Unchained did at commit `3e315a9`. Since then, the setup command and support for MySQL, MariaDB and SQLite were added.
+Research from 2027-01-01. Vote counts are from that day. It compares what people say they need with what Unchained did at commit `3e315a9`. Since then, both bugs in section 4 were fixed and gaps 1, 2, 4 to 9 and 11 were closed.
 
 **In short**
 
