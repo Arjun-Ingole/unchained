@@ -105,5 +105,15 @@ everyDatabase((target) => {
       const { rows: refused } = await t.kernel.imports.check(t.north, "parcels", away);
       expect(refused[0]?.kind).toBe("problem");
     });
+
+    test("and a search find the same record by its key or exact text", async () => {
+      const find = async (term: string, who = t.manager) =>
+        (await t.kernel.search.all(who, term)).found.map((f) => [f.title, f.exact]);
+      expect(await find("old")).toEqual([["Old", true]]);
+      expect(await find("Ol")).toEqual([["Old", false]]);
+      expect(await find("Alpha")).toEqual([]);
+      expect(await find("A")).toContainEqual(["Alpha", true]);
+      expect(await find("South", t.north)).toEqual([]);
+    });
   });
 });
