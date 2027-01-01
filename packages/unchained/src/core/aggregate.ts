@@ -86,7 +86,15 @@ export async function aggregate(
       ),
     ),
   );
-  const kept = found.slice(0, max).map(({ g, value }) => ({ group: g, value }));
+  const c = q.measure === "count" ? undefined : r.all.get(q.column ?? "");
+  const number = (v: string) => {
+    const shown = c ? d.number(c, v) : v;
+    return q.measure === "avg" ? shown.replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "") : shown;
+  };
+  const kept = found.slice(0, max).map(({ g, value }) => ({
+    group: g,
+    value: value === null ? null : number(value),
+  }));
   if (q.interval) kept.reverse();
   return { rows: kept, more: found.length > max };
 }

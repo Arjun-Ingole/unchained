@@ -135,6 +135,11 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
       }
     }
   }
+  if (creation || Object.keys(allActions).length) {
+    const namesKey = !r.create || r.create.fields.includes(pk.name);
+    const reason = await conn.read((tx) => dialect.refuses(tx, path, pk.name, namesKey));
+    if (reason) fail(reason);
+  }
   if (r.export && !r.export.access.length) fail("export has no roles in access");
   return {
     ...r,

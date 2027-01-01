@@ -34,6 +34,31 @@ const asText = (c: Column, v: unknown): string | null => {
   return c.kind === "json" ? JSON.stringify(v) : String(v);
 };
 
+/** Database errors caused by malformed values become a normal "invalid" answer. */
+function explained(e: unknown): unknown {
+  if (!(e instanceof DatabaseError)) return e;
+  switch (e.problem) {
+    case "format":
+      return new AppError("invalid", "One of the values has the wrong format.");
+    case "timeout":
+      return new AppError("unavailable", "The database took too long. Try again.");
+    case "constraint":
+      return new AppError("conflict", "The database rejected this change because of a constraint.");
+    default:
+      e.message = `Database error ${e.code}: ${e.message}`;
+      return e;
+  }
+}
+
+/** Builds a part of a statement. Some databases refuse a malformed value before it is sent. */
+export function building<T>(fn: () => T): T {
+  try {
+    return fn();
+  } catch (e) {
+    throw explained(e);
+  }
+}
+
 /** A column of the resource's table, which every query calls `b`. */
 export const at = (r: Resource, col: string) => `b.${r.dialect.ident(col)}`;
 
@@ -77,7 +102,7 @@ export class Rows {
   equals(r: Resource, col: string, value: unknown, params: Params): string {
     const c = r.all.get(col);
     if (!c) throw new Error(`Resource "${r.name}": unknown column "${col}"`);
-    return r.dialect.equals(at(r, col), c, String(value), params);
+    return building(() => r.dialect.equals(at(r, col), c, String(value), params));
   }
 
   async select(tx: Tx, r: Resource, tail: string, params: Params): Promise<Row[]> {
@@ -96,26 +121,12 @@ export class Rows {
     return { id: String(row[r.pk.name]), version: String(row.$version), values };
   }
 
-  /** Database errors caused by malformed values become a normal "invalid" answer. */
+  /** Runs something that uses a database. Errors caused by what was sent become normal answers. */
   async guard<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (e) {
-      if (!(e instanceof DatabaseError)) throw e;
-      if (e.problem === "format") {
-        throw new AppError("invalid", "One of the values has the wrong format.");
-      }
-      if (e.problem === "timeout") {
-        throw new AppError("unavailable", "The database took too long. Try again.");
-      }
-      if (e.problem === "constraint") {
-        throw new AppError(
-          "conflict",
-          "The database rejected this change because of a constraint.",
-        );
-      }
-      e.message = `Database error ${e.code}: ${e.message}`;
-      throw e;
+      throw explained(e);
     }
   }
 
@@ -140,7 +151,7 @@ export class Rows {
 
   /** Matches any of these keys. */
   among(r: Resource, ids: string[], params: Params): string {
-    return r.dialect.among(at(r, r.pk.name), r.pk, ids, params);
+    return building(() => r.dialect.among(at(r, r.pk.name), r.pk, ids, params));
   }
 
   /** Adds a record and returns its key. */
@@ -150,7 +161,10 @@ export class Rows {
       if (!c || c.generated) throw new Error(`Can't set column "${col}"`);
       return { column: c, text: asText(c, v) };
     });
-    const id = await r.dialect.insert(tx, { table: r.tableSql, key: r.pk, values: given });
+    const path = r.table.split(".");
+    const id = await r.dialect.insert(tx, {
+      ...{ path, table: r.tableSql, key: r.pk, values: given },
+    });
     if (id === null) throw new AppError("conflict", "The database didn't add this record.");
     if (id.length > MAX_KEY) throw new AppError("invalid", "The record's key is too long.");
     return id;

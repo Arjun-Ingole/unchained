@@ -27,6 +27,8 @@ export const postgresDialect: Dialect = {
   ident,
   placeholder: (n) => `$${n}`,
   tables: (tx, only) => postgresTables(tx, only?.map(ident).join(".")),
+  // Every table takes part in transactions and can return the key of a new row.
+  refuses: async () => null,
   keyType,
 
   value: (c, text, params) => `${params.add(text)}::text::${c.type}`,
@@ -34,6 +36,8 @@ export const postgresDialect: Dialect = {
   // One parameter, however many there are.
   among: (col, c, texts, params) => `${col} = ANY(ARRAY(SELECT
     jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb)::${c.type}))`,
+  compare: (col, c, operator, text, params) =>
+    `${col} ${operator} ${params.add(text)}::text::${c.type}`,
   contains: (col, _, term, params) =>
     `${col}::text ILIKE ${params.add(likePattern(term))}::text ESCAPE '!'`,
   isEmpty: (col, c) => (c.kind === "text" ? `COALESCE(${col}::text, '') = ''` : `${col} IS NULL`),
@@ -46,8 +50,9 @@ export const postgresDialect: Dialect = {
   },
   measure(measure, col) {
     const value = `${measure}(${col}::numeric)`;
-    return measure === "avg" ? `trim_scale(round(${value}, 6))` : value;
+    return measure === "avg" ? `round(${value}, 6)` : value;
   },
+  number: (_, text) => text,
   cast: (expression) => `${expression}::text`,
 
   async select(tx, { table, columns, tail, params }) {

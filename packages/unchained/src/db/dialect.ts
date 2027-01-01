@@ -2,6 +2,7 @@ import type { ColumnInfo, TableInfo } from "./inspect.ts";
 import type { Row, Tx } from "./types.ts";
 
 export type Interval = "day" | "week" | "month";
+export type Operator = "<" | "<=" | ">" | ">=";
 export type Measure = "sum" | "avg" | "min" | "max";
 
 /** A read of whole rows. The table is always called `b`. */
@@ -16,6 +17,7 @@ export interface Selecting {
   params: Params;
 }
 export interface Inserting {
+  path: string[];
   table: string;
   key: ColumnInfo;
   values: { column: ColumnInfo; text: string | null }[];
@@ -35,7 +37,7 @@ export interface Inserting {
  * `col` is an SQL expression for a column and `c` describes that column.
  */
 export interface Dialect {
-  name: "postgres";
+  name: "postgres" | "mysql";
   /** Quotes an identifier. Values never go through here. */
   ident(name: string): string;
   /** Where the nth bound value goes, counting from 1. */
@@ -43,6 +45,11 @@ export interface Dialect {
 
   /** Describes the tables in this database, or only the one at this path. */
   tables(tx: Tx, only?: string[]): Promise<TableInfo[]>;
+  /**
+   * Why changes to this table can't be made safely, or null if they can. Checked when the app
+   * starts. `namesKey` is false if records are added without saying what their key is.
+   */
+  refuses(tx: Tx, path: string[], key: string, namesKey: boolean): Promise<string | null>;
   /** What two columns must have in common to hold the same key, also across databases. */
   keyType(c: ColumnInfo): string;
 
@@ -51,6 +58,7 @@ export interface Dialect {
   equals(col: string, c: ColumnInfo, text: string, params: Params): string;
   /** Equal to any of these. */
   among(col: string, c: ColumnInfo, texts: string[], params: Params): string;
+  compare(col: string, c: ColumnInfo, operator: Operator, text: string, params: Params): string;
   /** Contains this text, in any letter case. */
   contains(col: string, c: ColumnInfo, term: string, params: Params): string;
   isEmpty(col: string, c: ColumnInfo): string;
@@ -63,6 +71,8 @@ export interface Dialect {
   bucket(col: string, c: ColumnInfo, interval: Interval): string;
   /** Averages have six decimals. */
   measure(measure: Measure, col: string, c: ColumnInfo): string;
+  /** What `measure` gave, as people write numbers. */
+  number(c: ColumnInfo, text: string): string;
   /** Any other expression as text. */
   cast(expression: string): string;
 

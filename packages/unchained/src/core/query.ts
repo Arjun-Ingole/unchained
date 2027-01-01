@@ -3,7 +3,7 @@ import type { Resource } from "./compile.ts";
 import type { Actor } from "./define.ts";
 import { AppError } from "./errors.ts";
 import { type Condition, type Filters, isOperator, OPERATORS_BY_KIND } from "./filters.ts";
-import { at, type Rows } from "./rows.ts";
+import { at, building, type Rows } from "./rows.ts";
 import type { Column } from "./schema.ts";
 
 /** Which records a list, count, chart or export is about. */
@@ -71,7 +71,7 @@ function conditionSql(r: Resource, c: Column, condition: Condition, params: Para
     }
     return raw;
   };
-  return Object.entries(condition).map(([op, raw]) => {
+  const sql = ([op, raw]: [string, unknown]) => {
     if (!isOperator(op) || !Object.hasOwn(OPERATORS_BY_KIND[c.kind], op)) {
       throw new AppError("invalid", `"${op}" can't be used on "${c.label}".`);
     }
@@ -93,7 +93,8 @@ function conditionSql(r: Resource, c: Column, condition: Condition, params: Para
       case "filled":
         return `NOT (${d.isEmpty(col, c)})`;
       default:
-        return `${col} ${COMPARE[op]} ${d.value(c, text(raw), params)}`;
+        return d.compare(col, c, COMPARE[op], text(raw), params);
     }
-  });
+  };
+  return Object.entries(condition).map((part) => building(() => sql(part)));
 }
