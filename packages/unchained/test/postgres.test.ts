@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
-import { PGlite } from "@electric-sql/pglite";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { postgres } from "../src/db/postgres.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { setup } from "./setup.ts";
 
 test("works through Bun's Postgres client over the wire protocol", async () => {
   const server = new PGLiteSocketServer({
-    db: await PGlite.create(),
+    db: await emptyDatabase(),
     port: 54329,
     host: "127.0.0.1",
   });
