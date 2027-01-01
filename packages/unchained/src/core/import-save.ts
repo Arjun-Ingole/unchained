@@ -27,6 +27,8 @@ class Refused extends Error {
 /** Undoes a transaction that was only a try. */
 class Undo extends Error {}
 
+const TAKEN =
+  "The database refused this row. Often a value that has to be unique is already in use.";
 export const CHANGED = "This record changed since the file was checked. Check the file again.";
 
 /** Nothing was saved, because of these rows. */
@@ -106,7 +108,8 @@ function problemOf(x: ImportItem, e: unknown): RowProblem | null {
   if (!(e instanceof AppError) || e.code === "unavailable") return null;
   const gone = e.code === "not_found" ? "This record is gone, or you can't see it any more." : null;
   const stale = e.code === "conflict" && /changed since/.test(e.message) ? CHANGED : null;
-  return { row: x.row, message: gone ?? stale ?? e.message };
+  const taken = e.code === "conflict" && /constraint/.test(e.message) ? TAKEN : null;
+  return { row: x.row, message: gone ?? stale ?? taken ?? e.message };
 }
 function refuse(x: ImportItem, e: unknown): never {
   const problem = problemOf(x, e);
