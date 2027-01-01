@@ -20,3 +20,7 @@ updates:
     directory: /deploy
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
+    ignore:
+      # A new major version can't read the data of the one before. Moving it takes a person.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
