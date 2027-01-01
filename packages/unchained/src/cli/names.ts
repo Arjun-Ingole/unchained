@@ -38,7 +38,8 @@ const sentence = (parts: string[]) => parts.join(" ").replace(/^./u, (c) => c.to
 /** Names for a table. `used` holds the keys that are taken, and gets this one added. */
 export function nameTable(table: { schema: string; name: string }, used: Set<string>): Names {
   const all = words(table.name);
-  const parts = all.length > 1 && /^tbl?$/.test(all[0] as string) ? all.slice(1) : all;
+  const prefixed = /^tbl?$/.test(all[0] ?? "") && /^[a-z]/.test(all[1] ?? "");
+  const parts = prefixed ? all.slice(1) : all;
   // Names in other alphabets keep their label, but the code needs plain letters.
   const label = parts.length ? sentence(parts) : table.name.trim() || "Table";
   const base = (parts.length ? parts : ["table"])

@@ -54,13 +54,17 @@ function existing(folder: string) {
 export async function addTables(o: AddOptions): Promise<number> {
   const has = existing(o.folder);
   if (!o.url) throw new Problem("There is no DATABASE_URL in this project's .env.");
-  const { tables: all } = await inspect(parseAddress(o.url));
+  const address = parseAddress(o.url);
+  say`  ${dim(`Reading ${address.shown}`)}`;
+  const { tables: all } = await inspect(address);
   const isNew = (t: TableInfo) => !has.tables.some((x) => x.table === tableName(t));
   for (const name of o.tables) {
     if (has.tables.some((x) => x.table === name))
       throw new Problem(`${name} is already in this project.`);
   }
-  const chosen = await chooseTables(all.filter(isNew), o);
+  const others = all.filter(isNew);
+  if (all.length && !others.length) throw new Problem("Every table is already in this project.");
+  const chosen = await chooseTables(others, o);
 
   const used = new Set(has.tables.map((t) => t.key));
   const named = chosen.map((table) => ({ table, names: nameTable(table, used) }));

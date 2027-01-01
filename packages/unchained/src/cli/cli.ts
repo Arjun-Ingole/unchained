@@ -70,7 +70,7 @@ async function main(): Promise<number> {
   return newProject({
     ...common,
     ...{ folder: rest[0], tables, sample: v.sample, install: v.install },
-    start: v.install && (v.start ?? !quiet),
+    start: v.install && (v.start ?? process.stdout.isTTY),
   });
 }
 

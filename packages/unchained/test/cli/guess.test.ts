@@ -50,6 +50,12 @@ describe("names", () => {
     expect(made[3]?.file).toBe("class-table.ts");
     expect(made[6]?.label).toBe("заказы");
   });
+
+  test("lose a prefix that only says it is a table", () => {
+    const label = (name: string) => nameTable({ schema: "public", name }, new Set()).label;
+    expect(label("tbl_OrderItems")).toBe("Order items");
+    expect(label("tbl_104")).toBe("Tbl 104");
+  });
 });
 
 describe("what a column holds", () => {
