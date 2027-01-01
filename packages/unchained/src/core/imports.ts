@@ -134,7 +134,7 @@ export class Importing {
     about: Row & ImportTotals,
   ): Promise<ImportResult> {
     const body = JSON.stringify(items);
-    const input = { ...about, contents: this.store.imports.idOf(body) };
+    const input = { ...about, contents: this.store.imports.digestOf(body) };
     const title = sayTotals(about);
     return submitRequest(
       this.store,
@@ -144,7 +144,7 @@ export class Importing {
         ...{ peer: true, requester: h, agent: null },
       },
       { ...this.event(h, r, reason), kind: "proposed", input: about },
-      (tx) => this.store.imports.save(tx, body),
+      (tx, id) => this.store.imports.save(tx, id, body),
     );
   }
 

@@ -345,6 +345,51 @@ describe("files that need approval", () => {
     expect(JSON.stringify(await s.audit())).not.toContain("TEST-SECRET");
   });
 
+  test("are deleted once nobody has to decide about them", async () => {
+    const s = await setup();
+    const left = async () =>
+      (await s.systemPg.query<{ id: string }>("SELECT id FROM unchained.imports")).rows.map(
+        (x) => x.id,
+      );
+    const ask = async (name: string) => {
+      const res = await send(s, s.priya, "vendors", file(["name"], [[name]]));
+      if (res.status !== "pending") throw new Error("expected a request");
+      return res.proposal;
+    };
+    const [yes, no] = [await ask("Yes Ltd"), await ask("No Ltd")];
+    const [fails, old, waits] = [
+      await ask("Fails Ltd"),
+      await ask("Old Ltd"),
+      await ask("New Ltd"),
+    ];
+    await s.kernel.approvals.decide(s.lena, yes, true);
+    expect(await left()).not.toContain(yes);
+    await s.kernel.approvals.decide(s.lena, no, false, "We don't work with them");
+    expect(await left()).not.toContain(no);
+    await expect(s.kernel.approvals.importRows(s.priya, no, 0)).rejects.toThrow("it is gone");
+
+    // Its server stopped halfway, and nobody looked at the other one for a month.
+    await s.kernel.store.transaction((tx) => s.kernel.store.proposals.claim(tx, fails, s.lena));
+    await s.systemPg.query(
+      "UPDATE unchained.proposals SET started_at = now() - interval '16 minutes' WHERE id = $1",
+      [fails],
+    );
+    await s.systemPg.query(
+      "UPDATE unchained.proposals SET created_at = now() - interval '31 days' WHERE id = $1",
+      [old],
+    );
+    await s.kernel.tidy();
+    expect(await left()).toEqual([waits]);
+    expect(await s.kernel.approvals.get(s.priya, old)).toMatchObject({
+      ...{ status: "withdrawn", note: expect.stringContaining("30 days") },
+    });
+    await expect(s.kernel.approvals.decide(s.lena, old, true)).rejects.toMatchObject({
+      code: "conflict",
+    });
+    await s.kernel.approvals.decide(s.lena, waits, true);
+    expect(await left()).toEqual([]);
+  });
+
   test("do nothing if a record changed, or the requester lost their access", async () => {
     const s = await setup();
     const res = await send(s, s.priya, "vendors", vendors);

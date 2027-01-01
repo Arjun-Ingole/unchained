@@ -113,6 +113,7 @@ They choose a file, say which column goes where, and see every change and every 
 - **All or nothing.** Up to 5,000 rows are saved in one transaction. Rows with a problem can be left out and downloaded, to fix them.
 - **Records are matched by a column you choose,** such as an email address, or by the whole key. An empty cell leaves a value as it is.
 - **If one row needs approval, the whole file waits for it.** The approver sees every change.
+- **A waiting file is stored encrypted** in the system database. It is deleted once someone decides, or after 30 days, when its request ends too.
 - **Every record gets its own entry** in the audit log. Agents can't import.
 
 ## Saved views

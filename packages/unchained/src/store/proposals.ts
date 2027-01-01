@@ -4,6 +4,7 @@ import type { Db, Tx } from "../db/types.ts";
 import type { AuditEvent, AuditLog } from "./audit.ts";
 import { Cipher, signer } from "./crypto.ts";
 import { ROLES_NOW } from "./grants.ts";
+import { deleteFile } from "./imports.ts";
 import { toHuman } from "./people.ts";
 import { WITHDRAWN } from "./withdraw.ts";
 
@@ -23,7 +24,7 @@ export interface Proposal {
   requester: Human;
   agent: { id: string; name: string } | null;
   /**
-   * "withdrawn": its agent ended before anyone decided. "unknown": it was approved and started, but
+   * "withdrawn": its agent ended, or its file expired, before anyone decided. "unknown": it was approved and started, but
    * nobody knows how it ended. Only a call to another service can be tried again: see Calls.
    */
   status: "pending" | "executing" | "done" | "failed" | "rejected" | "withdrawn" | "unknown";
@@ -264,6 +265,7 @@ export class Proposals {
         about.link ? JSON.stringify(about.link) : null,
       ],
     );
+    await deleteFile(tx, id);
   }
 
   async reject(tx: Tx, id: string, by: Human, note: string): Promise<boolean> {
@@ -272,6 +274,7 @@ export class Proposals {
          note = $4 WHERE id = $1 AND status = 'pending' RETURNING id`,
       [id, by.name, by.id, note],
     );
+    if (rows.length) await deleteFile(tx, id);
     return rows.length > 0;
   }
 

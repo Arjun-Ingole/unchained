@@ -118,6 +118,7 @@ export class Kernel {
     // First, because it knows more about the requests that a stopped server left behind.
     await this.calls.tidy();
     await this.store.proposals.tidy();
+    await this.store.imports.tidy();
   }
 
   private tidying(): () => void {

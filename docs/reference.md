@@ -286,6 +286,7 @@ Messages say who, what kind of change and a link, but hold no record titles, val
 | Records in one bulk change | 100 |
 | Records in one export | 10,000 |
 | Rows in one import | 5,000, from a file of 20 MB at most |
+| A file waiting for approval | 30 days, then it is deleted and its request ends |
 | Saved views of one person for one resource | 50 |
 | Groups in a chart | 100, or 400 days, weeks or months |
 | A statement on a database server | 10 seconds |

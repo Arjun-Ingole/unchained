@@ -21,13 +21,13 @@ export async function submitRequest(
   p: NewProposal,
   event: AuditEvent,
   /** Saves what belongs to the request, in the same transaction. */
-  also?: (tx: Tx) => Promise<void>,
+  also?: (tx: Tx, id: string) => Promise<void>,
 ): Promise<{ status: "pending"; proposal: string }> {
   const saved = await store.transaction(async (tx) => {
     await store.people.hold(tx);
     if (!(await isCurrent(tx, store, actor))) return null;
     const made = await store.proposals.create(tx, p, event);
-    if (!("refused" in made)) await also?.(tx);
+    if (!("refused" in made)) await also?.(tx, made.id);
     return made;
   });
   if (!saved) throw await accessChanged(store, event, actor);

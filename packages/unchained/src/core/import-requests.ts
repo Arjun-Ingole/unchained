@@ -124,8 +124,14 @@ export class ImportRequests {
   });
 
   private async contents(p: Proposal): Promise<ImportItem[]> {
-    const text = p.input && (await this.store.imports.read(String(p.input.contents)));
-    if (!text) {
+    if (p.status !== "pending" && p.status !== "executing") {
+      throw new AppError(
+        "conflict",
+        "Nobody has to decide about this file any more, so it is gone.",
+      );
+    }
+    const text = p.input && (await this.store.imports.read(p.id));
+    if (!text || this.store.imports.digestOf(text) !== p.input?.contents) {
       throw new AppError("conflict", "This request can no longer be read. Ask for it again.");
     }
     return JSON.parse(text) as ImportItem[];

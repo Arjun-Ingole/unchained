@@ -225,7 +225,12 @@ export function RequestView({
           </div>
           <Outcome request={r} me={me} />
           <Unsettled of={(c) => c.request === r.id} />
-          {file ? (
+          {file && !["pending", "executing"].includes(r.status) ? (
+            <p className="text-ink-3">
+              The file was deleted, because nobody has to decide about it any more. The audit log
+              keeps every change that was made.
+            </p>
+          ) : file ? (
             <ImportDetails request={r} resource={file} />
           ) : (
             <RequestDetails request={r} me={me} />
