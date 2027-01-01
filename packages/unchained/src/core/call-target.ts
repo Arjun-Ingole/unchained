@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
 import { Params } from "../db/dialect.ts";
-import type { Resource } from "./compile.ts";
+import type { Store } from "../store/index.ts";
+import type { App, Resource } from "./compile.ts";
 import type { AppDef } from "./define.ts";
-import { notFound } from "./errors.ts";
+import { AppError, notFound } from "./errors.ts";
 import { hasKey, splitKey } from "./keys.ts";
 import type { Rows } from "./rows.ts";
 import type { Column, Table } from "./schema.ts";
@@ -67,4 +68,22 @@ export async function targetOf(rows: Rows, r: Resource, record: string): Promise
   return createHash("sha256")
     .update(JSON.stringify([table, ...values]))
     .digest("hex");
+}
+
+/**
+ * Names the rows of calls that were left open before calls had one, or that a server which isn't
+ * updated yet has started. Without that, they would only be in the way of their own resource.
+ */
+export async function nameOldCalls(app: App, rows: Rows, store: Store): Promise<void> {
+  for (const c of await store.calls.unnamed()) {
+    const r = app.resources.get(c.resource);
+    if (!r) continue;
+    try {
+      await store.calls.name(c.id, await targetOf(rows, r, c.record));
+    } catch (e) {
+      // The record is gone or its key no longer fits, so nobody can start another call for it.
+      if (e instanceof AppError && e.code !== "unavailable") continue;
+      throw e;
+    }
+  }
 }

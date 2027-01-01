@@ -71,7 +71,7 @@ everyDatabase((target) => {
     });
     for (const table of ["purchase_lines", "return_lines"]) {
       const row = (n: number) => ({ purchase: "a,b", line: n, code: `c${n}`, status: "paid" });
-      await add(target.db, table, [row(1), row(2), row(3)]);
+      await add(target.db, table, [row(1), row(2), row(3), row(4)]);
     }
     schema = (await readSchema(target.db)).find((t) => t.name === "purchase_lines")?.schema ?? "";
     system = pglite(await emptyDatabase());
@@ -122,6 +122,18 @@ everyDatabase((target) => {
     await refund("returns", 2, 1);
     await refund("lines", 3, 1);
     expect(pay.seen).toHaveLength(3);
+  });
+
+  test("a call from before rows were held by name holds its row too", async () => {
+    pay.mood = "drops";
+    await expect(refund("lines", 4)).rejects.toMatchObject({ code: "unknown" });
+    pay.mood = "fine";
+    await system.write((tx) => tx.query("UPDATE unchained.calls SET target = NULL"));
+    for (const name of SAME) {
+      await expect(refund(name, 4, 1)).rejects.toMatchObject({ code: "conflict" });
+    }
+    expect(pay.seen).toHaveLength(1);
+    await refund("returns", 4, 1);
   });
 
   test("a table without a key can't be called about under two names", async () => {

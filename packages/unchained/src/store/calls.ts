@@ -95,6 +95,27 @@ export class Calls {
     return rows.length > 0;
   }
 
+  /** Open calls about records from before rows were held by name. */
+  async unnamed(): Promise<Pick<NewCall, "id" | "resource" | "record">[]> {
+    // An endpoint holds its input instead, so its name is never a record of a resource.
+    return this.db.read((tx) =>
+      tx.query(
+        "SELECT id, resource, record FROM unchained.calls WHERE target IS NULL AND slot = record",
+      ),
+    );
+  }
+
+  /** Gives an old call its row, unless another open call has that row already. */
+  async name(id: string, target: string): Promise<void> {
+    await this.db.write((tx) =>
+      tx.query(
+        `UPDATE unchained.calls SET target = $2 WHERE id = $1 AND target IS NULL
+           AND NOT EXISTS (SELECT 1 FROM unchained.calls o WHERE o.target = $2)`,
+        [id, target],
+      ),
+    );
+  }
+
   /** Call it just before the first try. False if this call was given up on in the meantime. */
   async sending(c: NewCall, sent: Sent): Promise<boolean> {
     const sealed = this.cipher.seal(JSON.stringify(sent), boundTo("sent", c));

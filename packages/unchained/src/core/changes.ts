@@ -4,7 +4,7 @@ import { auditActor } from "../store/audit.ts";
 import type { Sent } from "../store/calls.ts";
 import type { Store } from "../store/index.ts";
 import { human } from "./access.ts";
-import { targetOf } from "./call-target.ts";
+import { nameOldCalls, targetOf } from "./call-target.ts";
 import { type App, CREATE, type Resource, type Rule } from "./compile.ts";
 import type { Actor, AnyAction, Reply } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
@@ -94,6 +94,7 @@ export class Changes {
     const input = maskInput(r, ruleOf(c), c.input);
     const job = { actor, event: this.event(c), input, approval };
     if (c.action?.call) {
+      await nameOldCalls(this.app, this.rows, this.store);
       return this.calls.start(
         job,
         { slot: c.record, target: await targetOf(this.rows, r, c.record) },
