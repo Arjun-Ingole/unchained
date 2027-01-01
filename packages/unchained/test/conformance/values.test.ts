@@ -13,7 +13,7 @@ everyDatabase((target) => {
   beforeAll(async () => {
     t = await app(target.db);
   }, 60_000);
-  afterAll(() => t.system.close());
+  afterAll(() => t?.system.close());
   let n = 0;
   const made = async (input: object) =>
     t.values(await t.create(t.manager, "parcels", { label: `V${++n}`, ...input }));

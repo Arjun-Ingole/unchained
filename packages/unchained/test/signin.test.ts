@@ -11,7 +11,7 @@ beforeAll(async () => {
   [t, idp] = await Promise.all([setup(), fakeIssuer()]);
   spyOn(console, "error").mockImplementation(() => {});
 });
-afterAll(() => idp.stop());
+afterAll(() => idp?.stop());
 
 const app = (options: Partial<OidcOptions> = {}, origin = ORIGIN) =>
   createHandler(t.kernel, {

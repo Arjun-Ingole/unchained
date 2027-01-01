@@ -26,7 +26,7 @@ everyDatabase((target) => {
       { label: "P4", note: "ÉCLAIR", region: "p" },
     ]);
   }, 60_000);
-  afterAll(() => t.system.close());
+  afterAll(() => t?.system.close());
   const among = (prefix: string, filters: Filters) =>
     t
       .labels({ filters, sort: "label" })

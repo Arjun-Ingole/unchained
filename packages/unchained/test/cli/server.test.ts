@@ -28,9 +28,9 @@ describe.skipIf(!SERVERS.Postgres)("on a full server", () => {
     await admin.unsafe(`GRANT SELECT ON customers, orders TO ${role}`);
   });
   afterAll(async () => {
-    await admin.unsafe(`DROP OWNED BY ${role}`);
-    await admin.unsafe(`DROP ROLE ${role}`);
-    await admin.close();
+    await admin?.unsafe(`DROP OWNED BY ${role}`);
+    await admin?.unsafe(`DROP ROLE ${role}`);
+    await admin?.close();
     await stopAll();
     await rm(folder, { recursive: true, force: true });
   });

@@ -31,7 +31,7 @@ export function everyDatabase(define: (target: Target) => void, only?: string[])
       target.other = target.db;
       await create(target);
     }, 60_000);
-    afterAll(() => target.db.close());
+    afterAll(() => target.db?.close());
     define(target);
   });
   describe.skipIf(!wanted("SQLite"))("SQLite", () => {

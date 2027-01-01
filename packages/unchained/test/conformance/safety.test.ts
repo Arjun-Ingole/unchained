@@ -11,7 +11,7 @@ everyDatabase((target) => {
     second = await app(target.other);
   }, 60_000);
   afterAll(async () => {
-    await Promise.all([t.system.close(), second.system.close()]);
+    await Promise.all([t?.system.close(), second?.system.close()]);
   });
   let n = 0;
   const parcel = (input: object = {}) =>

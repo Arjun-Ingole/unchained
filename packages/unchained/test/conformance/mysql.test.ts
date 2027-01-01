@@ -56,7 +56,7 @@ everyDatabase(
         },
       }));
     }, 60_000);
-    afterAll(() => t.system.close());
+    afterAll(() => t?.system.close());
 
     const read = async (id: string) => (await t.kernel.records.get(t.manager, "odds", id)).values;
     const list = async (filters: Filters) =>

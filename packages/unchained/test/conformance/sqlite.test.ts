@@ -50,7 +50,7 @@ describe("SQLite", () => {
     }));
   });
   afterAll(async () => {
-    await Promise.all([t.system.close(), db.close()]);
+    await Promise.all([t?.system.close(), db?.close()]);
     rmSync(folder, { recursive: true });
   });
 
