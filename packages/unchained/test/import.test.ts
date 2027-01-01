@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test";
 import type { AppDef, Human, ResourceDef } from "../src/core/define.ts";
-import type { ImportFile, ImportMode } from "../src/core/import-rules.ts";
+import type { ImportFile, ImportMode } from "../src/core/import-file.ts";
 import { manifest } from "../src/core/manifest.ts";
 import { createHandler } from "../src/server/index.ts";
 import { browser } from "./browser.ts";

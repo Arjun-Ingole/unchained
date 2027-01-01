@@ -6,15 +6,9 @@ import type { Change, Changes } from "./changes.ts";
 import { IMPORT, type Resource } from "./compile.ts";
 import type { Human } from "./define.ts";
 import { AppError, notFound } from "./errors.ts";
+import type { ImportFile } from "./import-file.ts";
 import { type Importer, type PlannedRow, planImport, type RowProblem } from "./import-plan.ts";
-import {
-  checkFile,
-  type ImportFile,
-  type ImportRights,
-  mfaRule,
-  needsApproval,
-  rightsOf,
-} from "./import-rules.ts";
+import { checkFile, type ImportRights, mfaRule, needsApproval, rightsOf } from "./import-rules.ts";
 import { CHANGED, type ImportItem, RowsRefused, saveAll } from "./import-save.ts";
 import { type ImportedRow, showRows } from "./import-view.ts";
 import { parseReason } from "./input.ts";

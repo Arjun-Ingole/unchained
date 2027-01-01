@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_IMPORT, MODES } from "../../core/import-rules.ts";
+import { MAX_IMPORT, MODES } from "../../core/import-file.ts";
 import { route } from "../http.ts";
 
 const MAX_COLUMNS = 200;

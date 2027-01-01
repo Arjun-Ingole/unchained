@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Human } from "../../src/core/define.ts";
-import type { ImportFile } from "../../src/core/import-rules.ts";
+import type { ImportFile } from "../../src/core/import-file.ts";
 import { app, REASON, type TestApp } from "./app.ts";
 import { add, everyDatabase } from "./databases.ts";
 
