@@ -83,6 +83,27 @@ describe("a refund", () => {
     expect(await refundsOf(id)).toHaveLength(1);
   });
 
+  test("in small parts waits too, once they add up to more than the limit", async () => {
+    const { id } = await paidFor("300");
+    const part = { amount: 100, cause: "late" };
+    for (let i = 0; i < 2; i++)
+      expect((await bo.run("orders", id, "refund", part)).status).toBe("done");
+    expect((await bo.run("orders", id, "refund", { ...part, amount: 0.01 })).status).toBe(
+      "pending",
+    );
+    expect(await bo.get("orders", id)).toMatchObject({ refunded: "200.00" });
+  });
+
+  test("is in whole cents", async () => {
+    const { id } = await paidFor("100");
+    const sent = fake.done.size;
+    for (const amount of [0.001, 10.005]) {
+      const run = bo.run("orders", id, "refund", { amount, cause: "late" });
+      await expect(run).rejects.toThrow("whole cents");
+    }
+    expect(fake.done.size).toBe(sent);
+  });
+
   test("whose answer got lost can be tried again, and is paid once", async () => {
     const { id } = await paidFor("100");
     const sent = fake.done.size;

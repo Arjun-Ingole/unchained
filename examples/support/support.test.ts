@@ -99,6 +99,16 @@ describe("a credit", () => {
     await expect(jonas.approve(own.proposal)).rejects.toThrow("Someone else");
     expect(await balance(id)).toBe(100.5);
   });
+
+  test("in small parts waits too, and only whole cents count", async () => {
+    const { id } = await first("workspaces", { credit_balance: "0" });
+    const give = (amount: number) =>
+      mina.run("workspaces", id, "give_credit", { amount, note: "Sorry" });
+    expect((await give(60)).status).toBe("done");
+    expect((await give(60)).status).toBe("pending");
+    expect(await balance(id)).toBe(60);
+    await expect(give(0.001)).rejects.toThrow("whole cents");
+  });
 });
 
 test("a feature is turned on for one workspace, also if it was off before", async () => {

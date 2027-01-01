@@ -1,7 +1,7 @@
 import { action, resource } from "unchained";
 import { z } from "zod";
 
-/** Credits above this many dollars need a second person. */
+/** More credit than this many dollars in total needs a second person. */
 const CREDIT_LIMIT = 100;
 
 export const workspaces = resource({
@@ -19,14 +19,24 @@ export const workspaces = resource({
   actions: {
     give_credit: action({
       label: "Give credit",
-      description: `Taken off their next invoices. Above $${CREDIT_LIMIT}, a lead has to approve.`,
+      description: `Taken off their next invoices. Above $${CREDIT_LIMIT} in total, a lead has to approve.`,
       access: ["support"],
       agents: "propose",
       input: z.object({
-        amount: z.number().positive().max(5000).describe("Amount in dollars"),
+        amount: z
+          .number()
+          .positive()
+          .max(5000)
+          .multipleOf(0.01, "Use whole cents")
+          .describe("Amount in dollars"),
         note: z.string().min(1).max(200).describe("What the customer will read"),
       }),
-      approval: { by: ["lead"], when: ({ input }) => Number(input.amount) > CREDIT_LIMIT },
+      approval: {
+        by: ["lead"],
+        // With what they already have, or a large credit could be given in small parts.
+        when: ({ record, input }) =>
+          Number(record.credit_balance) + Number(input.amount) > CREDIT_LIMIT,
+      },
       run: async ({ record, input, requester, sql }) => {
         await sql`INSERT INTO credits (workspace_id, amount, note, given_by)
                   VALUES (${record.id}, ${input.amount}, ${input.note}, ${requester.name})`;

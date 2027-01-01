@@ -1,21 +1,29 @@
 import { AppError, action, resource, type Service } from "unchained";
 import { z } from "zod";
 
-/** Refunds above this many dollars need a second person. */
+/** Once this many dollars of an order went back, more needs a second person. */
 const REFUND_LIMIT = 200;
 
 /** `payments` is the service that sends the money back. See main.ts. */
 export const refund = (payments: Service) =>
   action({
     label: "Refund",
-    description: `Give back all or part of what was paid. Above $${REFUND_LIMIT}, a manager has to approve.`,
+    description: `Give back all or part of what was paid. Above $${REFUND_LIMIT} in total, a manager has to approve.`,
     access: ["staff"],
     agents: "propose",
     input: z.object({
-      amount: z.number().positive().describe("Amount in dollars"),
+      amount: z
+        .number()
+        .positive()
+        .multipleOf(0.01, "Use whole cents")
+        .describe("Amount in dollars"),
       cause: z.enum(["damaged", "late", "returned", "wrong_item"]),
     }),
-    approval: { by: ["manager"], when: ({ input }) => Number(input.amount) > REFUND_LIMIT },
+    approval: {
+      by: ["manager"],
+      // The total, or a large refund could go out in small parts.
+      when: ({ record, input }) => Number(record.refunded) + Number(input.amount) > REFUND_LIMIT,
+    },
     available: (order) =>
       ["paid", "shipped", "delivered"].includes(String(order.status)) &&
       Number(order.refunded) < Number(order.total),

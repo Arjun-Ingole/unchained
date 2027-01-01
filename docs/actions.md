@@ -111,6 +111,8 @@ actions: {
 2. Everyone who may approve it is notified and sees it under Requests, with the values before and after.
 3. One of them approves it or turns it down with a reason. Only then does `run` start.
 
+**Let `when` judge the total, not one step.** With a limit on `input.amount` alone, someone can give back 500 in five parts of 100. Keep the sum in a column and judge what it would become: `when: ({ record, input }) => Number(record.refunded) + Number(input.amount) > 100`. List that column in `columns`, because `when` only gets those. The [shop's refund](../examples/shop/refunds.ts) does this, and takes only whole cents. The refund at the top of this page needs no sum: `available` allows it once per order.
+
 **Nobody can approve their own request,** not with the right role and not through an agent. So a team of one can't use approvals.
 
 Before it runs, everything is checked again. If the record changed since the request, or the person lost their access, it stops and they have to ask again.
