@@ -117,6 +117,7 @@ describe.skipIf(!SERVERS.MySQL)("on MySQL", () => {
     await admin.unsafe(`CREATE USER ${user} IDENTIFIED BY 'made-up'`);
     try {
       const url = Object.assign(new URL(db.url), { username: user, password: "made-up" });
+      url.searchParams.delete("sslmode");
       const args = ["new", "a", "--yes", "--no-install"];
       const ran = await command(args, { cwd: folder, env: { DATABASE_URL: url.href } });
       expect(ran.out).toContain("only takes this password over an encrypted connection");

@@ -65,7 +65,8 @@ jobs:
       - run: bun run test
         env:
           TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
-          TEST_MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/mysql
+          # MySQL takes a password only over an encrypted connection. It made its own certificate.
+          TEST_MYSQL_URL: mysql://root:mysql@127.0.0.1:3306/mysql?sslmode=require
           TEST_MARIADB_URL: mysql://root:mariadb@127.0.0.1:3307/mysql
 
   browser:
