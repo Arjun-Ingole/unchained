@@ -273,6 +273,22 @@ describe("many at once", () => {
   });
 });
 
+test("no more are started once the others took too long", async () => {
+  const records = await Promise.all(
+    [1, 2, 3].map(async (id) => ({ id: String(id), version: (await t.get(id)).version })),
+  );
+  const now = Date.now;
+  pay.arrived = async () => {
+    Date.now = () => now() + 46_000;
+  };
+  const body = { records, input: { note: "" }, reason: REASON };
+  const res = await t.kernel.actions.bulk(t.mia, "orders", "refund", body).finally(() => {
+    Date.now = now;
+  });
+  expect(res).toMatchObject({ done: 1, failed: 2, unknown: 0 });
+  expect(pay.seen).toHaveLength(1);
+});
+
 describe("endpoints", () => {
   const call = (input: object, who: Human = t.sam) =>
     t.kernel.endpoints.call(who, "send_voucher", { input, reason: REASON });
