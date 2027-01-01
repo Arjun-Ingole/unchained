@@ -4,6 +4,7 @@ export const shop = `
   CREATE TYPE order_status AS ENUM ('pending', 'paid', 'shipped', 'cancelled');
   CREATE TABLE customers (id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     email varchar(255) NOT NULL UNIQUE, full_name text, password_hash text NOT NULL, phone text,
+    refreshToken text DEFAULT 'never-show-this', stripe_key text DEFAULT 'never-show-this',
     created_at timestamptz NOT NULL DEFAULT now(), deleted_at timestamptz);
   CREATE TABLE products (id serial PRIMARY KEY, sku text NOT NULL UNIQUE, name text NOT NULL,
     description text, price numeric(10,2) NOT NULL, tags text[], attributes jsonb, photo bytea,
