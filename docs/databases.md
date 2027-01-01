@@ -13,7 +13,7 @@ Older MySQL and MariaDB versions are refused when the app starts.
 
 ## Connect
 
-`bun run new` takes the address of any of these and [makes a project over it](../README.md#start-with-your-own-database). In code:
+`bun run new` takes the address of any of these and [makes a project over it](start.md). In code:
 
 ```ts
 import { database, mysql, postgres, sqlite } from "unchained";
@@ -22,7 +22,7 @@ const shop = postgres("postgres://unchained:…@db.example.com/shop?sslmode=veri
 const stock = mysql("mysql://unchained:…@db.example.com/stock?sslmode=verify-full");
 const local = sqlite("./tickets.db");
 
-const main = database(process.env.DATABASE_URL); // picks one by how the address starts
+const main = database(process.env.DATABASE_URL ?? ""); // picks one by how the address starts
 ```
 
 `database()` takes `postgres://`, `mysql://`, `mariadb://` and `sqlite:path/to/file.db`. Write special characters as codes, for example `%40` for `@` in a password or `%25` for `%` in a file's name. An app can use several databases at once, and links work between them.
@@ -40,17 +40,17 @@ Make a user for Unchained with only the rights it needs. Actions and endpoints c
 ```sql
 CREATE ROLE unchained LOGIN PASSWORD '…';
 GRANT USAGE ON SCHEMA public TO unchained;
-GRANT SELECT, INSERT, UPDATE ON invoices, vendors TO unchained;
+GRANT SELECT, INSERT, UPDATE ON customers, orders TO unchained;
 ```
 
-A `serial` key also needs `GRANT USAGE ON SEQUENCE invoices_id_seq TO unchained`. An identity column doesn't.
+A `serial` key also needs `GRANT USAGE ON SEQUENCE orders_id_seq TO unchained`. An identity column doesn't.
 
 **MySQL and MariaDB**
 
 ```sql
 CREATE USER unchained IDENTIFIED BY '…';
-GRANT SELECT, INSERT, UPDATE ON shop.invoices TO unchained;
-GRANT SELECT, INSERT, UPDATE ON shop.vendors TO unchained;
+GRANT SELECT, INSERT, UPDATE ON shop.customers TO unchained;
+GRANT SELECT, INSERT, UPDATE ON shop.orders TO unchained;
 ```
 
 Never give it `FILE` or `SUPER`: `SELECT … INTO OUTFILE` writes a file even in a read-only transaction.
@@ -130,7 +130,15 @@ MySQL and SQLite return large whole numbers as text, and smaller ones as numbers
 People, requests and the audit log are kept in Postgres: `postgres()` on a server, or `pglite()` from `unchained/pglite`, which keeps them in a folder and needs no server. So you can try Unchained on a SQLite file without running any database server:
 
 ```ts
-await serve(app, { system: pglite("./.data/unchained"), secret, auth: { mode: "dev" } });
+import { serve, sqlite } from "unchained";
+import { pglite } from "unchained/pglite";
+import { app } from "./app.ts";
+
+await serve(app(sqlite("./tickets.db")), {
+  system: pglite("./.data/system"),
+  secret: process.env.UNCHAINED_SECRET ?? "",
+  auth: { mode: "dev" },
+});
 ```
 
 SQLite isn't an option here. Its single writer would be enough for the locks, but every statement that protects the audit log, approvals and sign-in would need a second version for another database, and each of those is a place where the two could come to differ. Embedded Postgres gives the same convenience and runs the very same statements.

@@ -1,5 +1,7 @@
 # Architecture
 
+For people who work on Unchained itself. To use it, start at [the documentation](README.md).
+
 ```
 packages/unchained/src
   core/      The kernel: definitions, permissions, reading, changing, approvals
@@ -16,6 +18,7 @@ packages/unchained/src
 packages/unchained/test/fixtures/ops
                  The app the tests run against
 examples/        Complete apps to copy from
+deploy/          Files people copy into their project to run it for real. See deploying.md
 ```
 
 Imports point one way: `ui → server types → core → store → db`. `core` never imports `server`, `mcp` or `ui`. The only thing `store` takes from `core` is types. `cli` only uses `db`, and nothing imports it.
