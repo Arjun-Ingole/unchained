@@ -58,7 +58,7 @@ export function ChooseFile({
         <Icon of={FileUp} className="size-6 text-ink-3" />
         <p className="mt-3 font-medium">
           <span className="pointer-coarse:hidden">Drop a CSV file here, or</span>
-          <span className="pointer-fine:hidden">Choose a CSV file</span>
+          <span className="hidden pointer-coarse:inline">Choose a CSV file</span>
         </p>
         <Button tone="primary" className="mt-3" onClick={() => input.current?.click()}>
           Choose a file
