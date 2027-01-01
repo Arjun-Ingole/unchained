@@ -8,6 +8,7 @@ import { checkDisplay, checkImageHosts, describeColumn } from "./display.ts";
 import { checkFillings, fills } from "./fill.ts";
 import { formSchema } from "./forms.ts";
 import { checkImport } from "./import-rules.ts";
+import { compileRelated, type Relation } from "./related.ts";
 import { type Column, loadTable } from "./schema.ts";
 import { MAX_SECONDS } from "./service-calls.ts";
 
@@ -42,6 +43,7 @@ export interface Resource extends ResourceDef {
   creation?: Rule;
   /** Link columns and the resource each one points to. */
   linked: Map<string, Resource>;
+  relations: Relation[];
 }
 export interface App extends Omit<AppDef, "resources"> {
   resources: Map<string, Resource>;
@@ -60,6 +62,7 @@ export async function compile(def: AppDef): Promise<App> {
   );
   const resources = new Map(list.map((r) => [r.name, r]));
   for (const r of list) connectLinks(resources, r);
+  for (const r of list) r.relations = compileRelated(resources, r);
   checkTargets(list);
   return { ...def, resources };
 }
@@ -146,8 +149,8 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (r.import) checkImport(r, fail);
   return {
     ...r,
-    ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions, linked: new Map() },
-    identity: identityOf(def, conn, table, keys),
+    ...{ name, conn, reader, dialect, tableSql, keys, cols, all, allActions },
+    ...{ identity: identityOf(def, conn, table, keys), linked: new Map(), relations: [] },
     ...(creation ? { creation } : {}),
   };
 }

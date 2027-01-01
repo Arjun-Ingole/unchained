@@ -47,6 +47,7 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | `sensitive` | none | Columns to hide, each with the roles that may see it |
 | `scope` | every record | A function that limits which records a person sees |
 | `links` | none | Columns that hold another resource's key |
+| `related` | what links here | [Lists of records further away](resources.md#links-to-other-tables) on a record's page |
 | `defaults` | none | What new records get in columns [nobody typed in](tables.md#keys-and-times-your-app-fills-in) |
 | `touch` | none | What every change sets, such as `{ updated_at: now }` |
 | `create` | nobody | `{ fields, access }`, and `approval`, `agents`, `mfa` |
@@ -55,6 +56,15 @@ In `resource({ … })`. Explained in [define a resource](resources.md), [fit you
 | `export` | nobody | `{ access }`, and `mfa` |
 | `import` | nobody | `{ access }`, and `approval`, `mfa`. See [importing](resources.md#importing) |
 | `actions` | none | [Your own actions](actions.md) by name |
+
+**Related**
+
+<!-- options: RelatedDef -->
+| Option | Default | What it does |
+| --- | --- | --- |
+| `path` | needed | The steps from this record: link columns, and resources that link to where you are |
+| `label` | the last resource's | The heading |
+| `columns` | a status, and an amount or date | Up to 3 columns next to each title |
 
 ## Action
 

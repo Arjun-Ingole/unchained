@@ -7,6 +7,7 @@ import { OPERATORS_BY_KIND, type Operator } from "./filters.ts";
 import { keysOf, rightsOf } from "./import-rules.ts";
 import { isHidden } from "./input.ts";
 import type { Kernel } from "./kernel.ts";
+import { relatedLists } from "./related.ts";
 import { type Column, humanize } from "./schema.ts";
 
 export interface Field {
@@ -233,17 +234,7 @@ export const manifest = (kernel: Kernel, actor: Actor) => {
     create: creating(r),
     export: kernel.access.canExport(actor, r) ? { mfa: !!r.export?.mfa } : null,
     import: importing(r),
-    /** Lists that point here. Filter that resource by `column` to get a record's own. */
-    related: readable.flatMap((other) =>
-      [...other.linked]
-        .filter(([, target]) => target === r)
-        .map(([column]) => ({
-          resource: other.name,
-          label: other.label,
-          column,
-          columnLabel: other.all.get(column)?.label ?? column,
-        })),
-    ),
+    related: relatedLists(kernel.access, actor, r, readable),
   }));
 };
 export type Manifest = ReturnType<typeof manifest>;

@@ -13,6 +13,7 @@ import { keyOf } from "./keys.ts";
 import { type Links, linkKey, textOf } from "./links.ts";
 import { inOrder, type Sorting, sortOf } from "./order.ts";
 import { type Selection, whereSql } from "./query.ts";
+import { canFollow, follow, type Way } from "./related.ts";
 import type { Rows } from "./rows.ts";
 
 export interface ListQuery extends Selection, Sorting {
@@ -179,6 +180,17 @@ export class Records {
       .filter(([, a]) => this.access.canAct(actor, r, a) && (a.available?.(row) ?? true))
       .map(([key, a]) => ({ key, needsApproval: needsPeer(a, row, {}, true) }));
     return { ...this.rows.view(actor, r, row, true), links, actions };
+  }
+
+  /** How to get each of the record's lists in `related`. Null for those this person can't get. */
+  async related(actor: Human, name: string, id: string): Promise<(Way | null)[]> {
+    const r = this.access.resource(actor, name);
+    const row = await this.rows.guard(() => r.conn.read((tx) => this.rows.find(tx, actor, r, id)));
+    return Promise.all(
+      r.relations.map((x) =>
+        canFollow(this.access, actor, x) ? follow(this.rows, actor, x, row, r) : null,
+      ),
+    );
   }
 
   async history(actor: Human, name: string, id: string): Promise<AuditEntry[]> {

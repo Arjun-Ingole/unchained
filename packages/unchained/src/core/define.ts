@@ -4,6 +4,7 @@ import type { Computed } from "./computed.ts";
 import type { Choices, Display } from "./display.ts";
 import type { Extensions } from "./extend.ts";
 import type { Filling } from "./fill.ts";
+import type { RelatedDef } from "./related.ts";
 
 export type Role = string;
 
@@ -183,6 +184,11 @@ export interface ResourceDef {
   scope?: (human: Human) => Record<string, string | number | boolean> | null;
   /** Columns that hold another resource's key, e.g. { vendor_id: "vendors" }. */
   links?: Record<string, string>;
+  /**
+   * Lists on a record's page with records further away, such as the invoices of a customer's
+   * workspace. What links to the record directly is shown anyway.
+   */
+  related?: RelatedDef[];
   /**
    * What new records get in columns that nobody typed in, when your app fills them and not the
    * database, e.g. { id: cuid, created_at: now, status: "draft" }.

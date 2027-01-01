@@ -57,6 +57,25 @@ links: { customer_id: "customers" },
 
 It works both ways: a customer's page shows their orders. The other resource can be in another database, as long as the key has the same type. Someone who may not read customers sees the key and no title.
 
+A record's page lists what links to it: a customer's orders, newest first if that is the order of the list. **New** starts one with the link filled in, for people who may create them.
+
+**Records further away** take a `related`. Each step of its `path` is a link column, or a resource that links to where you are:
+
+<!-- in: orders -->
+```ts
+related: [
+  // The other things this order's customer has
+  { path: ["customer_id", "subscriptions"], columns: ["plan", "seats"] },
+],
+```
+
+- `["workspace_id", "invoices"]` on a customer: the invoices of their workspace.
+- `["memberships", "workspace_id"]` on a customer: every workspace they are in, through the table that joins the two.
+- `["transfers.sender_id"]`, with the column, if a resource links here more than once.
+- `["orders"]` on its own puts a list that is there anyway first, and can give it a `label` or `columns`.
+
+Nobody sees more this way: every step stays inside what the person may read, and their own rows. At most 100 records are followed at each step in between. The list then says there are more.
+
 ## Adding and editing
 
 Nobody can change anything until you say who and which fields.

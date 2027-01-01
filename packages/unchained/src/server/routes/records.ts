@@ -87,6 +87,9 @@ export const recordRoutes = [
   route("GET", "/r/:resource/:id/history", async ({ kernel, user, params: p }) =>
     kernel.records.history(user, p.resource as string, p.id as string),
   ),
+  route("GET", "/r/:resource/:id/related", async ({ kernel, user, params: p }) =>
+    kernel.records.related(user, p.resource as string, p.id as string),
+  ),
   route("POST", "/r/:resource/:id/:action", async ({ kernel, user, params: p, body }) =>
     kernel.actions.run(
       user,
