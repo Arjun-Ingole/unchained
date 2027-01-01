@@ -33,6 +33,11 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      # Bun gives each test file to exactly one part. Adding a number here adds a part.
+      matrix:
+        part: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:18
@@ -62,7 +67,7 @@ jobs:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       - run: bun install --frozen-lockfile
-      - run: bun run test
+      - run: bun run test --shard=${{ matrix.part }}/${{ strategy.job-total }}
         env:
           TEST_POSTGRES_URL: postgres://postgres:postgres@127.0.0.1:5432/postgres
           # MySQL takes a password only over an encrypted connection. It made its own certificate.
