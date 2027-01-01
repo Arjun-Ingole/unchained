@@ -106,5 +106,8 @@ export class Params {
   }
 }
 
+/** A condition that always holds. The word true would be a column of that name to SQLite. */
+export const ALWAYS = "1 = 1";
+
 /** Stands for any text in front of and behind a search term. Use with ESCAPE '!'. */
 export const likePattern = (term: string) => `%${term.replace(/[!%_]/g, "!$&")}%`;

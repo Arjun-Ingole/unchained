@@ -1,4 +1,4 @@
-import { likePattern, type Operator, type Params } from "../dialect.ts";
+import { ALWAYS, likePattern, type Operator, type Params } from "../dialect.ts";
 import type { ColumnInfo, Kind } from "../inspect.ts";
 import * as check from "../values.ts";
 import { formOf, makesNumbers, sizes } from "./types.ts";
@@ -81,7 +81,7 @@ function near(col: string, operator: Operator, date: string, params: Params): st
   const day = (by: number) => new Date(Date.parse(date) + by * 86_400_000).toISOString();
   // Years outside 0 to 9999 are written differently.
   const edge = operator.startsWith(">") ? day(-1) : day(2);
-  if (!/^\d{4}-/.test(edge)) return "true";
+  if (!/^\d{4}-/.test(edge)) return ALWAYS;
   return `${col} ${operator.startsWith(">") ? ">=" : "<"} ${params.add(edge.slice(0, 10))}`;
 }
 

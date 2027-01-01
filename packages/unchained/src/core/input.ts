@@ -1,3 +1,4 @@
+import type { z } from "zod";
 import type { Row } from "../db/types.ts";
 import type { Resource, Rule } from "./compile.ts";
 import type { AnyAction } from "./define.ts";
@@ -33,9 +34,20 @@ export function maskInput(r: Resource, a: Pick<Rule, "masked">, input: Row): Row
   );
 }
 
+/**
+ * Checks input against a form. What every object has, such as "constructor", isn't a value someone
+ * gave, but would look like one to the form if a column has that name.
+ */
+export const fits = (form: z.ZodType, raw: unknown) =>
+  form.safeParse(
+    raw && typeof raw === "object" && !Array.isArray(raw)
+      ? Object.assign(Object.create(null), raw)
+      : raw,
+  );
+
 export function parseInput(a: Pick<Rule, "input">, raw: unknown): Row {
   if (!a.input) return {};
-  const parsed = a.input.safeParse(raw ?? {});
+  const parsed = fits(a.input, raw ?? {});
   if (parsed.success) return parsed.data as Row;
   const issue = parsed.error.issues[0];
   const where = issue?.path.length ? `${issue.path.join(".")}: ` : "";

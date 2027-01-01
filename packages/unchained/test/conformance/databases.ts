@@ -123,9 +123,25 @@ const TABLES = {
 } as const;
 export const ODD = `odd \`"' $1 ? name`;
 
+/**
+ * Names that are legal for a column and mean something else too: what our own queries call the
+ * table, its columns and their results, words of SQL, hidden columns, and what every object in
+ * JavaScript already has.
+ */
+export const NAMES = [
+  ...["b", "t", "x", "j", "n", "c0", "c1", "k0", "s0", "id", "title", "value", "info"],
+  ...["group", "select", "null", "true", "rowid", "oid", "user", "current_user"],
+  ...["constructor", "toString", "hasOwnProperty", "$1", "?", "b.b", "b.*", "*", "--"],
+];
+const hostile = (ident: (name: string) => string) =>
+  `CREATE TABLE ${ident("select")} (${ident("order")} varchar(20) PRIMARY KEY,
+     ${ident("v")} integer, ${ident("g")} date, ${ident("$version")} varchar(20),
+     ${NAMES.map((name) => `${ident(name)} varchar(20)`).join(", ")})`;
+
 async function create({ db, tables }: Target) {
   await db.write(async (tx) => {
     for (const statement of TABLES[tables]) await tx.query(statement);
+    await tx.query(hostile(tx.dialect.ident));
   });
 }
 

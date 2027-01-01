@@ -49,8 +49,9 @@ export function equals(col: string, c: ColumnInfo, text: string, params: Params)
 
 /** Equal to any of these. One parameter, however many there are. */
 export function among(col: string, c: ColumnInfo, texts: string[], params: Params): string {
-  const given = `jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb) x`;
-  const one = typed("x", c);
+  // A single word, such as x, would be the table's own column if it has one of that name.
+  const given = `jsonb_array_elements_text(${params.add(JSON.stringify(texts))}::text::jsonb) given(item)`;
+  const one = typed("given.item", c);
   const any = (left: string, right: string) =>
     `${left} = ANY(ARRAY(SELECT ${right} FROM ${given}))`;
   return exactly(c, any(col, one), () => any(plain(col), plain(one)));

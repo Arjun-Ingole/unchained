@@ -105,6 +105,10 @@ async function compileResource(def: AppDef, name: string, r: ResourceDef): Promi
   if (key.some((k) => computed.has(k))) fail("its key can't be computed");
   if (Array.isArray(r.title) && !r.title.length) fail("title needs at least one column");
   const cols = [...new Set([...key, ...titleParts(r), ...r.columns])].map(need);
+  // The first is where a record keeps its version, and JavaScript treats the second differently.
+  for (const c of cols) {
+    if (/^(\$version|__proto__)$/.test(c.name)) fail(`column "${c.name}" can't be listed`);
+  }
   for (const c of Object.keys(r.sensitive ?? {})) need(c);
   for (const c of [...titleParts(r), ...key, r.sort?.column ?? pk.name, ...(r.search ?? [])]) {
     // Searching or sorting a masked column would reveal it one guess at a time.

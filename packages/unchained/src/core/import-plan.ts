@@ -6,7 +6,7 @@ import type { Human } from "./define.ts";
 import type { ImportFile, ImportRow } from "./import-file.ts";
 import { findLinks, findMatches, GONE, type Match, markCopies } from "./import-match.ts";
 import { type ImportRights, matching } from "./import-rules.ts";
-import { isHidden } from "./input.ts";
+import { fits, isHidden } from "./input.ts";
 import { keyOf } from "./keys.ts";
 import { holds } from "./lookup.ts";
 import { MASK, type Rows } from "./rows.ts";
@@ -99,7 +99,7 @@ function typed(c: Column, text: string): unknown {
 type Say = (message: string, column?: string) => void;
 
 function parsed(rule: ImportRights["create"], input: Row, say: Say): Row {
-  const result = rule?.input?.safeParse(input);
+  const result = rule?.input && fits(rule.input, input);
   if (result?.success) return result.data as Row;
   for (const issue of result?.error.issues ?? []) {
     say(issue.message, issue.path.length ? String(issue.path[0]) : undefined);

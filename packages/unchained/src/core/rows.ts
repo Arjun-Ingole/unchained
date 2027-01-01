@@ -1,4 +1,4 @@
-import { Params } from "../db/dialect.ts";
+import { ALWAYS, Params } from "../db/dialect.ts";
 import type { Row, Tx } from "../db/types.ts";
 import { signer } from "../store/crypto.ts";
 import type { Access } from "./access.ts";
@@ -78,7 +78,7 @@ export class Rows {
   scope(actor: Actor, r: Resource, params: Params): string | null {
     const rules = limitsOf(r, human(actor)).map(
       (rule) =>
-        rule.map((l) => conditionSql(r, l.column, l.op, l.values, params)).join(" AND ") || "true",
+        rule.map((l) => conditionSql(r, l.column, l.op, l.values, params)).join(" AND ") || ALWAYS,
     );
     if (!rules.length) return null;
     // More conditions follow after an AND, so "or" needs brackets of its own.
