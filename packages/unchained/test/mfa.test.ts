@@ -5,11 +5,12 @@ import { createHandler } from "../src/server/index.ts";
 import { challengeOf } from "../src/store/oauth.ts";
 import { base32, matchTotp, stepAt, totpCode } from "../src/store/totp.ts";
 import { browser } from "./browser.ts";
+import { emptyDatabase } from "./empty-database.ts";
 import { ORIGIN, setup } from "./setup.ts";
 
 const REASON = "Confirmed their identity on a call";
 /** Shared, because these tests are about people, not the company's data. */
-const company = pglite();
+const company = pglite(await emptyDatabase());
 let t: Awaited<ReturnType<typeof setup>>;
 let open: () => ReturnType<typeof browser>;
 const start = async (change?: (def: AppDef) => AppDef) => {
