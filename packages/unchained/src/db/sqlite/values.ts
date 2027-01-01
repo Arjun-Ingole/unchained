@@ -110,8 +110,9 @@ export function among(col: string, c: ColumnInfo, raws: string[], params: Params
       return `${col} COLLATE BINARY IN ${list(raws.flatMap(spellings))}`;
     case "text":
     case "json":
-      // The first part can use the column's index. The second is what decides.
-      return `(${c.type && !makesNumbers(c.type) ? `${col} IN ${list(raws)} AND ` : ""}${text(col, c)} IN ${list(raws)})`;
+      // The first part can use the column's index, or else keeps out bytes that spell the same.
+      // The second is what decides.
+      return `(${c.type && !makesNumbers(c.type) ? `${col} IN ${list(raws)}` : `typeof(${col}) <> 'blob'`} AND ${text(col, c)} IN ${list(raws)})`;
     default:
       return `${col} IN ${list(raws.map((r) => typed(c, r)))}`;
   }
@@ -146,7 +147,7 @@ export function text(col: string, c: ColumnInfo): string {
       ? `lower(hex(${col}))`
       : form === "boolean"
         ? `CASE ${col} <> 0 WHEN 1 THEN 'true' WHEN 0 THEN 'false' END`
-        : `CAST(${col} AS TEXT)`;
+        : `CASE typeof(${col}) WHEN 'blob' THEN lower(hex(${col})) ELSE CAST(${col} AS TEXT) END`;
   return `${shown} COLLATE BINARY`;
 }
 

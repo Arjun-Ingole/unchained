@@ -76,6 +76,13 @@ describe("SQLite", () => {
     expect(await list({ n: "0" })).toEqual([]);
     expect(await list({ n: { gt: "1" } })).toEqual(["2"]);
     expect(await list({ flag: "true" })).toEqual(["2"]);
+    // Record 3 holds the byte that the text "7" is made of.
+    expect((await read(3)).loose).toBe("37");
+    for (const loose of ["7", { in: ["7"] }]) expect(await list({ loose })).toEqual(["1", "2"]);
+    expect(await list({ loose: "37" })).toEqual([]);
+    const q = { measure: "count", groupBy: "loose", filters: { loose: { filled: true } } } as const;
+    const { rows } = await t.kernel.records.aggregate(t.manager, "odds", q);
+    expect(rows.map((r) => r.group).toSorted()).toEqual(["37", "7"]);
   });
 
   test("what isn't a date is empty, also where SQLite would make one of it", async () => {
@@ -142,6 +149,13 @@ describe("SQLite", () => {
     const memory = sqlite(":memory:");
     await memory.write((tx) => tx.query("CREATE TABLE a (b int)"));
     await expect(memory.read((tx) => tx.query("DELETE FROM a"))).rejects.toThrow("readonly");
+    for (const off of ["PRAGMA query_only = OFF", "PRAGMA main.query_only(0)"]) {
+      const lifted = memory.read(async (tx) => {
+        await tx.query(off);
+        await tx.query("INSERT INTO a VALUES (2)");
+      });
+      await expect(lifted).rejects.toThrow("readonly");
+    }
     await memory.write((tx) => tx.query("INSERT INTO a VALUES (1)"));
     expect(await memory.read((tx) => tx.query("SELECT b FROM a"))).toEqual([{ b: 1 }]);
     await memory.close();
@@ -165,7 +179,7 @@ describe("SQLite", () => {
       await tx.query("UPDATE stops SET name = 'stop'").catch(() => {});
       await tx.query("DELETE FROM odds");
     });
-    await expect(stopped).rejects.toThrow("stopped");
+    await expect(stopped).rejects.toMatchObject({ code: "SQLITE_CONSTRAINT_TRIGGER" });
     expect(await list({})).toHaveLength(4);
   });
 

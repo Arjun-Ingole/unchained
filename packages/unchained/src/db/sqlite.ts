@@ -48,6 +48,9 @@ async function transaction<T>(
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {
   const query = async <R>(text: string, params: unknown[] = []) => {
+    // Every time: a database in memory has one connection, so the statement before this one could
+    // have lifted it. One statement can't do both that and write.
+    if (readOnly) conn.run("PRAGMA query_only = ON");
     const rows = await patiently(() => execute(conn, text, params));
     // A statement such as COMMIT, or a trigger, would make what follows permanent at once.
     if (!conn.inTransaction) throw new Error("This statement ended the transaction.");
@@ -56,7 +59,7 @@ async function transaction<T>(
   const own = { dialect: sqliteDialect, query };
   // Reading leaves nothing half done, so a statement that failed doesn't spoil the rest.
   const { tx, check } = readOnly ? { tx: own, check: () => {} } : failOnce(own);
-  conn.run(`PRAGMA query_only = ${readOnly ? "ON" : "OFF"}`);
+  if (!readOnly) conn.run("PRAGMA query_only = OFF");
   try {
     // Taking the write lock at the start means nothing read here can change before it is used.
     await patiently(() => conn.run(readOnly ? "BEGIN" : "BEGIN IMMEDIATE"));
