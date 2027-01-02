@@ -1,0 +1,20 @@
+{
+  "commit": "7f085c7",
+  "totp": "EIMDQG4YYAJGPWF6AO5JD7BKVUXOWTMK",
+  "recovery": "QIUR-ZAU4-WBA4-CREB",
+  "session": "m48PqT-ddq55DNA8zK4kNRcYzyBaBI8xBM2VEJAlsgw",
+  "agent": "uca_hQbvoRv4yss338wIKDYyrR1QZEdxfuhX_8z9KPMw5d8",
+  "entries": 18,
+  "checkpoint": {
+    "seq": 18,
+    "hash": "6f27ae746b3d1152985e6273d3b90887aa04703b26e33d6dadaa53f1bec5bfef",
+    "at": "2027-01-02T06:15:02.154Z",
+    "signature": "9faa734d2ed445ac895c38c4cfb53583bd99fcf68753c311fcf36829da660e1f"
+  },
+  "requests": {
+    "rejected": "50db40c2-69dc-4c9c-8c46-1e2caf5439cf",
+    "edit": "6133cb8d-0405-47f0-983c-b4170ee0f279",
+    "create": "f77ec669-39bc-4ebf-8ab6-1e6a954a0d63",
+    "file": "1a93c288-9dbd-4eb1-85ef-2a3d74123b2f"
+  }
+}

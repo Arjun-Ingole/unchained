@@ -1,0 +1,19 @@
+{
+  "commit": "febf442",
+  "totp": "XRJMFJUHUHOPQS5OJ3OZHTGJQUXJUAZC",
+  "recovery": "YPQD-IQ6H-BFU4-WACF",
+  "session": "PdXQ3IaewopTsNdrDnL31XHSi5LC7MVQL_MGRhH3idg",
+  "agent": "uca_HKHotOUxrbDgaFlP6j4DEu4jyR4TtMU2y69bX2N6DGw",
+  "entries": 14,
+  "checkpoint": {
+    "seq": 14,
+    "hash": "3b9b3cc75b59ab33dc9f4d0862c1721e796a4dcac52e64018b8a789b5bf04165",
+    "at": "2027-01-02T06:14:59.642Z",
+    "signature": "387112b5fdc74c9a633640c1070468dfdbea1930a5e56516800caf2730554294"
+  },
+  "requests": {
+    "rejected": "07855814-22ce-487a-a30b-a9e75d1a8e6b",
+    "edit": "a7435e1f-28d1-407c-98a8-cc3ad6ccc5c0",
+    "create": "6a3463e7-d39a-49c1-a466-dc6c181a0c43"
+  }
+}
