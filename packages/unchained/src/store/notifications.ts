@@ -33,27 +33,6 @@ export interface Outcome {
 const KEEP_DAYS = 90;
 const MAX_RECENT = 200;
 
-export const notificationsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.notifications (
-     seq bigint NOT NULL, user_id text NOT NULL REFERENCES unchained.users(id),
-     type text NOT NULL, text text NOT NULL, link text NOT NULL, resource text,
-     at timestamptz NOT NULL, read_at timestamptz, PRIMARY KEY (user_id, seq))`,
-  "ALTER TABLE unchained.notifications ADD COLUMN IF NOT EXISTS request text",
-  `UPDATE unchained.notifications SET request = substring(link FROM '^/requests\\?id=(.+)$')
-   WHERE request IS NULL AND link LIKE '/requests?id=%'`,
-  "CREATE INDEX IF NOT EXISTS notifications_at ON unchained.notifications (at)",
-  // Messages to send wait here, so a restart or a receiver that is down doesn't lose them.
-  `CREATE TABLE IF NOT EXISTS unchained.webhook_outbox (
-     seq bigint NOT NULL, target text NOT NULL, body text NOT NULL,
-     attempts integer NOT NULL DEFAULT 0, next_at timestamptz NOT NULL DEFAULT now(),
-     PRIMARY KEY (seq, target))`,
-  // The last audit entry that was handled. Starts at the end, so old entries notify nobody.
-  `CREATE TABLE IF NOT EXISTS unchained.notify_cursor (
-     one boolean PRIMARY KEY DEFAULT true CHECK (one), seq bigint NOT NULL)`,
-  `INSERT INTO unchained.notify_cursor (seq) SELECT COALESCE(max(seq), 0) FROM unchained.audit
-   ON CONFLICT DO NOTHING`,
-];
-
 /** Each person's notifications, and the webhook messages that still have to be sent. */
 export class Notifications {
   constructor(private db: Db) {}

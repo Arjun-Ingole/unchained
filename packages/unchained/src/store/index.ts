@@ -1,37 +1,19 @@
 import type { Db, Tx } from "../db/types.ts";
-import { AccessRequests, accessRequestsSchema } from "./access-requests.ts";
-import { Agents, agentsSchema } from "./agents.ts";
-import { AuditLog, auditSchema } from "./audit.ts";
-import { Calls, callsSchema } from "./calls.ts";
-import { Grants, grantsSchema } from "./grants.ts";
-import { Imports, importsSchema } from "./imports.ts";
-import { Mfa, mfaSchema } from "./mfa.ts";
-import { Notifications, notificationsSchema } from "./notifications.ts";
-import { OAuthStore, oauthSchema } from "./oauth.ts";
-import { People, peopleSchema } from "./people.ts";
-import { Proposals, proposalsSchema } from "./proposals.ts";
-import { Sessions, sessionsSchema } from "./sessions.ts";
-import { SignIns, signInsSchema } from "./signins.ts";
-import { Views, viewsSchema } from "./views.ts";
-
-/** Created in order on every start, so each statement must be safe to repeat. */
-const SCHEMA = [
-  "CREATE SCHEMA IF NOT EXISTS unchained",
-  ...peopleSchema,
-  ...grantsSchema,
-  ...accessRequestsSchema,
-  ...mfaSchema,
-  ...sessionsSchema,
-  ...signInsSchema,
-  ...agentsSchema,
-  ...proposalsSchema,
-  ...callsSchema,
-  ...importsSchema,
-  ...auditSchema,
-  ...notificationsSchema,
-  ...oauthSchema,
-  ...viewsSchema,
-];
+import { AccessRequests } from "./access-requests.ts";
+import { Agents } from "./agents.ts";
+import { AuditLog } from "./audit.ts";
+import { Calls } from "./calls.ts";
+import { Grants } from "./grants.ts";
+import { Imports } from "./imports.ts";
+import { Mfa } from "./mfa.ts";
+import { migrate } from "./migrate.ts";
+import { Notifications } from "./notifications.ts";
+import { OAuthStore } from "./oauth.ts";
+import { People } from "./people.ts";
+import { Proposals } from "./proposals.ts";
+import { Sessions } from "./sessions.ts";
+import { SignIns } from "./signins.ts";
+import { Views } from "./views.ts";
 
 /** Unchained's own records. Kept apart from your databases, whose schema is never changed. */
 export class Store {
@@ -84,9 +66,7 @@ export class Store {
         "Unchained keeps its own records in Postgres. Use postgres(), or pglite() to run without a server. Your own data can be in any supported database.",
       );
     }
-    await db.write(async (tx) => {
-      for (const statement of SCHEMA) await tx.query(statement);
-    });
+    await migrate(db);
     return new Store(db, secret);
   }
 }

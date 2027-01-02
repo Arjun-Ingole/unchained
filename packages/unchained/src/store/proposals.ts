@@ -38,25 +38,6 @@ export interface Proposal {
   createdAt: string;
 }
 
-export const proposalsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.proposals (
-     id text PRIMARY KEY, resource text NOT NULL, record text NOT NULL, title text NOT NULL,
-     action text NOT NULL, input text NOT NULL, reason text NOT NULL, version text NOT NULL,
-     requester_id text NOT NULL REFERENCES unchained.users(id),
-     agent_id text REFERENCES unchained.agents(id),
-     status text NOT NULL DEFAULT 'pending', decided_by text, note text,
-     created_at timestamptz NOT NULL DEFAULT now())`,
-  "ALTER TABLE unchained.proposals ALTER COLUMN record DROP NOT NULL",
-  "ALTER TABLE unchained.proposals ALTER COLUMN version DROP NOT NULL",
-  `ALTER TABLE unchained.proposals ADD COLUMN IF NOT EXISTS decided_by_id text,
-     ADD COLUMN IF NOT EXISTS peer boolean NOT NULL DEFAULT true,
-     ADD COLUMN IF NOT EXISTS fingerprint text,
-     ADD COLUMN IF NOT EXISTS started_at timestamptz,
-     ADD COLUMN IF NOT EXISTS link text`,
-  "CREATE INDEX IF NOT EXISTS proposals_recent ON unchained.proposals (created_at DESC)",
-  "CREATE INDEX IF NOT EXISTS proposals_waiting ON unchained.proposals (requester_id) WHERE status IN ('pending', 'executing')",
-];
-
 export type NewProposal = Omit<
   Proposal,
   "id" | "input" | "status" | "decidedBy" | "decidedById" | "note" | "link" | "createdAt"

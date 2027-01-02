@@ -1,19 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Db } from "../db/types.ts";
 
-export const viewsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.views (
-     id text PRIMARY KEY, made bigint GENERATED ALWAYS AS IDENTITY, resource text NOT NULL,
-     owner_id text NOT NULL REFERENCES unchained.users(id),
-     name text NOT NULL, shared boolean NOT NULL, query text NOT NULL, columns text,
-     created_at timestamptz NOT NULL DEFAULT now())`,
-  "CREATE INDEX IF NOT EXISTS views_owner ON unchained.views (owner_id)",
-  // How one person likes their views: in which order, and which one a list opens with.
-  `CREATE TABLE IF NOT EXISTS unchained.view_choices (
-     user_id text NOT NULL REFERENCES unchained.users(id), resource text NOT NULL,
-     arrangement text NOT NULL DEFAULT '[]', first text, PRIMARY KEY (user_id, resource))`,
-];
-
 /** What a list shows, under a name. It holds no records, only how to ask for them. */
 export interface ViewContent {
   name: string;

@@ -2,9 +2,7 @@ import { createHmac } from "node:crypto";
 import type { Actor } from "../core/define.ts";
 import { DatabaseError } from "../db/errors.ts";
 import type { Db, Tx } from "../db/types.ts";
-import { key, storable } from "./audit-schema.ts";
-
-export { auditSchema } from "./audit-schema.ts";
+import { key, storable } from "./audit-text.ts";
 
 export interface AuditEvent {
   kind:

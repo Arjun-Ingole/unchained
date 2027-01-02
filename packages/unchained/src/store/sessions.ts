@@ -4,19 +4,6 @@ import type { Db, Tx } from "../db/types.ts";
 import { ROLES_NOW } from "./grants.ts";
 import { toHuman, type UserRow } from "./people.ts";
 
-export const sessionsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.sessions (
-     token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES unchained.users(id),
-     expires_at timestamptz NOT NULL)`,
-  `ALTER TABLE unchained.sessions
-     ADD COLUMN IF NOT EXISTS id text, ADD COLUMN IF NOT EXISTS device text,
-     ADD COLUMN IF NOT EXISTS mfa boolean NOT NULL DEFAULT false,
-     ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now(),
-     ADD COLUMN IF NOT EXISTS seen_at timestamptz NOT NULL DEFAULT now(),
-     ADD COLUMN IF NOT EXISTS idle_at timestamptz NOT NULL DEFAULT now()`,
-  "CREATE INDEX IF NOT EXISTS sessions_user ON unchained.sessions (user_id)",
-];
-
 /** Tokens are stored only as hashes, so a leaked database can't be used to sign in. */
 export const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 const newToken = () => randomBytes(32).toString("base64url");

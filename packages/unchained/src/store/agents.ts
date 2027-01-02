@@ -6,21 +6,6 @@ import type { People } from "./people.ts";
 import { hashToken } from "./sessions.ts";
 import { withdrawRequests } from "./withdraw.ts";
 
-export const agentsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.agents (
-     id text PRIMARY KEY, token_hash text UNIQUE NOT NULL, name text NOT NULL,
-     owner_id text NOT NULL REFERENCES unchained.users(id), resources text NOT NULL,
-     can_propose boolean NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
-     expires_at timestamptz NOT NULL, revoked_at timestamptz)`,
-  // Agents connected through OAuth have no token of their own. See store/oauth.ts.
-  "ALTER TABLE unchained.agents ALTER COLUMN token_hash DROP NOT NULL",
-  "ALTER TABLE unchained.agents ADD COLUMN IF NOT EXISTS client_id text",
-  "ALTER TABLE unchained.agents ADD COLUMN IF NOT EXISTS client_site text",
-  "ALTER TABLE unchained.agents ADD COLUMN IF NOT EXISTS last_used_at timestamptz",
-  "ALTER TABLE unchained.agents ADD COLUMN IF NOT EXISTS mfa boolean NOT NULL DEFAULT false",
-  "CREATE INDEX IF NOT EXISTS agents_owner ON unchained.agents (owner_id)",
-];
-
 export interface NewAgent {
   name: string;
   owner: Human;

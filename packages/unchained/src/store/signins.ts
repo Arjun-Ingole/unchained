@@ -1,11 +1,6 @@
 import type { Db } from "../db/types.ts";
 import { hashToken } from "./sessions.ts";
 
-export const signInsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.sign_ins (
-     id_hash text PRIMARY KEY, return_to text NOT NULL, expires_at timestamptz NOT NULL)`,
-];
-
 /** Sign-ins sent to the provider that haven't come back yet. Each can be finished only once. */
 export class SignIns {
   constructor(private db: Db) {}

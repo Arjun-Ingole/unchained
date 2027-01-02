@@ -1,12 +1,6 @@
 import type { Db, Tx } from "../db/types.ts";
 import { Cipher, signer } from "./crypto.ts";
 
-/** `id` is the request that the file belongs to. */
-export const importsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.imports (
-     id text PRIMARY KEY, body text NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`,
-];
-
 /** How long a file waits for someone to decide. */
 const DAYS = 30;
 const EXPIRED = `Nobody decided within ${DAYS} days, so the file was deleted. Import it again if it is still needed.`;

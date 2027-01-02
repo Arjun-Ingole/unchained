@@ -64,6 +64,32 @@ Checks that must still be true when something is saved run in the same transacti
 
 `begin()` in `core/run.ts` is the only way to start a change. It checks access, claims the request and logs "started" in one transaction. `run()` then changes your database, and `core/service-calls.ts` calls another service first. No lock in the system database is held while your own databases are being changed.
 
+Migrations hold advisory lock 7283913 before any of these, and only while a server starts.
+
+## Changing Unchained's own tables
+
+A change to the system database is a migration. To add one:
+
+1. Write its statements in `store/migrations/<feature>.ts`. They run once, in one transaction, so no `IF NOT EXISTS`:
+
+   ```text
+   export const comments = [
+     `CREATE TABLE unchained.comments (id text PRIMARY KEY, body text NOT NULL)`,
+   ];
+   ```
+
+2. Add one line at the end of the list in `store/migrations/index.ts`:
+
+   ```text
+   { name: "comments", statements: comments },
+   ```
+
+- **Its number is its place in the list,** so two people can't choose the same one. If git reports a conflict there, keep both lines, with the one that is on `main` first.
+- **Never change one that is on `main`,** not even its name: it has already run somewhere. Add another.
+- **Only add.** While a new version is rolled out, servers of the version before it still use the same tables. A new column needs a default or must allow null. Take something away, or change what it means, in a later release than the one that stopped using it.
+- **Keep it quick.** Nobody can use a table while it is rewritten or gets an index, and the audit log can be long.
+- `store/migrate.ts` runs them when a server starts. A server that finds one it doesn't know refuses to start.
+
 ## Calls to other services
 
 [service-calls.md](service-calls.md) has the steps. What keeps them safe:
@@ -89,7 +115,7 @@ Checks that must still be true when something is saved run in the same transacti
 
 ## Adding a feature
 
-- **Stored records:** a class and its schema statements in `store/<feature>.ts`, registered in `store/index.ts`. Statements must be safe to repeat. Add columns to existing tables with `ADD COLUMN IF NOT EXISTS`.
+- **Stored records:** a class in `store/<feature>.ts`, registered in `store/index.ts`, and [a migration](#changing-unchaineds-own-tables) for its tables.
 - **API:** `server/routes/<feature>.ts`, registered in `server/routes/index.ts`. Use `route()`; `publicRoute()` is only for signing in.
 - **Screen:** `ui/features/<feature>/`, added to `ui/app/pages.tsx`.
 - **Server function for a custom page:** an `endpoint()` in the app's definition. Its `sql` isn't limited by roles or row scope, so it may return only what everyone in `access` may see. `agent` says which agent called it, or is null for a person. To let agents read it, set `agents: "read"` and list what they get in `output`: anything else is left out, and a sensitive column's name stops the app from starting. A column renamed in SQL can't be recognised.

@@ -49,18 +49,6 @@ export interface Call extends NewCall {
   answer: unknown;
 }
 
-export const callsSchema = [
-  // Only calls that aren't settled. Everything that happened stays in the audit log.
-  `CREATE TABLE IF NOT EXISTS unchained.calls (
-     id text PRIMARY KEY, resource text NOT NULL, record text NOT NULL, slot text NOT NULL,
-     action text NOT NULL, reason text NOT NULL, actor text NOT NULL, approval text,
-     status text NOT NULL DEFAULT 'running', note text, attempt integer NOT NULL DEFAULT 1,
-     sent text, answer text, sent_at timestamptz,
-     started_at timestamptz NOT NULL DEFAULT now(), UNIQUE (resource, slot))`,
-  "ALTER TABLE unchained.calls ADD COLUMN IF NOT EXISTS target text",
-  "CREATE UNIQUE INDEX IF NOT EXISTS calls_target ON unchained.calls (target)",
-];
-
 /** Longer than a call and saving its result can take. See MAX_SECONDS in core/service-calls.ts. */
 const LOST_AFTER = "5 minutes";
 

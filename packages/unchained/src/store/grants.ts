@@ -2,21 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { Role } from "../core/define.ts";
 import type { Db, Tx } from "../db/types.ts";
 
-export const grantsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.role_grants (
-     id text PRIMARY KEY, user_id text NOT NULL REFERENCES unchained.users(id),
-     role text NOT NULL, granted_at timestamptz NOT NULL DEFAULT now(),
-     expires_at timestamptz NOT NULL, ended_at timestamptz)`,
-  "CREATE INDEX IF NOT EXISTS role_grants_user ON unchained.role_grants (user_id, expires_at)",
-  `CREATE TABLE IF NOT EXISTS unchained.role_use (
-     user_id text NOT NULL REFERENCES unchained.users(id), role text NOT NULL,
-     since timestamptz NOT NULL DEFAULT now(), used_at timestamptz, PRIMARY KEY (user_id, role))`,
-  // Roles given before use was recorded count from now, so they aren't reported as unused at once.
-  `INSERT INTO unchained.role_use (user_id, role)
-     SELECT u.id, jsonb_array_elements_text(u.roles::jsonb) FROM unchained.users u
-     ON CONFLICT DO NOTHING`,
-];
-
 /** Every role user "u" holds right now. Expiry is checked on each read, so nothing has to end it. */
 const HELD = `
   SELECT jsonb_array_elements_text(u.roles::jsonb) AS role, NULL::timestamptz AS expires_at

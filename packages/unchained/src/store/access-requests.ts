@@ -2,16 +2,6 @@ import { randomUUID } from "node:crypto";
 import type { Role } from "../core/define.ts";
 import type { Db, Tx } from "../db/types.ts";
 
-export const accessRequestsSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.access_requests (
-     id text PRIMARY KEY, user_id text NOT NULL REFERENCES unchained.users(id),
-     role text NOT NULL, reason text NOT NULL, hours int,
-     status text NOT NULL DEFAULT 'pending', decided_by text, note text,
-     created_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz)`,
-  `CREATE UNIQUE INDEX IF NOT EXISTS access_requests_pending
-     ON unchained.access_requests (user_id, role) WHERE status = 'pending'`,
-];
-
 export interface AccessRequest {
   id: string;
   person: { id: string; name: string; email: string };

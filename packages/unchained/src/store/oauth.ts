@@ -4,26 +4,6 @@ import type { AgentClient, Agents, NewAgent } from "./agents.ts";
 import type { People } from "./people.ts";
 import { hashToken } from "./sessions.ts";
 
-export const oauthSchema = [
-  // Programs that registered themselves. Programs identified by a web address aren't stored.
-  `CREATE TABLE IF NOT EXISTS unchained.oauth_clients (
-     id text PRIMARY KEY, name text NOT NULL, redirect_uris text NOT NULL,
-     created_at timestamptz NOT NULL DEFAULT now())`,
-  "ALTER TABLE unchained.oauth_clients ADD COLUMN IF NOT EXISTS seen_at timestamptz",
-  "CREATE INDEX IF NOT EXISTS agents_client ON unchained.agents (client_id)",
-  `CREATE TABLE IF NOT EXISTS unchained.oauth_codes (
-     hash text PRIMARY KEY, client_id text NOT NULL, redirect_uri text NOT NULL,
-     challenge text NOT NULL, audience text NOT NULL,
-     user_id text NOT NULL REFERENCES unchained.users(id), approved text NOT NULL,
-     expires_at timestamptz NOT NULL, used_at timestamptz,
-     agent_id text REFERENCES unchained.agents(id))`,
-  `CREATE TABLE IF NOT EXISTS unchained.oauth_tokens (
-     hash text PRIMARY KEY, kind text NOT NULL, audience text NOT NULL,
-     agent_id text NOT NULL REFERENCES unchained.agents(id),
-     expires_at timestamptz NOT NULL, used_at timestamptz)`,
-  "CREATE INDEX IF NOT EXISTS oauth_tokens_agent ON unchained.oauth_tokens (agent_id)",
-];
-
 export interface RegisteredClient {
   id: string;
   name: string;

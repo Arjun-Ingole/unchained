@@ -5,18 +5,6 @@ import type { AuditLog } from "./audit.ts";
 import { Cipher } from "./crypto.ts";
 import { base32, matchTotp, newTotpSecret } from "./totp.ts";
 
-export const mfaSchema = [
-  // secret is set once a code has proved that the authenticator app works. Until then, and while
-  // changing apps, the new one waits in pending.
-  `CREATE TABLE IF NOT EXISTS unchained.mfa (
-     user_id text PRIMARY KEY REFERENCES unchained.users(id), secret text, pending text,
-     last_step bigint NOT NULL DEFAULT 0, failed int NOT NULL DEFAULT 0,
-     locked_until timestamptz)`,
-  `CREATE TABLE IF NOT EXISTS unchained.mfa_recovery (
-     user_id text NOT NULL REFERENCES unchained.users(id), code_hash text NOT NULL,
-     PRIMARY KEY (user_id, code_hash))`,
-];
-
 const RECOVERY_CODES = 10;
 /** Wrong codes in a row before the account is locked. Every further one doubles the wait. */
 const MAX_FAILED = 5;

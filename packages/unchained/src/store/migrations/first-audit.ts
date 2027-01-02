@@ -1,14 +1,11 @@
-/**
- * Keeps long values out of the indexes, which refuse them. Someone could otherwise make an entry
- * fail by choosing a long enough record id. The full value is always in `body`.
- */
-export const key = (value: string) =>
+/** As in store/audit-text.ts, which the log is searched with. */
+const key = (value: string) =>
   `CASE WHEN length(${value}) <= 200 THEN ${value} ELSE left(${value}, 100) || md5(${value}) END`;
 
 const derived = (name: string, value: string) =>
   `ADD COLUMN IF NOT EXISTS ${name} text COLLATE "C" GENERATED ALWAYS AS (${value}) STORED`;
 
-export const auditSchema = [
+export const firstAudit = [
   // body is the exact text that was hashed. The other columns are derived from it by Postgres.
   `CREATE TABLE IF NOT EXISTS unchained.audit (
      seq bigint PRIMARY KEY, prev text NOT NULL, hash text NOT NULL, body text NOT NULL)`,
@@ -42,10 +39,3 @@ export const auditSchema = [
   `CREATE OR REPLACE TRIGGER audit_append_only BEFORE UPDATE OR DELETE OR TRUNCATE
      ON unchained.audit FOR EACH STATEMENT EXECUTE FUNCTION unchained.append_only()`,
 ];
-
-/**
- * Postgres can't store NUL or half of a surrogate pair in JSON. Replacing them keeps a strange
- * value typed by one person from failing the entry, and everyone else's in the same batch.
- */
-export const storable = (json: string) =>
-  json.replace(/\\(?:u(0000|d[89a-f][0-9a-f]{2})|(.))/gi, (all, bad) => (bad ? "\\ufffd" : all));

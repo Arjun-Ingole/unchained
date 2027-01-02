@@ -5,16 +5,6 @@ import type { AuditEvent, AuditLog } from "./audit.ts";
 import { type Grants, ROLES_NOW, type TemporaryRole } from "./grants.ts";
 import { withdrawRequests } from "./withdraw.ts";
 
-export const peopleSchema = [
-  `CREATE TABLE IF NOT EXISTS unchained.users (
-     id text PRIMARY KEY, email text UNIQUE NOT NULL, name text NOT NULL,
-     roles text NOT NULL, active boolean NOT NULL DEFAULT true)`,
-  `ALTER TABLE unchained.users
-     ADD COLUMN IF NOT EXISTS managed boolean NOT NULL DEFAULT false,
-     ADD COLUMN IF NOT EXISTS issuer text, ADD COLUMN IF NOT EXISTS subject text`,
-  "CREATE UNIQUE INDEX IF NOT EXISTS users_identity ON unchained.users (issuer, subject)",
-];
-
 export interface UserRow {
   id: string;
   email: string;
